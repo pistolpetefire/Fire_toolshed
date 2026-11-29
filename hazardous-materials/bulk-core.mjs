@@ -50,15 +50,53 @@ export function setExtractedPages(w,sourceId,pages) {
   s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60}));s.pageCount=pages.length;
   s.status=s.pages.some(p=>p.needsOcr)?'Needs OCR / range review':'Review page ranges';s.error='';touch(w,'Source text extracted',sourceId);
 }
+import {validCas} from './cas.mjs';
+import {semanticChecks} from './semantic.mjs';
+export {validCas};
+const SECTION1=/^\s*(?:SECTION\s+)?1[\s.:\-]+(?:IDENTIFICATION|PRODUCT AND COMPANY)/im;
+const LABEL_STOP=/\s+(?:Product (?:code|number(?:\(s\))?|No\.|name|identifier)|Company (?:name|Identification)|Manufacturer\/Supplier|Recommended use|Product Use|Synonyms)\b.*$/i;
+const casIn=t=>String(t).match(/\b\d{2,7}-\d{2}-\d\b/g)?.filter(validCas)||[];
+// Section 3 is the declared composition, so its CAS numbers come first. Valid CAS numbers named only elsewhere
+// (toxicology, regulatory lists) are kept but labeled: they may be undisclosed ingredients or only list references.
+export function compositionCas(value) {
+  const lines=String(value??'').split('\n'),main=new Set();let inside=false;
+  for(const l of lines){
+    if(/^\s*(?:SECTION\s+)?3[\s.:\-]+(?:COMPOSITION|INFORMATION ON INGREDIENTS|INGREDIENTS)/i.test(l)){inside=true;continue;}
+    if(inside&&/^\s*(?:SECTION\s+)?(?:[1245-9]|1[0-6])[\s.:\-]+[A-Za-z]/.test(l)){inside=false;continue;}
+    if(inside)for(const c of casIn(l))main.add(c);
+  }
+  const other=[...new Set(casIn(value))].filter(c=>!main.has(c));
+  return {main:[...main],other};
+}
 export function extractIdentity(value) {
   const lines=String(value??'').split('\n').map(text).filter(Boolean);
-  const after=patterns=>{for(let i=0;i<lines.length;i++)for(const re of patterns){const m=lines[i].match(re);if(m){const v=text(m[1]);if(v)return v;const next=lines[i+1]||'';if(!/^(?:\d[.:]|SECTION|SAFETY DATA|ADDRESS|TELEPHONE)/i.test(next))return next;}}return '';};
-  return {name:after([/^(?:1\.1\.?\s*)?(?:Product (?:identifier|name)|Trade Name)\s*:?\s*(.*)$/i]),manufacturer:after([/^(?:Company name|MANUFACTURER|Manufacturer\/Supplier)\s*:\s*(.*)$/i,/^Company name\s{1,}(.*)$/i]),productNumber:after([/^(?:Product code|Product number|Product No\.)\s*:?\s*(.*)$/i]),sdsRevision:after([/^(?:Issue Date|Revision date|SDS Date of Preparation|SDS Revision Date)\s*:?\s*(.*)$/i]),physicalState:after([/^(?:General Physical Form|Physical state)\s*:\s*(.*)$/i]),cas:[...new Set(String(value).match(/\b\d{2,7}-\d{2}-\d\b/g)||[])].join('; ')};
+  const label=/^(?:\d[.:]|SECTION|SAFETY DATA|ADDRESS|TELEPHONE)/i;
+  // Patterns are tried in the order given, across the whole text, so a preferred label (e.g. "Revision date") beats an earlier "Issue date".
+  const after=patterns=>{for(const re of patterns)for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){const v=text(m[1]);if(v)return v;const next=lines[i+1]||'';if(!label.test(next))return next;}}return '';};
+  // Identity labels live in Section 1; do not look for loose labels once Section 2 starts.
+  const h2=lines.findIndex(l=>/^(?:SECTION\s+)?2[\s.:\-]+(?:HAZARD)/i.test(l)),head=lines.slice(0,h2>0?h2:60);
+  const inline=re=>{for(const l of head){const m=l.match(re);if(m&&text(m[1]))return text(m[1]);}return '';};
+  // Some SDSs print the product name as a bare line under the Section 1 heading, with no "Product identifier" label.
+  const bareName=()=>{const h=lines.findIndex(l=>/^(?:SECTION\s+)?1[\s.:\-]+(?:IDENTIFICATION|PRODUCT AND COMPANY)/i.test(l));if(h<0)return '';for(const l of lines.slice(h+1,h+4)){if(label.test(l)||/:/.test(l)||/^(?:Product Use|Synonyms|Company|Relevant|Recommended|Supplier|Manufacturer)\b/i.test(l))continue;return l;}return '';};
+  // A flattened two-column table can put several labels on one line: cut the name at the next label.
+  const name=(after([/^(?:1\.1\.?\s*)?(?:Product (?:identifier|name)|Trade Name)\s*:?\s*(.*)$/i])||bareName()).replace(LABEL_STOP,'').replace(/\s{2,}/g,' ').trim();
+  const {main:casMain,other:casOther}=compositionCas(value);
+  return {name,
+    manufacturer:(after([/^(?:Company name|MANUFACTURER|Manufacturer\/Supplier)\s*:\s*(.*)$/i,/^Company name\s{1,}(.*)$/i,/^Company Identification\s*:?\s*(.*)$/i,/^Manufacturer(?:\/Supplier)?\s{2,}(.*)$/i])||inline(/\bCompany name\s*:?\s+(.+?)(?:\s{2,}|\s+(?:Product|Address|Telephone|Emergency)\b|$)/i)).replace(/\s+(?:Product (?:code|number|name|identifier)|Address|Telephone|Emergency)\b.*$/i,'').trim(),
+    productNumber:after([/^(?:Product code|Product number(?:\(s\))?|Product No\.)\s*:?\s*(.*)$/i])||inline(/\bProduct (?:code|number(?:\(s\))?|No\.)\s*:?\s*([A-Za-z0-9][\w\-\/.]*)/i),
+    sdsRevision:after([/^(?:SDS )?Revision date\s*:?\s*(.*)$/i,/^SDS Date of Preparation\s*:?\s*(.*)$/i,/^Issue Date\s*:?\s*(.*)$/i]),
+    physicalState:after([/^(?:General Physical Form|Physical state)(?:\s*:\s*|\s{2,})(.*)$/i]),
+    cas:casMain.length?casMain.join('; ')+(casOther.length?' | outside Section 3: '+casOther.join('; '):''):casOther.join('; ')};
 }
 export function suggestSegments(source) {
-  const starts=[1];
+  const starts=[1],firstName=n=>norm(extractIdentity(source.pages.slice(n-1,n+1).map(p=>p.text).join('\n')).name);
+  let currentName=source.pages.length?firstName(1):'';
   for(const p of source.pages){const t=p.text;if(p.number===1||/table of contents/i.test(t))continue;
-    if(/^\s*(?:SECTION\s+)?1[\s.:\-]+(?:IDENTIFICATION|PRODUCT AND COMPANY)/im.test(t)&&/product (?:identifier|name)|trade name/i.test(t))starts.push(p.number);
+    if(SECTION1.test(t)&&/product (?:identifier|name)|trade name/i.test(t)){
+      // A running header repeats the Section 1 heading and product name on later pages of the same SDS: not a new SDS.
+      const name=firstName(p.number),continued=/\bcontinued\b/i.test(t.split('\n').slice(0,6).join('\n'))||(name&&name===currentName);
+      if(continued)continue;starts.push(p.number);currentName=name;
+    }
   }
   return starts.map((start,i)=>{const end=(starts[i+1]||source.pageCount+1)-1;return {start,end,kind:'SDS',reason:'',...extractIdentity(source.pages.slice(start-1,end).map(p=>p.text).join('\n'))};});
 }
@@ -105,7 +143,7 @@ export function previewAnalysis(w,incoming) {
     const hazardKeys=new Set();for(const h of Array.isArray(r.hazards)?r.hazards:[]){if(!h||typeof h!=='object'){problems.push('Invalid hazard.');continue;}for(const k of ['type','classification','sdsEvidence','codeReference','rationale'])if(typeof h[k]!=='string')problems.push('Hazard missing '+k);if(!['Physical','Health','Not applicable','Unassigned'].includes(h.category))problems.push('Assign each hazard category.');try{validateSources(h);}catch(e){problems.push(e.message);}const key=norm(h.type)+'|'+norm(h.classification);if(hazardKeys.has(key))problems.push('Duplicate hazard classification.');hazardKeys.add(key);}
     for(const k of ANALYSIS_KEYS.filter(k=>!['hazards','questions'].includes(k)))if(r[k]!==undefined&&typeof r[k]!=='string')problems.push('Analysis '+k+' must be text.');
     for(const id of Array.isArray(r.sdsIds)?r.sdsIds:[]){const original=w.sources.find(s=>s.id===id),doc=Array.isArray(incoming.documents)?incoming.documents.find(d=>d.id===id):null;if(!doc||!original||doc.sha256!==original.sha256)problems.push('Source fingerprint missing or changed.');}
-    rows.push({id:r.id,name:p?.name||r.name||r.id,problems,result:copy(r)});
+    rows.push({id:r.id,name:p?.name||r.name||r.id,problems,warnings:problems.length?[]:semanticChecks({...r,sdsIds:p?.sdsIds||r.sdsIds}),result:copy(r)});
   }
   const missing=batch?batch.materialIds.filter(id=>!seen.has(id)):[];
   return {kind:'analysis',baseRevision:w.revision,workspaceId:w.id,batchId:batch?.id||'',errors,rows,missing};
