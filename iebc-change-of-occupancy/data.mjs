@@ -64,8 +64,7 @@ export const FIELDS = [
   {k:'chemWaste', s:'Building', label:'Will the new use produce chemical wastes?', t:'tri'},
 ];
 export const NOT_EVALUATED = [
-  'Section 1001 (General) and the rest of Section 1010 are not loaded; only 1010.1 is.',
-  'Section 1009.4 was seen only in part (first item); see the code for the full list.',
+  'Section 1001 (General) is not loaded. Sections 1002 to 1011 are loaded.',
   'Sections 1011.5.4 to 1011.5.6 (handrails, guards, emergency escape and rescue openings) are not evaluated.',
   'Chapter 9 is only partly loaded: Sections 905.1 to 905.4 and 906.1 to 906.2. Sections 901 to 904, 906.3 onward and 907 are not. Section 905.1 sends egress to Section 804 (Chapter 8), which is not loaded.',
   'Chapters 4, 5, 7, 8, 11, 12 and 13 and Section 301.3 are named as routes but their requirements are not loaded.',
