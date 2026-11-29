@@ -112,6 +112,33 @@
       "skill": "skills/sprinkler-alarm-triggers/SKILL.md"
     },
     {
+      "id": "iebc-change-of-occupancy",
+      "name": "IEBC Work Classification & Change of Occupancy",
+      "description": "Classify work as Level 1, 2 or 3, addition, repair or historic under the 2021 IEBC and screen a change of occupancy against Section 1011. No AI required.",
+      "url": "./iebc-change-of-occupancy/",
+      "task": "Calculate",
+      "disciplines": [
+        "Occupants, egress & evacuation",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "IEBC",
+        "existing building",
+        "change of occupancy",
+        "alteration",
+        "Level 3",
+        "1011",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/iebc-work-classification/SKILL.md"
+    },
+    {
       "id": "ai-review",
       "name": "AI Review Toolkit",
       "description": "Model-readable review workflows, scale-checked measurements, value comparison and coverage tracking. Project files remain with your AI.",
