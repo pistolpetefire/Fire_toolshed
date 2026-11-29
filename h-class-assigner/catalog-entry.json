@@ -1,0 +1,14 @@
+{
+  "id": "h-class-assigner",
+  "title": "H-Class Assigner",
+  "path": "h-class-assigner/index.html",
+  "summary": "Screen a hazardous-material inventory by control area against IFC MAQs and list the Group H occupancies triggered, with fix-it options.",
+  "aiDependency": "none",
+  "aiAssist": "optional: draft input or suggest hazard mappings; human confirms",
+  "network": "none",
+  "schema": "fireToolshed.hClassAssignment.v1",
+  "cli": "node h-class-assigner/run.mjs assess input.json out.json",
+  "skill": "skills/h-class-assignment/SKILL.md",
+  "status": "screening",
+  "dependsOn": ["maq-control-area", "hazardous-materials"]
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Height &amp; Area Calculator | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="style.css">
+<script src="../shared/xlsx.full.min.js" defer></script>
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../h-class-assigner/">H-Class Assigner</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Code analysis &middot; IBC Chapter 5</span><h1>Height &amp; Area Calculator</h1>
+<p>Check building height, number of stories and area per story against IBC Tables 504.3, 504.4 and 506.2, including the frontage increase and mixed occupancies, and see which construction type and sprinkler choices would work. Works with no AI and no network; files stay in your browser.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">Screening only</span><span class="pill">Blank = unknown, never zero</span></p></section>
+<section class="panel warn" id="table-status"></section>
+<section class="panel"><h2>1. Building</h2><div class="grid" id="building"></div></section>
+<section class="panel"><h2>2. Occupancies</h2><div class="occs" id="occs"></div><div id="mixed"></div></section>
+<section class="panel"><h2>3. Area per story (sq ft)</h2><div id="stories"></div></section>
+<section class="panel"><h2>4. Result</h2>
+<div class="actions"><button id="load-example">Load example</button><label class="file">Open saved JSON<input id="import-saved" type="file" accept=".json"></label><label class="file">Import verified tables<input id="import-tables" type="file" accept=".json"></label><button id="export-json">Export JSON</button><button id="export-xlsx">Export Excel</button><button id="print">Print</button><button id="clear" class="danger">Clear all</button></div>
+<div id="results" aria-live="polite"></div></section>
+<section class="panel"><details><summary>How this works and what it does not do</summary>
+<ul><li>Height (504.3), stories (504.4) and area per story (506.2) are looked up from a table set that is data, not code. The 2021 and 2024 sets were transcribed from the 2021 IBC Code and Commentary and the 2024 IBC with Commentary (the 2024 tables match 2021 cell for cell). Every result lists the table cells used. Table footnotes are not applied; check them for your occupancy (for example, NS rows apply only to existing buildings, and the Group U greenhouse note).</li>
+<li>To use your own checked values, import a tables file (schema <code>fireToolshed.heightAreaTables.v1</code>: for each occupancy and column, 12 values in the order IA, IB, IIA, IIB, IIIA, IIIB, IV-A, IV-B, IV-C, IV-HT, VA, VB; use "UL", "NP" or null). Results then show the file you loaded.</li>
+<li>Frontage increase: If = [F/P &minus; 0.25] &times; W/30 (506.3), applied to the nonsprinklered tabular area. Mixed occupancies: nonseparated uses the most restrictive allowance (508.3.2); separated uses the sum of area ratios per story (508.4.2).</li>
+<li>Building-total (Equation 5-2) and four-plus-story ratio checks depend on the edition text and are reported as &ldquo;check&rdquo;, not as a failure.</li>
+<li>Not evaluated: grade plane and height measurement, basements, mezzanines, fire walls, unlimited-area buildings (507), Group H special provisions, separation ratings, local amendments. The engineer of record and the AHJ decide compliance.</li></ul></details></section>
+</main></body></html>
