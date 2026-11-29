@@ -146,6 +146,41 @@ export function evaluate(input = {}) {
   add1('i2plumb', '1009.5', 'Group I-2 plumbing and medical gas', ng ? ng === 'I-2' : null, 'Plumbing and medical gas per the IPC.');
   add1('lightvent', '1010.1', 'Light and ventilation', true, 'Light and ventilation per the IBC for the new occupancy.');
 
+  // Sections 1002 to 1009 (2021 text)
+  const SU = ['S-1', 'S-2', 'U'];
+  const fromSU = og && ng && og !== 'R-4' ? (SU.includes(og) && !SU.includes(ng)) : null;
+  const pct = num(i.newAreaPct), rh = tri(i.riskHigher), r4 = tri(i.riskIV);
+  const ex = (text, t) => ({text, state: t === true ? 'MET' : t === false ? 'NOT_MET' : 'UNKNOWN'});
+  const lt = (v, n) => v == null ? null : v < n;
+  add1('special-use', '1002.1', 'Special use or occupancy (IBC Chapter 4)', tri(i.specialUse), 'The building complies with all IBC Chapter 4 requirements for the special use or occupancy.');
+  add1('incidental', '1002.2', 'Incidental uses', tri(i.incidentalUse), 'The incidental use complies with IBC Section 509.');
+  const hc = ng ? ['I-1', 'I-2'].includes(ng) : null;
+  const hcEx = og && ng ? og === 'I-2' && ng === 'I-1' : null;
+  add1('health-care', '1002.3', 'Change of occupancy to Group I-2 or I-1', hc, 'The work area with the change of occupancy complies with the IBC. Exceptions: I-2 Condition 2 to I-2 Condition 1; I-2 to ambulatory health care; I-2 to I-1; I-1 Condition 2 to I-1 Condition 1. Conditions are not asked here, so only I-2 to I-1 is applied.',
+    {exceptions: [ex('I-2 to I-1 (applied)', hcEx), {text: 'Condition 2 to Condition 1 and I-2 to ambulatory health care, for review', state: 'REVIEW'}], ...(hc === true && hcEx === true ? {forceStatus: 'EXEMPT'} : {})});
+  add1('i2-storage', '1002.4', 'Group I-2 storage room', tri(i.storageRoom250), 'A room of 250 sq ft or less changing to a storage room is separated from the rest of the building by smoke-resisting construction per IBC 509.4.2.');
+  add1('routes', '1003.1, 1004.1, 1005.1', 'Building elements, fire protection and egress route to Section 1011', true, 'Building elements and materials, fire protection (where the classification changes or the Chapter 9 threshold differs) and means of egress follow Section 1011.');
+  add1('live-loads', '1006.1', 'Structural: live loads', true, 'Elements carrying tributary live loads from the changed area satisfy IBC 1607; other areas may use previously approved live loads.',
+    {exceptions: [ex('Demand-capacity ratio no more than 5 percent above the ratio under previously approved live loads', tri(i.dcr5))], ...(tri(i.dcr5) === true ? {forceStatus: 'EXEMPT'} : {})});
+  const small = lt(pct, 10);
+  add1('snow-wind', '1006.2', 'Structural: snow and wind loads', rh, 'A higher risk category means the structure satisfies IBC 1608 and 1609 for the new risk category.',
+    {exceptions: [ex('New occupancy area under 10 percent of the building area (count past changes)', small)], ...(rh === true && small === true ? {forceStatus: 'EXEMPT'} : {})});
+  const seis = any3([rh, fromSU]);
+  const exc1 = all3([tri(i.rc12to3), tri(i.sdsLow)]);
+  const exc2 = all3([small, not3(fromSU), not3(r4)]);
+  const exc4 = all3([fromSU, not3(rh)]);
+  add1('seismic', '1006.3', 'Structural: seismic loads', seis, 'A higher risk category, or a change from Group S or U to any group other than S or U, means the building satisfies IBC 1613 for the new risk category using full seismic forces.',
+    {exceptions: [ex('1. Risk category I or II to III by change of use, and SDS under 0.33', exc1), ex('2. New occupancy under 10 percent of building area, not from S or U, not risk category IV', exc2), {text: '3. Unreinforced masonry bearing wall, risk category III, SDC A or B: Appendix A1 allowed (review)', state: 'REVIEW'}, ex('4. From S or U with no change of risk category: reduced seismic forces permitted', exc4)],
+     ...(seis === true && any3([exc1, exc2]) === true ? {forceStatus: 'EXEMPT'} : {})});
+  add1('access-rc4', '1006.4', 'Structural: access to risk category IV', tri(i.operationalAccessRC4), 'The structure satisfies IBC 1608, 1609 and 1613 with full seismic forces. Where access is less than 10 ft from a lot line or another structure, protect against falling debris.');
+  add1('special-occ', '1007.1', 'Electrical: special occupancies', tri(i.specialOcc70), 'Wiring and equipment of the changed area comply with NFPA 70. Health care facilities, including Group I-2, ambulatory health care and outpatient clinics, also comply with NFPA 99.');
+  add1('electrical', '1007.2 to 1007.4', 'Electrical: unsafe conditions, service upgrade, outlets', true, 'Unsafe conditions are corrected without requiring the whole system to meet NFPA 70; the service is upgraded to NFPA 70 for the new occupancy; the number of outlets complies with NFPA 70 for the new occupancy.');
+  add1('mechanical', '1008.1', 'Mechanical', tri(i.kitchenOrVent), 'The new occupancy complies with the IMC provisions for kitchen exhaust or mechanical ventilation.');
+  const inc = num(i.occLoadIncreasePct), incHigh = inc == null ? null : inc > 20;
+  add1('plumbing-demand', '1009.1', 'Plumbing: increased demand', tri(i.plumbingDifferent), 'The new occupancy complies with the intent of the IPC. Exception: only where the story occupant load rises by more than 20 percent, fixtures for the story follow the IPC for the increased load.',
+    {exceptions: [ex('Occupant load of the story up by more than 20 percent', incHigh)], ...(tri(i.plumbingDifferent) === true && incHigh === false ? {forceStatus: 'EXEMPT'} : {})});
+  add1('food', '1009.2', 'Plumbing: food-handling occupancies', tri(i.foodHandling), 'Existing sanitary waste lines above food or drink preparation or storage are panned or protected; new drainage lines are not installed above such areas.');
+  add1('interceptor', '1009.3', 'Plumbing: interceptor', tri(i.greaseWaste), 'Interceptors are provided as the IPC requires for grease or oil-laden wastes.');
   for (const p of provisions) if (p.forceStatus && coo.applies !== false) p.status = p.forceStatus;
   const notes = [];
   if (ng === 'H') notes.push('New Group H: classify the hazard with the H-Class Assigner; Table 1011 puts H at category 1 in every table.');

@@ -36,6 +36,23 @@ export const FIELDS = [
   {k:'existingAlarm', s:'Change of occupancy', label:'Is there an existing fire alarm system?', t:'tri'},
   {k:'ircDwelling', s:'Change of occupancy', label:'One- or two-family dwelling built under the IRC?', t:'tri'},
   {k:'ircTownhouse', s:'Change of occupancy', label:'Townhouse under the IRC (or separated per IRC R302.2)?', t:'tri'},
+  // Chapter 10, Sections 1002 to 1009
+  {k:'specialUse', s:'Other Chapter 10 sections', label:'Is the new use a special use or occupancy category in IBC Chapter 4?', t:'tri'},
+  {k:'incidentalUse', s:'Other Chapter 10 sections', label:'Is a portion changing to an incidental use listed in IBC Table 509.1?', t:'tri'},
+  {k:'storageRoom250', s:'Other Chapter 10 sections', label:'Group I-2 sprinklered throughout: is a room of 250 sq ft or less changing to a storage room?', t:'tri'},
+  {k:'riskHigher', s:'Other Chapter 10 sections', label:'Does the change put the building in a higher risk category?', t:'tri'},
+  {k:'riskIV', s:'Other Chapter 10 sections', label:'Is the new occupancy assigned to risk category IV?', t:'tri'},
+  {k:'rc12to3', s:'Other Chapter 10 sections', label:'Change of use reclassifies the building from risk category I or II to III?', t:'tri'},
+  {k:'sdsLow', s:'Other Chapter 10 sections', label:'Is the seismic coefficient SDS less than 0.33?', t:'tri'},
+  {k:'newAreaPct', s:'Other Chapter 10 sections', label:'Area of the new occupancy as a percent of the building area', t:'num', note:'Cumulative effect of past occupancy changes must be counted.'},
+  {k:'dcr5', s:'Other Chapter 10 sections', label:'Structural elements: demand-capacity ratio with the new occupancy no more than 5 percent above the ratio under previously approved live loads?', t:'tri'},
+  {k:'operationalAccessRC4', s:'Other Chapter 10 sections', label:'Does the structure provide operational access to an adjacent risk category IV structure as a result of the change?', t:'tri'},
+  {k:'specialOcc70', s:'Other Chapter 10 sections', label:'Is the new occupancy a special occupancy listed in 1007.1 (hazardous location, garage, hangar, gas station, assembly, theater, studio, agricultural, health care and so on)?', t:'tri'},
+  {k:'kitchenOrVent', s:'Other Chapter 10 sections', label:'Is the new occupancy subject to different kitchen exhaust or increased mechanical ventilation requirements?', t:'tri'},
+  {k:'plumbingDifferent', s:'Other Chapter 10 sections', label:'Is the new occupancy subject to increased or different plumbing fixture or water supply requirements?', t:'tri'},
+  {k:'occLoadIncreasePct', s:'Other Chapter 10 sections', label:'Increase in occupant load of the story (percent)', t:'num'},
+  {k:'foodHandling', s:'Other Chapter 10 sections', label:'Is the new occupancy a food-handling establishment?', t:'tri'},
+  {k:'greaseWaste', s:'Other Chapter 10 sections', label:'Will the new occupancy produce grease or oil-laden wastes?', t:'tri'},
   // building
   {k:'stories', s:'Building', label:'Stories above grade plane', t:'num'},
   {k:'occupantLoad', s:'Building', label:'New occupant load', t:'num'},
@@ -45,9 +62,11 @@ export const FIELDS = [
   {k:'chemWaste', s:'Building', label:'Will the new use produce chemical wastes?', t:'tri'},
 ];
 export const NOT_EVALUATED = [
-  'Section 1011.1 also requires Sections 1002 to 1010 (special use, building elements, fire protection, egress, structural, electrical, mechanical, plumbing, other). Their text is not loaded; only parts of 1009, 1010 and 1011 are.',
+  'Section 1001 (General) and the rest of Section 1010 are not loaded; only 1010.1 is.',
+  'Section 1009.4 was seen only in part (first item); see the code for the full list.',
   'Sections 1011.5.4 to 1011.5.6 (handrails, guards, emergency escape and rescue openings) are not evaluated.',
-  'Chapters 4, 5, 7, 8, 9, 11, 12 and 13 and Section 301.3 are named as routes but their requirements are not loaded.',
-  'The seven exceptions to 1011.5.1 and the stairway and shaft exceptions in 1011.8 are listed for review, not applied.',
+  'Chapters 4, 5, 7, 8, 9, 11, 12 and 13 and Sections 301.3 and 905 are named as routes but their requirements are not loaded.',
+  'Requirements in other codes are named, not evaluated: IBC Chapters 4, 5, 10 and Sections 509, 1607, 1608, 1609 and 1613; NFPA 70; NFPA 99; the IMC; the IPC.',
+  'The seven exceptions to 1011.5.1, the stairway and shaft exceptions in 1011.8, and 1006.3 exception 3 (unreinforced masonry, Appendix A1) are listed for review, not applied.',
   'The IBC itself, the IRC, local amendments and AHJ interpretation.',
 ];

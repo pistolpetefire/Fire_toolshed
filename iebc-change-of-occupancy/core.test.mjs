@@ -125,3 +125,36 @@ test('group H note and Section 1009.5', () => {
   assert.ok(evaluate({...EXAMPLE_INPUT, newGroup: 'H'}).notes.some(n => /H-Class/.test(n)));
   assert.equal(P(evaluate({...EXAMPLE_INPUT, newGroup: 'I-2'}), 'i2plumb').status, 'TRIGGERED');
 });
+test('1002.3 health care change and its exception', () => {
+  assert.equal(P(evaluate({...EXAMPLE_INPUT, newGroup: 'I-2'}), 'health-care').status, 'TRIGGERED');
+  assert.equal(P(evaluate({...EXAMPLE_INPUT, oldGroup: 'I-2', newGroup: 'I-1'}), 'health-care').status, 'EXEMPT');
+  assert.equal(P(evaluate(EXAMPLE_INPUT), 'health-care').status, 'NOT_TRIGGERED');
+});
+test('1006.2 snow and wind: 10 percent boundary', () => {
+  const b = {...EXAMPLE_INPUT, riskHigher: true};
+  assert.equal(P(evaluate({...b, newAreaPct: 9.9}), 'snow-wind').status, 'EXEMPT');
+  assert.equal(P(evaluate({...b, newAreaPct: 10}), 'snow-wind').status, 'TRIGGERED');
+  assert.equal(P(evaluate({...b, newAreaPct: null}), 'snow-wind').status, 'TRIGGERED');
+  assert.equal(P(evaluate({...b, riskHigher: false}), 'snow-wind').status, 'NOT_TRIGGERED');
+});
+test('1006.3 seismic: S or U to other, exceptions', () => {
+  const s = {...EXAMPLE_INPUT, oldGroup: 'S-2', newGroup: 'B', riskHigher: false, newAreaPct: 50, riskIV: false};
+  assert.equal(P(evaluate(s), 'seismic').status, 'TRIGGERED');
+  assert.equal(P(evaluate(s), 'seismic').exceptions[3].state, 'MET');           // exception 4 relax
+  assert.equal(P(evaluate({...s, oldGroup: 'B', newGroup: 'S-2'}), 'seismic').status, 'NOT_TRIGGERED'); // B to S, same risk
+  assert.equal(P(evaluate({...s, oldGroup: 'B', newGroup: 'A-2', riskHigher: true, rc12to3: true, sdsLow: true}), 'seismic').status, 'EXEMPT'); // exception 1
+  assert.equal(P(evaluate({...s, oldGroup: 'B', newGroup: 'A-2', riskHigher: true, rc12to3: true, sdsLow: false, newAreaPct: 9, riskIV: false}), 'seismic').status, 'EXEMPT'); // exception 2
+  assert.equal(P(evaluate({...s, oldGroup: 'B', newGroup: 'A-2', riskHigher: true, newAreaPct: 9, riskIV: true}), 'seismic').status, 'TRIGGERED'); // IV defeats exception 2
+});
+test('1009.1 plumbing: 20 percent boundary', () => {
+  const b = {...EXAMPLE_INPUT, plumbingDifferent: true};
+  assert.equal(P(evaluate({...b, occLoadIncreasePct: 20}), 'plumbing-demand').status, 'EXEMPT');
+  assert.equal(P(evaluate({...b, occLoadIncreasePct: 20.1}), 'plumbing-demand').status, 'TRIGGERED');
+  assert.equal(P(evaluate({...b, occLoadIncreasePct: null}), 'plumbing-demand').status, 'TRIGGERED');
+});
+test('1006.1 live loads exception and unknown yes/no provisions', () => {
+  assert.equal(P(evaluate({...EXAMPLE_INPUT, dcr5: true}), 'live-loads').status, 'EXEMPT');
+  assert.equal(P(evaluate(EXAMPLE_INPUT), 'live-loads').status, 'TRIGGERED');
+  assert.equal(P(evaluate(EXAMPLE_INPUT), 'interceptor').status, 'UNRESOLVED');
+  assert.equal(P(evaluate({...EXAMPLE_INPUT, greaseWaste: true}), 'interceptor').status, 'TRIGGERED');
+});
