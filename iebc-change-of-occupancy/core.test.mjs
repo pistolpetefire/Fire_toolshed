@@ -53,7 +53,8 @@ test('change of occupancy needs the code-requires-greater test and a change', ()
   assert.equal(changeOfOccupancy({oldGroup: 'B', newGroup: 'B', purposeChange: false, useChange: false, codeRequiresGreater: true}).applies, false);
   assert.equal(changeOfOccupancy({oldGroup: 'B', newGroup: 'B', useChange: true, codeRequiresGreater: true}).applies, true);
   assert.equal(changeOfOccupancy({oldGroup: 'B', newGroup: 'A-2'}).applies, null);
-  assert.equal(changeOfOccupancy({oldGroup: 'R-4-C1', newGroup: 'R-4-C2', codeRequiresGreater: true}).applies, null);
+  assert.equal(changeOfOccupancy({oldGroup: 'R-4-C1', newGroup: 'R-4-C2', codeRequiresGreater: true}).applies, true); // within a group, 1011.1
+  assert.equal(changeOfOccupancy({oldGroup: 'R-4', newGroup: 'R-4-C2', codeRequiresGreater: true}).applies, null);
 });
 test('example: B to A-2', () => {
   const r = evaluate(EXAMPLE_INPUT);
@@ -172,4 +173,22 @@ test('Chapter 9 Level 3 provisions follow the classification', () => {
   assert.ok(l2.levelProvisions.every(p => p.status === 'NOT_TRIGGERED'));
   assert.equal(L(evaluate({}), 'l3-lighting').status, 'UNRESOLVED');
   assert.equal(L(evaluate({...EXAMPLE_INPUT, workAreaSf: null}), 'l3-lighting').status, 'UNRESOLVED');
+});
+
+test('1001.2.1: change of use alone reaches 1002 to 1010 but not 1011', () => {
+  const u = evaluate({...EXAMPLE_INPUT, oldGroup: 'B', newGroup: 'B', purposeChange: false, useChange: true, differentThreshold: false, codeRequiresGreater: true});
+  assert.equal(u.changeOfOccupancy.applies, true);
+  assert.equal(P(u, 'use-only').status, 'TRIGGERED');
+  for (const id of ['sprinklers', 'egress-higher', 'ha-higher', 'ext-same', 'shafts', 'finish', 'routes']) assert.equal(P(u, id).status, 'NOT_TRIGGERED', id);
+  assert.equal(P(u, 'lightvent').status, 'TRIGGERED');
+  assert.equal(P(u, 'electrical').status, 'TRIGGERED');
+  // a different Chapter 9 threshold brings 1011.2 back
+  const th = evaluate({...EXAMPLE_INPUT, oldGroup: 'B', newGroup: 'B', useChange: true, differentThreshold: true});
+  assert.equal(P(th, 'sprinklers').status, 'TRIGGERED');
+  assert.equal(P(th, 'use-only').status, 'NOT_TRIGGERED');
+});
+test('1001.2 certificate applies with a confirmed change', () => {
+  assert.equal(P(evaluate(EXAMPLE_INPUT), 'certificate').status, 'TRIGGERED');
+  assert.equal(P(evaluate({...EXAMPLE_INPUT, codeRequiresGreater: false}), 'certificate').status, 'NOT_TRIGGERED');
+  assert.equal(P(evaluate(EXAMPLE_INPUT), 'use-only').status, 'NOT_TRIGGERED');
 });

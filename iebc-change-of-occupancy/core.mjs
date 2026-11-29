@@ -40,7 +40,8 @@ export function classify(i) {
 
 export function changeOfOccupancy(i) {
   const og = grp(i.oldGroup), ng = grp(i.newGroup);
-  const cc = og && ng ? fam(og) !== fam(ng) : tri(i.classChange);
+  // 1011.1: a change of classification includes one within a group (for example a different Condition).
+  const cc = og && ng ? ((og === 'R-4' || ng === 'R-4') && fam(og) === fam(ng) ? null : og !== ng) : tri(i.classChange);
   const any = any3([cc, tri(i.purposeChange), tri(i.useChange)]);
   const gr = tri(i.codeRequiresGreater);
   return {classChange: cc, anyChange: any, greater: gr, applies: all3([gr, any])};
@@ -181,6 +182,11 @@ export function evaluate(input = {}) {
     {exceptions: [ex('Occupant load of the story up by more than 20 percent', incHigh)], ...(tri(i.plumbingDifferent) === true && incHigh === false ? {forceStatus: 'EXEMPT'} : {})});
   add1('food', '1009.2', 'Plumbing: food-handling occupancies', tri(i.foodHandling), 'Existing sanitary waste lines above food or drink preparation or storage are panned or protected; new drainage lines are not installed above such areas.');
   add1('interceptor', '1009.3', 'Plumbing: interceptor', tri(i.greaseWaste), 'Interceptors are provided as the IPC requires for grease or oil-laden wastes.');
+  // 1001.2 and 1001.2.1
+  add1('certificate', '1001.2', 'Approval and certificate of occupancy', true, 'A change of occupancy, or a change within a space with a different Chapter 9 threshold, is not made without code official approval; a certificate of occupancy is issued once the change-of-occupancy requirements are met.');
+  const useOnly = all3([not3(coo.classChange), tri(i.useChange), not3(tri(i.differentThreshold))]);
+  add1('use-only', '1001.2.1', 'Change of use without a change of classification', useOnly, 'Work for a change of use that does not change the classification (or move to another group within a classification) conforms to the Chapter 6 work classification and Sections 1002 to 1010, not Section 1011. Exception: historic buildings per Section 1204.');
+  const g1011 = any3([coo.classChange, tri(i.differentThreshold)]);
   // Chapter 9 (Level 3 alterations), partly loaded
   const levelProvisions = [];
   const l3 = (id, section, title, t, detail, extra = {}) => levelProvisions.push({id, section, title, status: st(t), detail, ...extra});
@@ -193,6 +199,11 @@ export function evaluate(input = {}) {
   l3('l3-lateral', '906.2', 'Level 3: lateral load-resisting system', all3([lv3, ss]), 'With a substantial structural alteration, the lateral system of the altered building is shown to satisfy IBC 1609 and 1613; reduced seismic forces are permitted. Exception 1 (Group R, five or fewer dwelling or sleeping units, conventional light-frame) was seen only in part; read the section.',
     {exceptions: [{text: 'Exceptions to 906.2, read the section', state: 'REVIEW'}]});
   for (const p of provisions) if (p.forceStatus && coo.applies !== false) p.status = p.forceStatus;
+  for (const p of provisions) {
+    if (!(p.section.startsWith('1011') || p.id === 'routes') || coo.applies === false) continue;
+    if (g1011 === false) { p.status = 'NOT_TRIGGERED'; p.detail = 'No change of classification and no different Chapter 9 threshold, so Section 1011 is not reached (1001.2.1 sends this work to Sections 1002 to 1010). ' + p.detail; delete p.exceptions; }
+    else if (g1011 === null) p.conditional = true;
+  }
   const notes = [];
   if (ng === 'H') notes.push('New Group H: classify the hazard with the H-Class Assigner; Table 1011 puts H at category 1 in every table.');
   if (cl.check) notes.push(cl.check);
