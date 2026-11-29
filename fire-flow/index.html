@@ -6,7 +6,7 @@
   <meta name="description" content="Required fire flow at 20 psi. NFPA 1 sprinkler reduction, floors, 2,000 gpm / 2 hour cap, and the greater of fire flow and sprinkler demand.">
   <title>Fire Flow Calculator · Fire Toolshed</title>
   <link rel="stylesheet" href="../shared/water-path-shell.css">
-  <link rel="stylesheet" href="./style.css?v=1.2.0">
+  <link rel="stylesheet" href="./style.css?v=1.2.1">
 </head>
 <body>
   <div id="waterPathShell" class="no-print"></div>
@@ -14,7 +14,7 @@
   <header>
     <p class="eyebrow">Fire Toolshed · Water supply</p>
     <h1>Fire Flow Calculator</h1>
-    <p class="version" id="appVersion">v1.2.0</p>
+    <p class="version" id="appVersion">v1.2.1</p>
     <p class="lead">Required fire flow (gpm at 20 psi residual) and duration. Sprinklered buildings on the NFPA 1 basis use 25% of the table flow, not below 1,000 gpm (600 gpm with quick-response sprinklers throughout), and not above 2,000 gpm for 2 hours. The supply is the greater of that fire flow and the sprinkler demand, not the sum. <strong>AHJ may modify.</strong></p>
   </header>
 
@@ -156,7 +156,7 @@
         <li>Fire flow is reported at 20 psi residual. Gallons are flow × duration × 60, before the tank sizer's safety and unusable allowances.</li>
         <li>A sprinklered NFPA 1 result is labeled <strong>AHJ may modify</strong>.</li>
         <li>The hydrant count is this app's older planning estimate. It is not IFC Table C102.1 and not an NFPA 1 hydrant-credit table.</li>
-        <li><strong>Capture for Pump &amp; Tank</strong> stores the supply rate and the governing volume for the Fire Tank Sizer.</li>
+        <li><strong>Capture for Pump &amp; Tank</strong> stores the required fire flow (gpm at 20 psi residual × duration) and the inputs used to calculate it. The 20 psi residual is the hydrant residual, not a pump discharge pressure. A sprinkler demand entered here is stored separately so it is not multiplied into the fire-flow gallons.</li>
       </ul>
     </div>
   </div>
@@ -165,7 +165,7 @@
 <script src="../shared.js"></script>
 <script src="../shared/water-path-shell.js?v=8"></script>
 <script src="../shared/report-logo.js?v=1.2.0"></script>
-<script src="../shared/nfpa1-fire-flow.js?v=1.2.0"></script>
-<script src="./app.js?v=1.2.0"></script>
+<script src="../shared/nfpa1-fire-flow.js?v=1.2.1"></script>
+<script src="./app.js?v=1.2.1"></script>
 </body>
 </html>

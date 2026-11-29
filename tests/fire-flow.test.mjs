@@ -158,9 +158,9 @@ test('IFC keeps its own reduction and does not take the NFPA 1 2,000 gpm cap; UF
 test('page: v1.2.0, shared logo list, Help, and the Type II(000) result on screen', { timeout: 180000 }, async () => {
   const html = readFileSync(join(ROOT, 'fire-flow/index.html'), 'utf8')
   const js = readFileSync(join(ROOT, 'fire-flow/app.js'), 'utf8')
-  assert.match(js, /APP_VERSION = "1\.2\.0"/)
-  assert.match(html, /app\.js\?v=1\.2\.0/)
-  assert.match(html, /nfpa1-fire-flow\.js\?v=1\.2\.0/)
+  assert.match(js, /APP_VERSION = "1\.2\.1"/)
+  assert.match(html, /app\.js\?v=1\.2\.1/)
+  assert.match(html, /nfpa1-fire-flow\.js\?v=1\.2\.1/)
   assert.doesNotMatch(html, /<option value="aip"/)
   assert.match(readFileSync(join(ROOT, 'fire-flow/README.md'), 'utf8'), /AHJ may modify/)
   const s = await serve()
@@ -169,7 +169,7 @@ test('page: v1.2.0, shared logo list, Help, and the Type II(000) result on scree
       const p = await b.page(`${s.base}/fire-flow/`, 4000)
       const opts = JSON.parse(await p.eval(`JSON.stringify([...document.querySelectorAll('#reportLogoSource option')].map(o => o.value))`))
       assert.deepEqual(opts, ['benham', 'meadhunt', 'aip', 'haskell', 'upload'])
-      assert.match(await p.eval(`document.getElementById('appVersion').textContent`), /1\.2\.0/)
+      assert.match(await p.eval(`document.getElementById('appVersion').textContent`), /1\.2\.1/)
       await p.eval(`document.getElementById('btnHelp').click()`)
       const help = await p.eval(`document.getElementById('helpModal').innerText`)
       assert.match(help, /1,000 gpm/)
@@ -196,4 +196,47 @@ test('page: v1.2.0, shared logo list, Help, and the Type II(000) result on scree
       await p.close()
     })
   } finally { await s.close() }
+})
+
+test('capture v1.2.1: Type IIB (000) at 205,000 ft² sprinklered is stored as 2,000 gpm at 20 psi for 2 hr', () => {
+  for (const group of ['IIB', 'II(000)']) {
+    const inputs = { basis: 'nfpa1', edition: '2021', group, area: 205000, sprinkler: 'throughout' }
+    const out = FF.requiredFireFlow(inputs)
+    const payload = FF.capturePayload(out, inputs, { version: '1.2.1', hydrantCount: 3 })
+    assert.equal(payload.fireFlowGpm, 2000)
+    assert.equal(payload.residualPsi, 20)
+    assert.equal(payload.fireFlowDurationMin, 120)
+    assert.equal(payload.fireFlowGallons, 240000)
+    assert.equal(payload.flowGpm * payload.durationMin, payload.totalGallons)
+    assert.equal(payload.inputs.area, 205000)
+    assert.equal(payload.inputs.group, group)
+  }
+})
+
+test('capture v1.2.1: a higher sprinkler demand stays beside the fire flow and is not written as 2,665 gpm × 120 min = 240,000 gal', () => {
+  assert.equal(2665 * 90, 239850)
+  assert.equal(2000 * 120, 240000)
+  const inputs = {
+    basis: 'nfpa1', edition: '2021', group: 'IIB', area: 205000, sprinkler: '13',
+    sprinklerDemandGpm: 2665, sprinklerDemandMin: 90,
+  }
+  const out = FF.requiredFireFlow(inputs)
+  const payload = FF.capturePayload(out, inputs)
+  assert.equal(payload.fireFlowGpm, 2000)
+  assert.equal(payload.fireFlowDurationMin, 120)
+  assert.equal(payload.fireFlowGallons, 240000)
+  assert.equal(payload.supplyGpm, 2665)
+  assert.equal(payload.supplyGallons, 240000)
+  assert.equal(payload.sprinklerDemandGpm, 2665)
+  assert.equal(payload.sprinklerDemandMin, 90)
+  assert.notEqual(payload.flowGpm * payload.durationMin, 2665 * 120)
+  assert.equal(payload.flowGpm * payload.durationMin, 240000)
+})
+
+test('capture v1.2.1: the page builds the handoff from capturePayload and the saved inputs', () => {
+  const js = readFileSync(join(ROOT, 'fire-flow/app.js'), 'utf8')
+  assert.match(js, /Nfpa1FireFlow\.capturePayload\(out, readInput\(\)/)
+  assert.match(js, /payload\.fireFlowGpm/)
+  assert.match(js, /payload\.residualPsi/)
+  assert.doesNotMatch(js, /flowGpm: Math\.round\(gpm\)/)
 })

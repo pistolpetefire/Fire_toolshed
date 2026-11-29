@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.4.0-prelim";
+  const APP_VERSION = "1.4.1-prelim";
   const STORAGE_KEY = "fireTankSizer.v1";
   const SPRINKLER_HANDOFF_KEY = "fireToolshed.sprinklerHandoff.v1";
   const FIREFLOW_HANDOFF_KEY = "fireToolshed.fireFlowHandoff.v1";
@@ -259,11 +259,16 @@
     const maxH = num(state.maxHeightFt);
     const maxD = num(state.maxDiaFt);
     let constraintNote = "";
+    const nTanks = Math.max(1, Math.round(num(state.numTanks, 1)));
+    const shell = tank
+      ? (window.TankOptions
+        ? window.TankOptions.shellCapacityOk(tank.computedGal, nTanks, demand.requiredShellGal)
+        : { ok: tank.computedGal * nTanks + 1e-6 >= demand.requiredShellGal, totalGal: tank.computedGal * nTanks })
+      : { ok: false, totalGal: 0 };
     if (tank) {
       if (maxH > 0 && tank.htFt > maxH) constraintNote += "Exceeds max height. ";
       if (maxD > 0 && tank.diaFt > maxD) constraintNote += "Exceeds max diameter. ";
-      if (tank.computedGal < demand.requiredShellGal)
-        constraintNote += "Shell capacity below required. ";
+      if (!shell.ok) constraintNote += "Shell capacity below required. ";
     }
     const okCount = catalog.filter((t) => t.ok).length;
     const fieldOptions = okCount === 0 && window.TankOptions
@@ -281,7 +286,7 @@
         !!tank &&
         (!maxH || tank.htFt <= maxH) &&
         (!maxD || tank.diaFt <= maxD) &&
-        tank.computedGal >= demand.requiredShellGal,
+        shell.ok,
     };
   }
 
@@ -451,6 +456,31 @@
     if ($("nfpaTableHours")) state.nfpaTableHours = $("nfpaTableHours").value;
     if ($("nfpaSprGpm")) state.nfpaSprGpm = $("nfpaSprGpm").value;
     if ($("nfpaSprMin")) state.nfpaSprMin = $("nfpaSprMin").value;
+    if ($("numTanks")) state.numTanks = Math.min(6, Math.max(1, Math.round(num($("numTanks").value, 1))));
+  }
+
+  function demandCopy(d) {
+    if (window.TankOptions && window.TankOptions.demandReport) {
+      return window.TankOptions.demandReport({
+        flowGpm: d.flowGpm,
+        durationMin: d.durationMin,
+        governingVolumeGal: state.governingVolumeGal,
+        flowSource: state.flowSource,
+        governingSource: state.governingSource,
+        sprinklerFlow: state.sprinklerFlow,
+        sprinklerDuration: state.sprinklerDuration,
+        fireFlowFlow: state.fireFlowFlow,
+        fireFlowDuration: state.fireFlowDuration,
+      });
+    }
+    return {
+      demandLine: d.flowGpm + " gpm × " + d.durationMin + " min = " + d.baseGal.toLocaleString() + " gal base",
+      detailLine: "",
+      warning: "",
+      demandText: d.flowGpm + " gpm × " + d.durationMin + " min = " + d.baseGal.toLocaleString() + " gal base",
+      selectedNote: "",
+      baseGal: d.baseGal,
+    };
   }
 
   function writeForm() {
@@ -620,11 +650,11 @@
         cmp.classList.add("hidden");
       }
     }
+    const copy = demandCopy(d);
     if ($("resultBase")) {
-      const product = d.flowGpm * d.durationMin;
-      $("resultBase").textContent = num(state.governingVolumeGal) > 0 && Math.abs(d.baseGal - product) > 1
-        ? `Supply rate ${d.flowGpm} gpm (greater of the two demands, not the sum). Tank volume ${d.baseGal.toLocaleString()} gal (greater of the two volumes).`
-        : `${d.flowGpm} gpm × ${d.durationMin} min = ${d.baseGal.toLocaleString()} gal`;
+      $("resultBase").textContent = copy.detailLine
+        ? copy.demandLine + ". " + copy.detailLine
+        : (copy.warning ? copy.demandLine + ". " + copy.warning : copy.demandLine);
     }
     if ($("resultSafety"))
       $("resultSafety").textContent = `+${d.safetyPct}% (${d.safetyGal.toLocaleString()} gal) → ${d.withSafetyGal.toLocaleString()} gal usable target`;
@@ -650,18 +680,28 @@
         callout.textContent = calc.constraintNote || "Selection fails a site constraint.";
       } else {
         callout.className = "callout ok";
-        callout.textContent =
-          `Selected: ⌀ ${calc.tank.diaFt}' × ${calc.tank.htFt}' H · ${round0(calc.tank.computedGal).toLocaleString()} gal shell · pad ⌀ ${calc.pad.padDiaFt}' (${calc.pad.padCuYd} cu yd @ ${calc.pad.thicknessIn}")`;
+        const nSel = Math.max(1, Math.round(num(state.numTanks, 1)));
+        const eachGal = round0(calc.tank.computedGal).toLocaleString();
+        const totalGal = round0(calc.tank.computedGal * nSel).toLocaleString();
+        callout.textContent = nSel > 1
+          ? `Selected: ${nSel} × ⌀ ${calc.tank.diaFt}' × ${calc.tank.htFt}' H · ${eachGal} gal each · ${totalGal} gal total · pad ⌀ ${calc.pad.padDiaFt}' (${calc.pad.padCuYd} cu yd @ ${calc.pad.thicknessIn}")`
+          : `Selected: ⌀ ${calc.tank.diaFt}' × ${calc.tank.htFt}' H · ${eachGal} gal shell · pad ⌀ ${calc.pad.padDiaFt}' (${calc.pad.padCuYd} cu yd @ ${calc.pad.thicknessIn}")`;
       }
     }
 
     if ($("exportSummary") && calc.tank) {
+      const nShow = Math.max(1, Math.round(num(state.numTanks, 1)));
+      const shellEach = round0(calc.tank.computedGal).toLocaleString();
+      const shellTotal = round0(calc.tank.computedGal * nShow).toLocaleString();
+      const shellHead = nShow > 1
+        ? `<div><strong>${nShow} × ${shellEach} gal</strong> each · ${shellTotal} gal total · ⌀ ${calc.tank.diaFt}' × ${calc.tank.htFt}' H</div>`
+        : `<div><strong>${shellEach} gal</strong> shell · ⌀ ${calc.tank.diaFt}' × ${calc.tank.htFt}' H</div>`;
       $("exportSummary").innerHTML =
-        `<div><strong>${round0(calc.tank.computedGal).toLocaleString()} gal</strong> shell · ⌀ ${calc.tank.diaFt}' × ${calc.tank.htFt}' H</div>` +
+        shellHead +
         `<div style="margin-top:0.35rem"><strong>Pad ⌀ ${calc.pad.padDiaFt}'</strong> · ${calc.pad.beyondFt}' beyond shell · ${calc.pad.thicknessIn}" thick</div>` +
         `<div style="margin-top:0.35rem;color:var(--muted)">Required shell ≥ ${d.requiredShellGal.toLocaleString()} gal` +
-      (num(state.governingVolumeGal) > 0
-        ? ` · flow ${d.flowGpm} gpm (${state.flowSource || "demand"}) · volume from ${state.governingSource || "governing"} demand + safety`
+      (copy.selectedNote
+        ? ` · ${copy.selectedNote} + safety`
         : ` from ${d.flowGpm} gpm × ${d.durationMin} min + safety`) +
       `</div>`;
     } else if ($("exportSummary")) {
@@ -685,10 +725,7 @@
     set("printFacility", state.facility || "—");
     set("printBy", state.preparedBy || "—");
     set("printDate", state.date || "—");
-    set(
-      "printDemand",
-      `${d.flowGpm} GPM × ${d.durationMin} min = ${d.baseGal.toLocaleString()} gal base`
-    );
+    set("printDemand", copy.demandText);
     set(
       "printRequired",
       `${d.requiredShellGal.toLocaleString()} gal shell (safety ${d.safetyPct}% + unusable ${d.unusablePct}%)`
@@ -828,10 +865,17 @@
         if (!silent) toast("Fire flow handoff missing flow");
         return false;
       }
-      state.fireFlowFlow = num(d.flowGpm);
-      state.fireFlowDuration = num(d.durationMin) || 120;
+      state.fireFlowFlow = num(d.fireFlowGpm) > 0 ? num(d.fireFlowGpm) : num(d.flowGpm);
+      state.fireFlowDuration = num(d.fireFlowDurationMin) > 0 ? num(d.fireFlowDurationMin) : (num(d.durationMin) || 120);
       state.flowGpm = state.fireFlowFlow;
       state.durationMin = state.fireFlowDuration;
+      state.governingSource = "fireflow";
+      state.flowSource = "fireflow";
+      state.governingVolumeGal = state.flowGpm * state.durationMin;
+      if (!(num(state.sprinklerFlow) > 0) && num(d.sprinklerDemandGpm) > 0) {
+        state.sprinklerFlow = num(d.sprinklerDemandGpm);
+        state.sprinklerDuration = num(d.sprinklerDemandMin) || 0;
+      }
       // Auto-suggest tank count for large volumes
       const baseGal = state.flowGpm * state.durationMin;
       if (baseGal > 200000) {
@@ -856,10 +900,14 @@
     try { const r = localStorage.getItem(SPRINKLER_HANDOFF_KEY); if (r) spr = JSON.parse(r); } catch (_) {}
     try { const r = localStorage.getItem(FIREFLOW_HANDOFF_KEY); if (r) ff = JSON.parse(r); } catch (_) {}
 
-    const sprFlow = spr && num(spr.flowGpm) > 0 ? num(spr.flowGpm) : 0;
-    const sprDur = spr && num(spr.durationMin) > 0 ? num(spr.durationMin) : 0;
-    const ffFlow = ff && num(ff.flowGpm) > 0 ? num(ff.flowGpm) : 0;
-    const ffDur = ff && num(ff.durationMin) > 0 ? num(ff.durationMin) : 0;
+    let sprFlow = spr && num(spr.flowGpm) > 0 ? num(spr.flowGpm) : 0;
+    let sprDur = spr && num(spr.durationMin) > 0 ? num(spr.durationMin) : 0;
+    if (sprFlow <= 0 && ff && num(ff.sprinklerDemandGpm) > 0) {
+      sprFlow = num(ff.sprinklerDemandGpm);
+      sprDur = num(ff.sprinklerDemandMin) || 0;
+    }
+    const ffFlow = ff && num(ff.fireFlowGpm) > 0 ? num(ff.fireFlowGpm) : (ff && num(ff.flowGpm) > 0 ? num(ff.flowGpm) : 0);
+    const ffDur = ff && num(ff.fireFlowDurationMin) > 0 ? num(ff.fireFlowDurationMin) : (ff && num(ff.durationMin) > 0 ? num(ff.durationMin) : 0);
 
     state.sprinklerFlow = sprFlow;
     state.sprinklerDuration = sprDur;
@@ -902,10 +950,10 @@
     }
     if (!silent) {
       const sum = Math.round(sprFlow + ffFlow);
-      toast(
-        `Supply ${state.flowGpm} gpm (greater of the two demands, not the sum ${sum}). ` +
-        `Tank volume ${Math.round(state.governingVolumeGal).toLocaleString()} gal (${state.governingSource}).`
-      );
+      const copy = window.TankOptions ? window.TankOptions.demandReport(state) : null;
+      toast(copy
+        ? `${copy.demandText} Supply rate ${state.flowGpm} gpm (greater of the two demands, not the sum ${sum}).`
+        : `Supply ${state.flowGpm} gpm (greater of the two demands, not the sum ${sum}).`);
     }
 
     // Suggest tank count for large volumes
@@ -921,7 +969,8 @@
     if (applyGoverningDemand(true)) {
       if (!silent) {
         const src = state.governingSource === "fireflow" ? "Fire flow" : "Sprinkler";
-        toast(`${src} governs tank volume — ${state.flowGpm} gpm × ${state.durationMin} min`);
+        const copy = window.TankOptions ? window.TankOptions.demandReport(state) : null;
+        toast(copy ? copy.demandText : `${src} governs tank volume`);
       }
       return true;
     }
@@ -1152,7 +1201,7 @@
       body.innerHTML =
         logoHtml +
         `<div class="export-box">` +
-        `<div><strong>${d.flowGpm} GPM</strong> × <strong>${d.durationMin} min</strong> = ${d.baseGal.toLocaleString()} gal base</div>` +
+        `<div><strong>${escapeHtml(demandCopy(d).demandText)}</strong></div>` +
         `<div style="margin-top:0.35rem">Safety ${d.safetyPct}% + unusable ${d.unusablePct}% → shell ≥ <strong>${d.requiredShellGal.toLocaleString()} gal</strong></div>` +
         (calc.tank
           ? `<div style="margin-top:0.5rem">Tank: ⌀ ${calc.tank.diaFt}' × ${calc.tank.htFt}' H · <strong>${round0(calc.tank.computedGal).toLocaleString()} gal</strong></div>` +
@@ -1205,7 +1254,7 @@
       `<p class="muted">Fire Toolshed · Fire Tank Sizer v${APP_VERSION} · ${new Date().toLocaleString()}</p>` +
       `<p><b>Project:</b> ${escapeHtml(state.projectName || "—")} · <b>Site:</b> ${escapeHtml(state.facility || "—")}<br>` +
       `<b>Prepared by:</b> ${escapeHtml(state.preparedBy || "—")} · <b>Date:</b> ${escapeHtml(state.date || "—")}</p>` +
-      `<div class="box"><b>Demand:</b> ${d.flowGpm} GPM × ${d.durationMin} min = ${d.baseGal.toLocaleString()} gal base<br>` +
+      `<div class="box"><b>Demand:</b> ${escapeHtml(demandCopy(d).demandText)}<br>` +
       `<b>Safety:</b> ${d.safetyPct}% (${escapeHtml(d.frameworkLabel)}) · Unusable ${d.unusablePct}% → shell ≥ ${d.requiredShellGal.toLocaleString()} gal<br>` +
       `<b>Constraints:</b> Max H ${state.maxHeightFt || "—"} ft · Max ⌀ ${state.maxDiaFt || "—"} ft</div>` +
       `<div class="box"><b>Selected tank:</b> ${escapeHtml(tankLine)}<br><b>Concrete pad:</b> ${escapeHtml(padLine)}</div>` +

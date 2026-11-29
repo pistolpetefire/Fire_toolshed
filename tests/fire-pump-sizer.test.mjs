@@ -203,15 +203,20 @@ test('pump v2.8.0: version, app.js query, report script, and service-worker cach
   const sw = readFileSync(join(ROOT, 'fire-pump-sizer/sw.js'), 'utf8')
   const rd = readFileSync(join(ROOT, 'fire-pump-sizer/README.md'), 'utf8')
   assert.match(js, /APP_VERSION = '2\.8\.0'/)
-  assert.match(js, /SW_CACHE = 'fire-pump-sizer-v11'/)
+  assert.match(js, /SW_CACHE = 'fire-pump-sizer-v12'/)
   assert.match(html, /id="appVersion">v2\.8\.0</)
   assert.match(html, /assets\/app\.js\?v=2\.8\.0/)
   assert.match(html, /assets\/pump-report\.js\?v=2\.8\.0/)
+  assert.match(html, /pump-rules\.js\?v=2\.7\.4/)
+  assert.match(html, /nfpa1-fire-flow\.js\?v=1\.2\.1/)
   assert.match(html, /id="btnPrintReport"/)
-  assert.match(sw, /const CACHE = 'fire-pump-sizer-v11'/)
+  assert.match(sw, /const CACHE = 'fire-pump-sizer-v12'/)
   assert.match(sw, /app\.js\?v=2\.8\.0/)
   assert.match(sw, /pump-report\.js\?v=2\.8\.0/)
+  assert.match(sw, /pump-rules\.js\?v=2\.7\.4/)
   assert.match(rd, /\*\*2\.8\.0\.\*\*[^\n]*Print/)
+  assert.match(rd, /\*\*2\.7\.4\.\*\*/)
+  assert.match(js, /pumpDischargePressure/)
   assert.match(rd, /AI&P \+ Benham/)
   assert.match(js, /Print \/ Save PDF/)
 })
@@ -299,4 +304,93 @@ test('pump v2.7.3: the case file still defines 50 checks (a blank status was the
   const cases = readFileSync(join(ROOT, 'fire-pump-sizer/assets/verify-cases.js'), 'utf8')
   assert.equal((cases.match(/"label":/g) || []).length, 50)
   assert.match(cases, /window\.FT_VERIFY_CASES/)
+})
+
+const FF = require('../shared/nfpa1-fire-flow.js')
+
+test('pump v2.7.4: discharge pressure comes from the sprinkler capture or the user, never the 20 psi hydrant residual', () => {
+  const fromSprinkler = R.pumpDischargePressure({ sprinklerPressurePsi: 95.4, userPressurePsi: 20, residualPsi: 20 })
+  assert.equal(fromSprinkler.wrote, true)
+  assert.equal(fromSprinkler.source, 'sprinkler')
+  assert.equal(fromSprinkler.pressurePsi, 95.4)
+  assert.notEqual(fromSprinkler.pressurePsi, 20)
+  const userOnly = R.pumpDischargePressure({ userPressurePsi: 110, residualPsi: 20 })
+  assert.equal(userOnly.wrote, false)
+  assert.equal(userOnly.source, 'user')
+  assert.equal(userOnly.pressurePsi, 110)
+  assert.match(userOnly.prompt, /Enter the pump discharge demand pressure/)
+  assert.match(userOnly.prompt, /not the pressure required at the pump/)
+  const blank = R.pumpDischargePressure({ residualPsi: 20 })
+  assert.equal(blank.wrote, false)
+  assert.equal(blank.pressurePsi, null)
+  const app = readFileSync(join(ROOT, 'fire-pump-sizer/assets/app.js'), 'utf8')
+  assert.doesNotMatch(app, /systemPressure'\)\.value = '20/)
+  assert.match(app, /pumpDischargePressure/)
+})
+
+test('pump v2.7.4: recommendation gallons match the displayed flow × duration, and a mixed capture is labeled and warned', () => {
+  assert.equal(2665 * 90, 239850)
+  assert.equal(2000 * 120, 240000)
+  assert.equal(2665 * 120, 319800)
+  const clean = R.estimatingRecommendation(
+    { flowGpm: 2665, pressurePsi: 95, durationMin: 90 },
+    { flowGpm: 2000, durationMin: 120, totalGallons: 240000, residualPsi: 20, fireFlowGpm: 2000, fireFlowDurationMin: 120, fireFlowGallons: 240000 }
+  )
+  const cleanText = clean.lines.concat(clean.warnings, [clean.tankLine]).join('\n')
+  assert.equal(clean.warnings.length, 0)
+  assert.match(cleanText, /2,000 gpm × 120 min = 240,000 gal \(fire flow\)/)
+  assert.match(cleanText, /2,665 gpm @ 95 psi × 90 min = 239,850 gal \(sprinkler\)/)
+  assert.match(clean.tankLine, /240,000 gal from fire flow \(2,000 gpm × 120 min\)/)
+  assert.match(clean.tankLine, /239,850 gal \(2,665 gpm × 90 min, sprinkler\)/)
+  assert.equal(clean.pressure.source, 'sprinkler')
+  assert.equal(clean.pressure.pressurePsi, 95)
+  assert.doesNotMatch(cleanText, /2,665 gpm × 120 min/)
+  const mixed = R.estimatingRecommendation(
+    { flowGpm: 2665, pressurePsi: 95, durationMin: 90 },
+    { flowGpm: 2665, durationMin: 120, totalGallons: 240000, residualPsi: 20 }
+  )
+  const mixedText = mixed.lines.concat(mixed.warnings, [mixed.tankLine]).join('\n')
+  assert.doesNotMatch(mixedText, /2,665 gpm × 120 min = 240,000/)
+  assert.match(mixedText, /2,665 gpm × 120 min = 319,800 gal/)
+  assert.match(mixedText, /does not match the stated 240,000 gal/)
+  assert.match(mixedText, /different sources/)
+  assert.match(mixedText, /capture flow/)
+  assert.match(mixedText, /capture duration/)
+  assert.match(mixedText, /capture totalGallons/)
+  assert.equal(mixed.tankGal, 240000)
+  assert.equal(mixed.tankSource, 'stated fire-flow volume')
+})
+
+test('pump v2.7.4: Type IIB (000) at 205,000 ft² sprinklered is 2,000 gpm at 20 psi for 2 hr, and a different import is flagged', () => {
+  for (const group of ['IIB', 'II(000)', 'II (000)']) {
+    const inputs = { basis: 'nfpa1', edition: '2021', group, area: 205000, sprinkler: 'throughout' }
+    const out = FF.requiredFireFlow(inputs)
+    assert.equal(out.gpm, 2000, group)
+    assert.equal(out.residualPsi, 20, group)
+    assert.equal(out.hours, 2, group)
+    assert.equal(out.gallons, 240000, group)
+    const payload = FF.capturePayload(out, inputs, { version: '1.2.1' })
+    assert.equal(payload.flowGpm * payload.durationMin, payload.totalGallons)
+    const ok = R.compareImportedFireFlow(payload, FF.requiredFireFlow)
+    assert.equal(ok.checked, true)
+    assert.equal(ok.match, true, group)
+    assert.equal(ok.message, '')
+  }
+  const inputs = { basis: 'nfpa1', edition: '2021', group: 'IIB', area: 205000, sprinkler: '13' }
+  const out = FF.requiredFireFlow(inputs)
+  const bad = FF.capturePayload(out, inputs)
+  bad.fireFlowGpm = 2500
+  bad.flowGpm = 2500
+  bad.fireFlowGallons = 2500 * 120
+  bad.totalGallons = 2500 * 120
+  const flag = R.compareImportedFireFlow(bad, FF.requiredFireFlow)
+  assert.equal(flag.match, false)
+  assert.match(flag.message, /2,500 gpm at 20 psi for 120 min/)
+  assert.match(flag.message, /2,000 gpm at 20 psi for 2 hr/)
+  assert.match(flag.message, /205,000 ft²/)
+  assert.match(flag.message, /sprinklered/)
+  const legacy = { inputs, flowGpm: 2665, durationMin: 120, totalGallons: 240000, residualPsi: 20 }
+  const legacyFlag = R.compareImportedFireFlow(legacy, FF.requiredFireFlow)
+  assert.equal(legacyFlag.match, false)
+  assert.match(legacyFlag.message, /does not match the Fire Flow calculator/)
 })
