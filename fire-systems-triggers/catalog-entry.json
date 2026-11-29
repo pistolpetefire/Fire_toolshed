@@ -1,0 +1,14 @@
+{
+  "id": "fire-systems-triggers",
+  "title": "Sprinkler & Alarm Trigger Finder",
+  "path": "fire-systems-triggers/index.html",
+  "summary": "Find which 2024 IBC 903.2 sprinkler and 907.2 fire alarm triggers apply to each fire area, with exceptions and the facts still unknown.",
+  "aiDependency": "none",
+  "aiAssist": "optional: draft input from a program; human verifies",
+  "network": "none",
+  "schema": "fireToolshed.fireSystemsTriggers.v1",
+  "cli": "node fire-systems-triggers/run.mjs input.json",
+  "skill": "skills/sprinkler-alarm-triggers/SKILL.md",
+  "status": "screening; 2024 IBC only; rules transcribed from the 2024 IBC with Commentary",
+  "dependsOn": []
+}
