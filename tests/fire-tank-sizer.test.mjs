@@ -57,11 +57,11 @@ test('a shell the prefab catalog can cover still selects the same tank, and the 
   assert.equal(ok[0].htFt, 16)
   const app = readFileSync(join(ROOT, 'fire-tank-sizer/assets/app.js'), 'utf8')
   assert.match(app, /okCount === 0 && window\.TankOptions/)
-  assert.match(app, /APP_VERSION = "1\.4\.0-prelim"/)
+  assert.match(app, /APP_VERSION = "1\.4\.1-prelim"/)
   const page = readFileSync(join(ROOT, 'fire-tank-sizer/index.html'), 'utf8')
-  assert.match(page, /assets\/app\.js\?v=1\.4\.0/)
-  assert.match(page, /tank-options\.js\?v=1\.4\.0/)
-  assert.match(page, /nfpa1-fire-flow\.js\?v=1\.2\.0/)
+  assert.match(page, /assets\/app\.js\?v=1\.4\.1/)
+  assert.match(page, /tank-options\.js\?v=1\.4\.1/)
+  assert.match(page, /nfpa1-fire-flow\.js\?v=1\.2\.1/)
   assert.match(page, /Code basis: NFPA 22-2023 · Not a sealed NFPA 22 design/)
   assert.doesNotMatch(page, /<option value="aip"/)
   assert.match(page, /shared\/verify-tab\.js\?v=1\.4\.0/)
@@ -101,7 +101,7 @@ test('page: 240,000 gal shows the screening list, Help and logos stay, and Apply
       const p = await b.page(`${s.base}/fire-tank-sizer/`, 4000)
       const opts = JSON.parse(await p.eval(`JSON.stringify([...document.querySelectorAll('#reportLogoSource option')].map(o => o.value))`))
       assert.deepEqual(opts, ['benham', 'meadhunt', 'aip', 'haskell', 'upload'])
-      assert.match(await p.eval(`document.getElementById('appVersion').textContent`), /1\.4\.0-prelim/)
+      assert.match(await p.eval(`document.getElementById('appVersion').textContent`), /1\.4\.1-prelim/)
       assert.match(await p.eval(`document.getElementById('codeEdition').textContent`), /NFPA 22-2023/)
       assert.equal(await p.eval(`document.getElementById('fieldErectedPanel').classList.contains('hidden')`), true)
       await p.eval(`document.getElementById('btnHelp').click()`)
@@ -172,6 +172,62 @@ test('tank v1.4.0: the 8 Python checks are unchanged (75000 / 82895 / 84603 gal 
   assert.match(log, /\*\*1\.4\.0-prelim\.\*\*/)
   assert.match(log, /AI&P \+ Benham/)
   assert.match(log, /Verification tab/)
+})
+
+test('tank v1.4.1: two tanks of 137,056 gal meet a 265,263 gal shell, and one tank does not', () => {
+  assert.equal(137056 * 2, 274112)
+  assert.equal(shellGal(240000, 5, 5), 265263)
+  const two = T.shellCapacityOk(137056, 2, 265263)
+  assert.equal(two.numTanks, 2)
+  assert.equal(two.totalGal, 274112)
+  assert.equal(two.ok, true)
+  const one = T.shellCapacityOk(137056, 1, 265263)
+  assert.equal(one.ok, false)
+  const tank = T.buildPrefabCatalog().find((row) => row.diaFt === 36 && row.htFt === 18)
+  assert.equal(tank.computedGal, 137056)
+  const app = readFileSync(join(ROOT, 'fire-tank-sizer/assets/app.js'), 'utf8')
+  assert.match(app, /shellCapacityOk\(tank\.computedGal/)
+  assert.match(app, /if \(!shell\.ok\) constraintNote \+= "Shell capacity below required\. "/)
+  assert.match(app, /numTanks/)
+  assert.doesNotMatch(app, /tank\.computedGal < demand\.requiredShellGal/)
+  console.log('  2 × 137,056 = 274,112 gal >= 265,263 gal required shell')
+})
+
+test('tank v1.4.1: when fire flow governs, the demand line is 2,000 gpm × 120 min = 240,000 gal and sprinkler is separate', () => {
+  assert.equal(2000 * 120, 240000)
+  assert.equal(2665 * 90, 239850)
+  const supply = FF.greaterOfSupply(2000, 120, 2665, 90)
+  assert.equal(supply.volumeGoverns, 'fire-flow')
+  assert.equal(supply.rateGoverns, 'sprinkler')
+  assert.equal(supply.supplyGal, 240000)
+  const report = T.demandReport(T.demandFromSupply(supply))
+  assert.equal(report.demandLine, '2,000 gpm × 120 min = 240,000 gal base (fire flow)')
+  assert.equal(report.detailLine, 'Sprinkler demand: 2,665 gpm × 90 min = 239,850 gal (sprinkler)')
+  assert.match(report.demandText, /2,000 gpm × 120 min = 240,000 gal base \(fire flow\)/)
+  assert.match(report.selectedNote, /supply rate 2,665 gpm \(sprinkler\)/)
+  assert.match(report.selectedNote, /volume 240,000 gal from fire flow \(2,000 gpm × 120 min\)/)
+  assert.doesNotMatch(report.demandText + ' ' + report.selectedNote, /2,665 gpm × 120 min/)
+  assert.doesNotMatch(report.selectedNote, /volume from fireflow/)
+  console.log('  demand: ' + report.demandText)
+})
+
+test('tank v1.4.1: a sprinkler volume that governs is labeled on its own, and a mismatched pair warns', () => {
+  const sprinklerWins = T.demandReport(T.demandFromSupply(FF.greaterOfSupply(1000, 60, 2665, 90)))
+  assert.equal(sprinklerWins.demandLine, '2,665 gpm × 90 min = 239,850 gal base (sprinkler)')
+  assert.match(sprinklerWins.detailLine, /Fire flow: 1,000 gpm × 60 min = 60,000 gal \(fire flow\)/)
+  assert.match(sprinklerWins.selectedNote, /supply rate 2,665 gpm \(sprinkler\)/)
+  assert.match(sprinklerWins.selectedNote, /volume 239,850 gal from sprinkler/)
+  const mixed = T.demandReport({
+    flowGpm: 2665,
+    durationMin: 120,
+    governingVolumeGal: 240000,
+    flowSource: 'sprinkler',
+    governingSource: '',
+  })
+  assert.match(mixed.warning, /2,665 gpm × 120 min = 319,800 gal/)
+  assert.match(mixed.warning, /does not match 240,000 gal/)
+  assert.match(mixed.warning, /different sources/)
+  assert.doesNotMatch(mixed.demandLine, /2,665 gpm × 120 min = 240,000/)
 })
 
 test('tank v1.4.0: the Verification tab runs and passes 8 of 8', async () => {

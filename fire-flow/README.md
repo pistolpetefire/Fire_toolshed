@@ -1,5 +1,7 @@
 # Fire Flow Calculator
 
+Version **1.2.1**. Capture for Pump and Tank stores the required fire flow (gpm at 20 psi residual for the fire-flow duration) together with the inputs, so the pump sizer can check the capture against this calculator. A sprinkler demand entered on this page is stored separately. The 20 psi residual is the hydrant residual.
+
 Version **1.2.0**. Static page. No build step. There is no service worker in this folder.
 
 Required fire flow is reported at **20 psi** residual.

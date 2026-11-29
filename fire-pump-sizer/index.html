@@ -140,7 +140,7 @@
         </div>
         <p class="tiny" style="margin:-0.5rem 0 1rem">
           <strong>Step 3 · Water supply path:</strong> use the shared strip above, or work this page alone.
-          <strong>Import Fire Flow</strong> loads required fire flow (gpm @ 20 psi residual + duration). <strong>Import Sprinkler Demand</strong> loads sprinkler flow, pressure, duration, and supply curve. Flow test is optional. Use the governing demand for the pump.
+          <strong>Import Fire Flow</strong> loads required fire flow (gpm and duration). The 20 psi figure stays a hydrant residual and is not written into System Demand Pressure. Pump discharge pressure comes from <strong>Import Sprinkler Demand</strong> or from what you enter. Flow test is optional. Use the governing demand for the pump.
           <strong>Capture for Tank</strong> saves flow × duration for <a href="../fire-tank-sizer/">Fire Tank Sizer</a>.
           <strong>Use Simplified Demand</strong> overwrites from the hazard calculator below.
         </p>
@@ -536,7 +536,7 @@
     </div>
 
     <footer class="footer-bar">
-      <div>References: NFPA 20-2022 &amp; UFC 3-600-01. For qualified Fire Protection Engineers only. · <span id="appVersion">v2.7.3</span> · Local browser app</div>
+      <div>References: NFPA 20-2022 &amp; UFC 3-600-01. For qualified Fire Protection Engineers only. · <span id="appVersion">v2.7.4</span> · Local browser app</div>
       <div class="footer-actions">
         <button type="button" id="btnCopy" class="btn btn-sm">Copy Results</button>
         <button type="button" id="btnSaveReportFooter" class="btn btn-sm">Save Report</button>
@@ -549,7 +549,8 @@
   <script src="../shared/water-path-shell.js?v=6"></script>
   <script src="../shared/report-logo.js"></script>
   <script src="./assets/chart.umd.min.js?v=2.1.0"></script>
-  <script src="./assets/pump-rules.js?v=2.7.1"></script>
-  <script src="./assets/app.js?v=2.7.3"></script>
+  <script src="../shared/nfpa1-fire-flow.js?v=1.2.1"></script>
+  <script src="./assets/pump-rules.js?v=2.7.4"></script>
+  <script src="./assets/app.js?v=2.7.4"></script>
 <aside class="noprint" style="padding:12px 20px;text-align:center;font:14px system-ui"><a href="../peer-review/" target="_blank" rel="noopener">Use this result in a Peer Review Case ↗</a></aside><aside class="noprint" style="text-align:center;padding:12px"><a href="../water-supply-review/">Open the related technical review →</a></aside></body>
 </html>

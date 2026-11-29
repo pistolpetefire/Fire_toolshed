@@ -333,6 +333,50 @@
     };
   }
 
+  /**
+   * Capture for Pump and Tank.
+   * flowGpm × durationMin is the required fire flow at the hydrant residual, one basis.
+   * The greater-of supply rate and the sprinkler demand are stored beside it and are
+   * not the same product. inputs is the calculator form so a later check can recompute.
+   */
+  function capturePayload(out, inputs, meta) {
+    meta = meta || {};
+    if (!out || !out.ok || !(Number(out.gpm) > 0)) return null;
+    var supply = out.supply || {};
+    var fireMin = Math.round(Number(out.hours) * 60);
+    var fireGal = Math.round(Number(out.gallons));
+    var supplyGpm = Math.round(Number(supply.supplyGpm) || out.gpm);
+    var supplyMin = Math.round(Number(supply.durationMin) || fireMin);
+    var supplyGal = Math.round(Number(supply.supplyGal) || fireGal);
+    return {
+      source: "fire-flow",
+      version: meta.version || "",
+      flowGpm: Math.round(out.gpm),
+      durationMin: fireMin,
+      durationHours: out.hours,
+      totalGallons: fireGal,
+      residualPsi: Number(out.residualPsi) > 0 ? Number(out.residualPsi) : 20,
+      fireFlowGpm: Math.round(out.gpm),
+      fireFlowDurationMin: fireMin,
+      fireFlowGallons: fireGal,
+      supplyGpm: supplyGpm,
+      supplyDurationMin: supplyMin,
+      supplyGallons: supplyGal,
+      rateSource: supply.rateGoverns || "fire-flow",
+      volumeSource: supply.volumeGoverns || "fire-flow",
+      sprinklerDemandGpm: Math.round(Number(supply.sprinklerGpm) || 0),
+      sprinklerDemandMin: Math.round(Number(supply.sprinklerMin) || 0),
+      hydrantCount: meta.hydrantCount,
+      maxPerHydrant: meta.maxPerHydrant == null ? 1250 : meta.maxPerHydrant,
+      codeBasis: meta.codeBasis || "",
+      edition: out.edition,
+      ahjMayModify: !!out.ahjMayModify,
+      capturedAt: meta.capturedAt || null,
+      notes: out.notes || [],
+      inputs: inputs || null,
+    };
+  }
+
   return {
     GROUPS: GROUPS,
     FF_ROWS: FF_ROWS,
@@ -343,6 +387,7 @@
     tableFlow: tableFlow,
     greaterOfSupply: greaterOfSupply,
     requiredFireFlow: requiredFireFlow,
+    capturePayload: capturePayload,
     sectionCite: sectionCite,
   };
 });
