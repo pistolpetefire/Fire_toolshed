@@ -30,6 +30,10 @@ Details: [STUDY-BUDDY.md](./STUDY-BUDDY.md)
 4. **[Fire Pump Sizer](./fire-pump-sizer/)** — Import sprinkler flow/pressure/duration; NFPA 20 / UFC preliminary pump, driver, room.
 5. **[Fire Tank Sizer](./fire-tank-sizer/)** — Tank volume ≈ system/pump flow × duration + NFPA/UFC/FM safety. Can apply the NFPA 1 fire flow above. Prefab steel catalog, and a field-erected AWWA D100 screening list when no prefab fits. Max height/diameter. Concrete pad plan.
 
+**[Complete Water Supply Summary](./water-supply-summary/)** — printable end-of-path report. It reads each tool’s saved inputs and results (flow test, fire flow, sprinkler or the pump’s imported hydraulic calc, hydrant loop, pump, tank). The supply is the greater demand, not the sum. Pump discharge pressure is the sprinkler capture or the entered duty, never the hydrant residual. Fire Pump Sizer also has its own **Print / Save PDF** report (project, logo, demands, NFPA 20 test points, curve, driver, room plan, code notes) that prints without the other apps open. Both reports flag inputs that are missing or not yet run, and they keep charts and schematics on the printout.
+
+The Fire Flow form itself is not stored (only its capture). The sprinkler estimator stores the form; the calculated duty is the capture. Main Sizer does not store its pipe sizes. The pump room plan is stored only on the pump report, not on the summary. Loop photos and site-map files are not stored.
+
 ## Atrium smoke path
 
 **[Staff checklist](./atrium-path/)** — start here. The same step strip is on every atrium screen. Checks are saved in the shared project (`fireToolshed.atriumProject.v1`). Source text: [CHECKLIST.md](./atrium-path/CHECKLIST.md).

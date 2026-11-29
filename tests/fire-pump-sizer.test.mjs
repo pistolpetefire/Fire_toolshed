@@ -57,7 +57,7 @@ test('pump page: shows NFPA 20-2022 and the Verification tab passes 50/50 (duty 
   try {
     const page = await dumpDom(`${s.base}/fire-pump-sizer/`, 8000)
     assert.match(text(page), /NFPA 20-2022/)
-    assert.match(page, /id="appVersion">v2\.7\.3</)
+    assert.match(page, /id="appVersion">v2\.8\.0</)
     // Retry kept: with the service worker no longer registered during verification (v2.7.1), headless Chrome still leaves one
     // hidden verification frame blank in about 2 of 20 runs (one case); a rerun is clean. Up to 4 attempts, each logged.
     let st = ''
@@ -197,19 +197,102 @@ test('pump v2.7.3: verification scripts load in the head, before the app', () =>
   assert.ok(html.indexOf('verify-cases.js') < html.indexOf('assets/app.js'), 'cases before app.js')
 })
 
-test('pump v2.7.3: version, app.js query, and service-worker cache move together', () => {
+test('pump v2.8.0: version, app.js query, report script, and service-worker cache move together', () => {
   const html = readFileSync(join(ROOT, 'fire-pump-sizer/index.html'), 'utf8')
   const js = readFileSync(join(ROOT, 'fire-pump-sizer/assets/app.js'), 'utf8')
   const sw = readFileSync(join(ROOT, 'fire-pump-sizer/sw.js'), 'utf8')
   const rd = readFileSync(join(ROOT, 'fire-pump-sizer/README.md'), 'utf8')
-  assert.match(js, /APP_VERSION = '2\.7\.3'/)
-  assert.match(js, /SW_CACHE = 'fire-pump-sizer-v10'/)
-  assert.match(html, /id="appVersion">v2\.7\.3</)
-  assert.match(html, /assets\/app\.js\?v=2\.7\.3/)
-  assert.match(sw, /const CACHE = 'fire-pump-sizer-v10'/)
-  assert.match(sw, /app\.js\?v=2\.7\.3/)
-  assert.match(rd, /\*\*2\.7\.3\.\*\*[^\n]*Verification/)
+  assert.match(js, /APP_VERSION = '2\.8\.0'/)
+  assert.match(js, /SW_CACHE = 'fire-pump-sizer-v11'/)
+  assert.match(html, /id="appVersion">v2\.8\.0</)
+  assert.match(html, /assets\/app\.js\?v=2\.8\.0/)
+  assert.match(html, /assets\/pump-report\.js\?v=2\.8\.0/)
+  assert.match(html, /id="btnPrintReport"/)
+  assert.match(sw, /const CACHE = 'fire-pump-sizer-v11'/)
+  assert.match(sw, /app\.js\?v=2\.8\.0/)
+  assert.match(sw, /pump-report\.js\?v=2\.8\.0/)
+  assert.match(rd, /\*\*2\.8\.0\.\*\*[^\n]*Print/)
   assert.match(rd, /AI&P \+ Benham/)
+  assert.match(js, /Print \/ Save PDF/)
+})
+
+test('pump v2.8.0 report: discharge is the sprinkler capture, never the 20 psi hydrant residual', () => {
+  const P = require('../fire-pump-sizer/assets/pump-report.js')
+  const snap = {
+    projectName: 'Hangar',
+    systemFlow: '1500',
+    systemPressure: '20',
+    systemDuration: '120',
+    ratedGPM: '1500',
+    ratedPSI: '110',
+    hydrantStatic: '65',
+    hydrantFlow: '1200',
+    hydrantResidual: '20',
+    suctionMode: 'curve',
+    driverType: 'electric',
+    voltage: '480',
+    driverHp: '125 HP',
+    roomPlanHtml: '<svg id="roomPlan" viewBox="0 0 10 10"></svg>',
+    codeNotesHtml: '<p>NFPA 20-2022 §6.2</p>',
+    sprinkler: { flowGpm: 750, pressurePsi: 95, durationMin: 60, source: 'sprinkler-system-estimator' },
+    fireflow: { flowGpm: 1500, residualPsi: 20, durationMin: 120, source: 'fire-flow' },
+  }
+  const d = P.dischargeDemand(snap)
+  assert.equal(d.psi, 95)
+  assert.match(d.source, /Sprinkler System Estimator capture/)
+  assert.match(d.notes.join(' '), /not the pump discharge demand/)
+  const g = P.governing(snap)
+  assert.equal(g.flowGpm, 1500)
+  assert.equal(g.sumGpm, 2250)
+  assert.equal(g.gallons, 180000)
+  assert.notEqual(g.dischargePsi, 20)
+  const html = P.buildHtml(snap)
+  assert.match(html, /95 psi/)
+  assert.match(html, /Sprinkler System Estimator capture/)
+  assert.match(html, /Fire Flow Calculator capture/)
+  assert.match(html, /Greater of the two demands, not the sum/)
+  assert.match(html, /The sum would be 2250 gpm and is not used/)
+  assert.match(html, /id="roomPlan"/)
+  assert.match(html, /Churn \(shutoff\)/)
+  assert.match(html, /100% rated/)
+  assert.match(html, /150% flow/)
+  assert.match(html, /<svg[^>]*Pump curve versus discharge demand/)
+  assert.doesNotMatch(html, /20 psi discharge/)
+})
+
+test('pump v2.8.0 report: a real user entry is the discharge, and a residual-only duty is flagged', () => {
+  const P = require('../fire-pump-sizer/assets/pump-report.js')
+  const entered = P.dischargeDemand({ systemPressure: '110', hydrantResidual: '42' })
+  assert.equal(entered.psi, 110)
+  assert.match(entered.source, /User entry/)
+  const residualOnly = P.dischargeDemand({
+    systemPressure: '20',
+    hydrantResidual: '20',
+    fireflow: { flowGpm: 1000, residualPsi: 20, durationMin: 120 },
+  })
+  assert.equal(residualOnly.psi, null)
+  assert.match(residualOnly.notes.join(' '), /not shown as pump discharge demand/)
+  const points = P.testPoints({ ratedGPM: '1000', ratedPSI: '100', churnPSI: '130', systemFlow: '800' }, { dischargePsi: 110, dischargeSource: 'User entry' })
+  assert.deepEqual(points.map((p) => p.name), ['Churn (shutoff)', '100% rated', '150% flow', 'Pump discharge demand'])
+  assert.equal(points[0].psi, 130)
+  assert.equal(points[2].flow, 1500)
+  assert.equal(points[2].psi, 65)
+  assert.equal(points[3].psi, 110)
+})
+
+test('pump v2.8.0 report: every empty input is flagged, and the curve and room are not dropped', () => {
+  const P = require('../fire-pump-sizer/assets/pump-report.js')
+  const rows = P.missingFields({ suctionMode: 'curve', driverType: 'electric' })
+  const missing = rows.filter((r) => r.state === 'missing' || r.state === 'not-run').map((r) => r.label)
+  for (const label of ['Project name', 'Required flow at pump (gpm)', 'Rated pump flow (gpm)', 'Hydrant static (psi)', 'Pump discharge demand (sprinkler capture or user entry)', 'Driver horsepower estimate', 'Pump room plan']) {
+    assert.ok(missing.includes(label), label)
+  }
+  const html = P.buildHtml({ suctionMode: 'curve', driverType: 'electric', roomPlanHtml: '<svg id="kept"></svg>' })
+  assert.match(html, /Input check before print/)
+  assert.match(html, /id="kept"/)
+  assert.match(html, /Pump curve/)
+  assert.match(html, /Not yet run/)
+  assert.equal(P.version, '2.8.0')
 })
 
 test('pump v2.7.3: the case file still defines 50 checks (a blank status was the missing script)', () => {

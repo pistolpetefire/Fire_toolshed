@@ -1,12 +1,13 @@
 /* Fire Pump Sizer — offline cache (network-first for app shell so updates show) */
-const CACHE = 'fire-pump-sizer-v10';
+const CACHE = 'fire-pump-sizer-v11';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/styles.css?v=2.1.0',
   './assets/pump-rules.js?v=2.7.1',
-  './assets/app.js?v=2.7.3',
+  './assets/app.js?v=2.8.0',
+  './assets/pump-report.js?v=2.8.0',
   './assets/verify-cases.js?v=2.7.3',
   '../shared/verify-tab.js?v=2.7.3',
   './assets/chart.umd.min.js?v=2.1.0',
