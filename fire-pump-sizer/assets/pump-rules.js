@@ -188,5 +188,202 @@
 
   const BEYOND_RATED_NOTE = 'Assumption: past rated flow the pump curve is taken as a straight line from the rated point to 150% flow at 65% rated pressure (NFPA 20-2022 minimum). Use the certified curve to confirm.';
 
-  return { EDITION, toNetCurve, NEC_430_250, motorFlc, reliefGuidance, BEYOND_RATED_NOTE, parseCurve, interpCurve, curveCheck, dutyCheck, hydrantAt, suctionAt, pumpNetAt, minShutoff, demandPoints, certifiedCheck, maxDischarge, r1 };
+  function fmtInt(n) {
+    return Math.round(Number(n) || 0).toLocaleString('en-US');
+  }
+
+  /**
+   * Pump discharge pressure comes from the sprinkler capture or from the value
+   * already entered. The fire-flow residual (20 psi at the hydrant) is never written
+   * into System Demand Pressure.
+   */
+  function pumpDischargePressure(o) {
+    o = o || {};
+    const spr = Number(o.sprinklerPressurePsi);
+    const user = Number(o.userPressurePsi);
+    const residual = Number(o.residualPsi) > 0 ? Number(o.residualPsi) : 20;
+    const residualNote = residual + ' psi is the hydrant residual from fire flow, not the pressure required at the pump.';
+    if (spr > 0) {
+      return {
+        pressurePsi: spr,
+        source: 'sprinkler',
+        wrote: true,
+        prompt: '',
+        residualPsi: residual,
+        residualNote: residualNote,
+      };
+    }
+    return {
+      pressurePsi: Number.isFinite(user) ? user : null,
+      source: 'user',
+      wrote: false,
+      prompt: 'Enter the pump discharge demand pressure. ' + residualNote,
+      residualPsi: residual,
+      residualNote: residualNote,
+    };
+  }
+
+  /** One fire-flow basis. A stated gallon total that is not flow × duration is flagged, not equated. */
+  function fireFlowParts(ff) {
+    if (!ff) return null;
+    const residual = Number(ff.residualPsi) > 0 ? Number(ff.residualPsi) : 20;
+    const explicit = Number(ff.fireFlowGpm) > 0 && Number(ff.fireFlowDurationMin) > 0;
+    const flow = explicit ? Number(ff.fireFlowGpm) : Number(ff.flowGpm);
+    const dur = explicit ? Number(ff.fireFlowDurationMin) : Number(ff.durationMin);
+    if (!(flow > 0)) return null;
+    const product = Math.round(flow * Math.max(0, dur));
+    const statedRaw = explicit
+      ? (Number(ff.fireFlowGallons) > 0 ? Number(ff.fireFlowGallons) : product)
+      : Number(ff.totalGallons);
+    const stated = Number.isFinite(statedRaw) && statedRaw > 0 ? Math.round(statedRaw) : 0;
+    const consistent = !(stated > 0) || Math.abs(stated - product) <= 1;
+    return {
+      flowGpm: Math.round(flow),
+      durationMin: Math.round(Math.max(0, dur)),
+      gallons: consistent ? (stated || product) : product,
+      productGallons: product,
+      statedGallons: stated,
+      residualPsi: residual,
+      consistent: consistent,
+      source: 'fire flow',
+    };
+  }
+
+  function savedInputLabel(inputs) {
+    if (!inputs || typeof inputs !== 'object') return 'the saved inputs';
+    const group = inputs.group ? String(inputs.group) : '';
+    const area = Number(inputs.area) > 0 ? fmtInt(inputs.area) + ' ft²' : '';
+    const sprinkler = inputs.sprinkler && String(inputs.sprinkler) !== 'none' && String(inputs.sprinkler) !== '' && String(inputs.sprinkler) !== 'false';
+    const bits = ['NFPA 1', group, area, sprinkler ? 'sprinklered' : ''].filter(Boolean);
+    return bits.join(', ');
+  }
+
+  /**
+   * Recompute the Fire Flow calculator for the saved inputs and compare the imported
+   * fire flow (gpm, duration, hydrant residual). A mismatch is a flag, not a silent rewrite.
+   */
+  function compareImportedFireFlow(handoff, requiredFireFlow) {
+    if (!handoff || typeof requiredFireFlow !== 'function' || !handoff.inputs || typeof handoff.inputs !== 'object') {
+      return { checked: false, match: null, message: '' };
+    }
+    let expected;
+    try { expected = requiredFireFlow(handoff.inputs); } catch (e) {
+      return { checked: false, match: null, message: '' };
+    }
+    if (!expected || !expected.ok) return { checked: false, match: null, message: '' };
+    const parts = fireFlowParts(handoff);
+    if (!parts) return { checked: false, match: null, message: '' };
+    const expGpm = Math.round(expected.gpm);
+    const expMin = Math.round(Number(expected.hours) * 60);
+    const expPsi = Number(expected.residualPsi);
+    const psi = Number(handoff.residualPsi) > 0 ? Number(handoff.residualPsi) : parts.residualPsi;
+    const match = parts.consistent && parts.flowGpm === expGpm && parts.durationMin === expMin && Math.abs(psi - expPsi) < 0.2;
+    const hoursLabel = expMin % 60 === 0 ? (expMin / 60) + ' hr' : expMin + ' min';
+    const message = match ? '' :
+      'Imported fire flow ' + fmtInt(parts.flowGpm) + ' gpm at ' + psi + ' psi for ' + parts.durationMin +
+      ' min does not match the Fire Flow calculator for the saved inputs (' + savedInputLabel(handoff.inputs) + '): ' +
+      fmtInt(expGpm) + ' gpm at ' + expPsi + ' psi for ' + hoursLabel + '.';
+    return {
+      checked: true,
+      match: match,
+      message: message,
+      expected: { gpm: expGpm, durationMin: expMin, residualPsi: expPsi, gallons: expected.gallons },
+      imported: parts,
+    };
+  }
+
+  /**
+   * Each displayed gallon figure is flow × duration for that source, or a warning
+   * when the capture's flow, duration, and stated gallons do not belong together.
+   */
+  function estimatingRecommendation(spr, ff) {
+    const sprFlow = spr && Number(spr.flowGpm) > 0 ? Math.round(Number(spr.flowGpm)) : 0;
+    const sprPsi = spr ? Number(spr.pressurePsi) || 0 : 0;
+    const sprDur = spr && Number(spr.durationMin) > 0 ? Math.round(Number(spr.durationMin)) : 0;
+    const sprGal = sprFlow * sprDur;
+    const parts = fireFlowParts(ff);
+    const pressure = pumpDischargePressure({
+      sprinklerPressurePsi: sprPsi,
+      residualPsi: parts ? parts.residualPsi : (ff && ff.residualPsi),
+    });
+    const lines = [];
+    const warnings = [];
+    if (sprFlow > 0) {
+      lines.push('Sprinkler demand: ' + fmtInt(sprFlow) + ' gpm @ ' + Math.round(sprPsi) + ' psi × ' + sprDur + ' min = ' + fmtInt(sprGal) + ' gal (sprinkler)');
+    }
+    if (parts && parts.consistent) {
+      lines.push('Fire flow demand: ' + fmtInt(parts.flowGpm) + ' gpm × ' + parts.durationMin + ' min = ' + fmtInt(parts.gallons) + ' gal (fire flow) · ' + parts.residualPsi + ' psi hydrant residual');
+    } else if (parts) {
+      lines.push(
+        'Fire flow capture: flow ' + fmtInt(parts.flowGpm) + ' gpm (capture flow) · duration ' + parts.durationMin +
+        ' min (capture duration) · stated volume ' + fmtInt(parts.statedGallons) + ' gal (capture totalGallons)'
+      );
+      warnings.push(
+        'Warning: ' + fmtInt(parts.flowGpm) + ' gpm × ' + parts.durationMin + ' min = ' + fmtInt(parts.productGallons) +
+        ' gal, which does not match the stated ' + fmtInt(parts.statedGallons) + ' gal. These values come from different sources.'
+      );
+    }
+    const ffFlow = parts ? parts.flowGpm : 0;
+    const capacityFlow = Math.max(sprFlow, ffFlow);
+    const capacitySource = sprFlow >= ffFlow && sprFlow > 0 ? 'sprinkler' : 'fire flow';
+    let tankGal = 0;
+    let tankSource = '';
+    let tankEq = '';
+    if (parts && parts.consistent && parts.gallons >= sprGal) {
+      tankGal = parts.gallons;
+      tankSource = 'fire flow';
+      tankEq = fmtInt(parts.flowGpm) + ' gpm × ' + parts.durationMin + ' min';
+    } else if (sprGal > 0 && (!parts || parts.consistent || sprGal >= (parts.statedGallons || 0))) {
+      tankGal = sprGal;
+      tankSource = 'sprinkler';
+      tankEq = fmtInt(sprFlow) + ' gpm × ' + sprDur + ' min';
+    } else if (parts && parts.statedGallons > 0) {
+      tankGal = parts.statedGallons;
+      tankSource = 'stated fire-flow volume';
+      tankEq = 'stated ' + fmtInt(parts.statedGallons) + ' gal (capture totalGallons)';
+    } else if (parts) {
+      tankGal = parts.productGallons;
+      tankSource = 'fire flow';
+      tankEq = fmtInt(parts.flowGpm) + ' gpm × ' + parts.durationMin + ' min';
+    }
+    let tankLine = 'Suggested tank volume: ' + fmtInt(tankGal) + ' gal from ' + tankSource + ' (' + tankEq + ').';
+    if (tankSource === 'fire flow' && sprGal > 0) {
+      tankLine += ' Sprinkler volume is ' + fmtInt(sprGal) + ' gal (' + fmtInt(sprFlow) + ' gpm × ' + sprDur + ' min, sprinkler).';
+    } else if (tankSource === 'sprinkler' && parts && parts.consistent) {
+      tankLine += ' Fire flow volume is ' + fmtInt(parts.gallons) + ' gal (' + fmtInt(parts.flowGpm) + ' gpm × ' + parts.durationMin + ' min, fire flow).';
+    } else if (tankSource === 'stated fire-flow volume' && sprGal > 0) {
+      tankLine += ' Sprinkler volume is ' + fmtInt(sprGal) + ' gal (' + fmtInt(sprFlow) + ' gpm × ' + sprDur + ' min, sprinkler).';
+    }
+    return {
+      lines: lines,
+      warnings: warnings,
+      pressure: pressure,
+      capacityFlow: capacityFlow,
+      capacitySource: capacitySource,
+      tankGal: tankGal,
+      tankSource: tankSource,
+      tankLine: tankLine,
+    };
+  }
+
+  function fireFlowBanner(ff, when) {
+    const parts = fireFlowParts(ff);
+    if (!parts) return '';
+    const stamp = when ? ' (' + when + ')' : '';
+    if (!parts.consistent) {
+      return 'Fire flow capture ready: flow ' + fmtInt(parts.flowGpm) + ' gpm (capture flow) · duration ' + parts.durationMin +
+        ' min (capture duration) · stated ' + fmtInt(parts.statedGallons) + ' gal (capture totalGallons). Warning: ' +
+        fmtInt(parts.flowGpm) + ' gpm × ' + parts.durationMin + ' min = ' + fmtInt(parts.productGallons) +
+        ' gal, which does not match the stated ' + fmtInt(parts.statedGallons) + ' gal. These values come from different sources.' + stamp;
+    }
+    let text = 'Fire flow capture ready: ' + fmtInt(parts.flowGpm) + ' gpm × ' + parts.durationMin + ' min = ' +
+      fmtInt(parts.gallons) + ' gal (fire flow) · ' + parts.residualPsi + ' psi hydrant residual';
+    const supply = Math.round(Number(ff && ff.supplyGpm) || 0);
+    if (supply > parts.flowGpm) {
+      text += '. Supply rate ' + fmtInt(supply) + ' gpm (greater of fire flow and sprinkler demand) is not this fire-flow volume';
+    }
+    return text + stamp;
+  }
+
+  return { EDITION, toNetCurve, NEC_430_250, motorFlc, reliefGuidance, BEYOND_RATED_NOTE, parseCurve, interpCurve, curveCheck, dutyCheck, hydrantAt, suctionAt, pumpNetAt, minShutoff, demandPoints, certifiedCheck, maxDischarge, r1, fmtInt, pumpDischargePressure, fireFlowParts, compareImportedFireFlow, estimatingRecommendation, fireFlowBanner };
 });
