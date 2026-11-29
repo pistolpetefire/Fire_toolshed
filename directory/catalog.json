@@ -8,10 +8,27 @@
       "description": "SDS to HMIS workflow. Bulk upload, AI classification batches, owner quantity handoff, MAQ exceedance review, and Revit room notes.",
       "url": "./hazardous-materials/",
       "task": "Review",
-      "disciplines": ["Hazardous materials"],
-      "keywords": ["SDS", "HMMP", "HMIS", "chemical", "inventory", "NFPA 400", "IBC", "Revit", "MAQ", "bulk", "hazmat"],
+      "disciplines": [
+        "Hazardous materials"
+      ],
+      "keywords": [
+        "SDS",
+        "HMMP",
+        "HMIS",
+        "chemical",
+        "inventory",
+        "NFPA 400",
+        "IBC",
+        "Revit",
+        "MAQ",
+        "bulk",
+        "hazmat"
+      ],
       "status": "Supervised pilot",
-      "automation": {"mode": "executable workflow", "instructions": "./automation/HAZARDOUS-MATERIALS.md"},
+      "automation": {
+        "mode": "executable workflow",
+        "instructions": "./automation/HAZARDOUS-MATERIALS.md"
+      },
       "featured": true
     },
     {
@@ -20,10 +37,22 @@
       "description": "Screen a hazardous-material inventory by control area against IFC MAQs and list the Group H occupancies triggered, with fix-it options.",
       "url": "./h-class-assigner/",
       "task": "Calculate",
-      "disciplines": ["Hazardous materials"],
-      "keywords": ["H occupancy", "MAQ", "Group H", "IFC", "control area", "hazard classification"],
+      "disciplines": [
+        "Hazardous materials"
+      ],
+      "keywords": [
+        "H occupancy",
+        "MAQ",
+        "Group H",
+        "IFC",
+        "control area",
+        "hazard classification"
+      ],
       "status": "Available",
-      "automation": {"mode": "browser", "instructions": null},
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
       "aiDependency": "none",
       "skill": "skills/h-class-assignment/SKILL.md"
     },
@@ -33,10 +62,24 @@
       "description": "Check height, stories and area per story against IBC Chapter 5 tables with frontage increase, mixed occupancies, and construction-type and sprinkler options.",
       "url": "./height-area/",
       "task": "Calculate",
-      "disciplines": ["Occupants, egress & evacuation", "Fire protection engineering"],
-      "keywords": ["height", "area", "stories", "IBC Chapter 5", "frontage", "mixed occupancy", "construction type"],
+      "disciplines": [
+        "Occupants, egress & evacuation",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "height",
+        "area",
+        "stories",
+        "IBC Chapter 5",
+        "frontage",
+        "mixed occupancy",
+        "construction type"
+      ],
       "status": "Available",
-      "automation": {"mode": "browser", "instructions": null},
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
       "aiDependency": "none",
       "skill": "skills/height-area-check/SKILL.md"
     },
@@ -46,12 +89,43 @@
       "description": "Find which 2024 IBC 903.2 sprinkler and 907.2 fire alarm triggers apply to each fire area, with exceptions and the facts still unknown.",
       "url": "./fire-systems-triggers/",
       "task": "Calculate",
-      "disciplines": ["Fire alarm & notification", "Sprinklers, standpipes & hydraulics", "Fire protection engineering"],
-      "keywords": ["sprinkler", "fire alarm", "IBC 903.2", "IBC 907.2", "triggers", "fire area", "2024 IBC"],
+      "disciplines": [
+        "Fire alarm & notification",
+        "Sprinklers, standpipes & hydraulics",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "sprinkler",
+        "fire alarm",
+        "IBC 903.2",
+        "IBC 907.2",
+        "triggers",
+        "fire area",
+        "2024 IBC"
+      ],
       "status": "Available",
-      "automation": {"mode": "browser", "instructions": null},
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
       "aiDependency": "none",
       "skill": "skills/sprinkler-alarm-triggers/SKILL.md"
+    },
+    {
+      "id": "ai-review",
+      "name": "AI Review Toolkit",
+      "description": "Model-readable review workflows, scale-checked measurements, value comparison and coverage tracking. Project files remain with your AI.",
+      "url": "./ai-review/",
+      "task": "Review",
+      "disciplines": [
+        "Peer Review & Quality Assurance"
+      ],
+      "keywords": [],
+      "status": "Supervised pilot",
+      "automation": {
+        "mode": "executable workflow",
+        "instructions": "./ai-review/START-HERE.md"
+      }
     }
   ]
 }
