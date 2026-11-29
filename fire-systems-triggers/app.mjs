@@ -43,7 +43,8 @@ function renderAll() { renderInputs(); renderResults(); }
 function loadExample() { state = structuredClone(EXAMPLE_INPUT); renderAll(); }
 function addArea() { state.fireAreas.push({name: 'Fire area ' + (state.fireAreas.length + 1)}); renderAll(); }
 function exportJson() { const blob = new Blob([JSON.stringify(state, null, 2)], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fire-systems-triggers.json'; a.click(); }
-function importJson(e) { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { try { state = JSON.parse(reader.result); renderAll(); } catch (err) { alert('Invalid JSON'); } }; reader.readAsText(file); }
+function importJson(e) { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { try { const i = JSON.parse(reader.result); state = {fireAreas: i.fireAreas, building: i.building || {}}; renderAll(); } catch (err) { $('results').replaceChildren(el('p', {class: 'err'}, 'Cannot read file: ' + err.message)); } });
+reader.readAsText(file); }
 
 $('add').addEventListener('click', addArea);
 $('example').addEventListener('click', loadExample);
