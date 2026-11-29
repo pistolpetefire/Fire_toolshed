@@ -192,3 +192,67 @@ test('1001.2 certificate applies with a confirmed change', () => {
   assert.equal(P(evaluate({...EXAMPLE_INPUT, codeRequiresGreater: false}), 'certificate').status, 'NOT_TRIGGERED');
   assert.equal(P(evaluate(EXAMPLE_INPUT), 'use-only').status, 'NOT_TRIGGERED');
 });
+
+// ---- Chapter 8, Level 2 (Section 804, 805.2) ----
+const L2 = (r, id) => r.level2Provisions.find(p => p.id === id);
+const lvl2 = (o = {}) => ({edition: '2021', alteration: true, levelTwoWork: true, levelTwoOnlyNonfixed: false, addition: false, repair: false, historic: false,
+  workAreaSf: 4000, buildingAreaSf: 12000, occGroup: 'B', ...o});
+test('Level gating: level 2 applies, level 1 does not, unknown is unresolved', () => {
+  assert.equal(L2(evaluate(lvl2()), 'l2-lighting').status, 'TRIGGERED');
+  const r1 = evaluate({edition: '2021', alteration: true, levelTwoWork: false, addition: false, repair: false, historic: false, workAreaSf: 100, buildingAreaSf: 12000});
+  assert.equal(L2(r1, 'l2-lighting').status, 'NOT_TRIGGERED');
+  assert.equal(L2(evaluate({edition: '2021'}), 'l2-lighting').status, 'UNRESOLVED');
+});
+test('804.4.2 mezzanine: 50/51 occupants, 75/76 ft, 100 ft sprinklered exception', () => {
+  const m = o => L2(evaluate(lvl2({mezzanine: true, ...o})), 'l2-mezz').status;
+  assert.equal(m({mezzanineOL: 50, mezzanineTravelFt: 75}), 'NOT_TRIGGERED');
+  assert.equal(m({mezzanineOL: 51, mezzanineTravelFt: 75}), 'TRIGGERED');
+  assert.equal(m({mezzanineOL: 50, mezzanineTravelFt: 76}), 'TRIGGERED');
+  assert.equal(m({mezzanineOL: 50, mezzanineTravelFt: 100, sprinklered: true}), 'EXEMPT');
+});
+test('804.4.3 main entrance: Group A at 299/300', () => {
+  const m = o => L2(evaluate(lvl2({occGroup: 'A-2', ...o})), 'l2-main-entrance').status;
+  assert.equal(m({occupantLoad: 299}), 'NOT_TRIGGERED');
+  assert.equal(m({occupantLoad: 300}), 'TRIGGERED');
+  assert.equal(L2(evaluate(lvl2({occGroup: 'B', occupantLoad: 500})), 'l2-main-entrance').status, 'NOT_TRIGGERED');
+});
+test('804.5.4 panic hardware: Group A at 100/101', () => {
+  const m = n => L2(evaluate(lvl2({occGroup: 'A-3', occupantLoad: n})), 'l2-panic').status;
+  assert.equal(m(100), 'NOT_TRIGGERED');
+  assert.equal(m(101), 'TRIGGERED');
+});
+test('804.5.1.1 two doorways and single-exit exemption', () => {
+  const m = o => L2(evaluate(lvl2(o)), 'l2-two-doorways').status;
+  assert.equal(m({roomOL: 50, travelFt: 75}), 'NOT_TRIGGERED');
+  assert.equal(m({roomOL: 51, travelFt: 10}), 'TRIGGERED');
+  assert.equal(m({roomOL: 10, travelFt: 76}), 'TRIGGERED');
+  assert.equal(m({roomOL: 51, travelFt: 10, singleExit: true}), 'EXEMPT');
+});
+test('804.5.2 door swing at 50/51', () => {
+  const m = n => L2(evaluate(lvl2({egressDoorOL: n})), 'l2-swing').status;
+  assert.equal(m(50), 'NOT_TRIGGERED');
+  assert.equal(m(51), 'TRIGGERED');
+});
+test('804.7 dead-end limits', () => {
+  const d = o => L2(evaluate(lvl2(o)), 'l2-dead-end');
+  assert.equal(d({occGroup: 'I-2', deadEndFt: 31, deadEndExisting: false}).exceeds, true);
+  assert.equal(d({occGroup: 'I-2', deadEndFt: 30, deadEndExisting: false}).exceeds, false);
+  assert.equal(d({occGroup: 'A-2', deadEndFt: 36, deadEndExisting: true}).exceeds, true);
+  assert.equal(d({occGroup: 'B', sprinklered: true, deadEndFt: 70, deadEndExisting: true}).exceeds, false);
+  assert.equal(d({occGroup: 'B', sprinklered: true, deadEndFt: 71, deadEndExisting: true}).exceeds, true);
+  assert.equal(d({occGroup: 'B', sprinklered: true, deadEndFt: 51, deadEndExisting: false}).exceeds, true);
+  assert.equal(d({occGroup: 'B', sprinklered: false, fireAlarmThroughout: true, deadEndFt: 50, deadEndExisting: true}).exceeds, false);
+  assert.equal(d({occGroup: 'B', sprinklered: false, fireAlarmThroughout: false, deadEndFt: 36, deadEndExisting: true}).exceeds, true);
+  assert.equal(d({occGroup: 'B', deadEndFt: 40}).exceeds, null);
+});
+test('extent text depends on work area share of floor (50 vs 50.1)', () => {
+  const t = n => L2(evaluate(lvl2({workAreaFloorPct: n})), 'l2-lighting').detail;
+  assert.match(t(50), /work area and its egress path/);
+  assert.match(t(50.1), /throughout the floor/);
+});
+test('805.2 gravity trigger on either input', () => {
+  const m = o => L2(evaluate(lvl2(o)), 'l2-gravity').status;
+  assert.equal(m({loadIncrease5: true}), 'TRIGGERED');
+  assert.equal(m({capacityDecrease: true}), 'TRIGGERED');
+  assert.equal(m({loadIncrease5: false, capacityDecrease: false}), 'NOT_TRIGGERED');
+});

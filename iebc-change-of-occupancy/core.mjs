@@ -187,6 +187,52 @@ export function evaluate(input = {}) {
   const useOnly = all3([not3(coo.classChange), tri(i.useChange), not3(tri(i.differentThreshold))]);
   add1('use-only', '1001.2.1', 'Change of use without a change of classification', useOnly, 'Work for a change of use that does not change the classification (or move to another group within a classification) conforms to the Chapter 6 work classification and Sections 1002 to 1010, not Section 1011. Exception: historic buildings per Section 1204.');
   const g1011 = any3([coo.classChange, tri(i.differentThreshold)]);
+  // Chapter 8 (Level 2), Section 804 and 805.1 to 805.2, partly loaded
+  const level2Provisions = [];
+  const l2plus = cl.alteration === false ? false : cl.alteration === null ? null : P.every(l => l >= 2) ? true : P.every(l => l === 1) ? false : null;
+  const fp = num(i.workAreaFloorPct), whole = fp == null ? null : fp > 50;
+  const ext = whole === true ? ' Extends throughout the floor (work area over 50 percent of the floor).' : whole === false ? ' Applies to the work area and its egress path.' : ' If the work area exceeds 50 percent of the floor, this extends throughout the floor.';
+  const l2 = (id, section, title, t, detail, extra = {}) => {
+    const {exemptWhen, ...rest} = extra; let status = st(t);
+    if (status === 'TRIGGERED' && exemptWhen === true) status = 'EXEMPT';
+    level2Provisions.push({id, section, title, status, detail, ...rest});
+  };
+  const og8 = grp(i.occGroup), isA = og8 ? og8.startsWith('A-') : null, ol8 = num(i.occupantLoad);
+  const oth = (a, b) => a == null || b == null ? null : a > b;
+  const sx = tri(i.singleExit);
+  l2('l2-single', '804.4.1.1', 'Level 2: single-exit buildings', all3([l2plus, sx]), 'A single exit is permitted only if the occupant load, dwelling units and exit access travel distance stay within Table 804.4.1.1(1) (R-2: 4 dwelling units, 50 ft, first or second story) or Table 804.4.1.1(2) (B, F-2, S-2: occupant load 35, 75 ft, first or second story; third story and higher not permitted), or the unsprinklered R-1 and R-2 individual-unit conditions or the R-2 interior smokeproof stair conditions apply. The criteria are listed, not computed.');
+  l2('l2-fire-escape', '804.4.1.2', 'Level 2: fire escapes', all3([l2plus, tri(i.fireEscape)]), 'Other than Group I-2, an existing or new fire escape meeting 804.4.1.2.1 (unobstructed access, access through a door, new ones only where exterior stairs cannot be used, openings within 10 ft protected for 3/4 hour unless sprinklered, no ladders in Group E to 12th grade, Group I, rooming houses or childcare centers), 804.4.1.2.2 (100 psf live load, noncombustible) and 804.4.1.2.3 (22 in wide, risers at most 8 in, treads at least 8 in, landing 40 by 36 in) is accepted as one required means of egress.');
+  const mzOver = any3([oth(num(i.mezzanineOL), 50), oth(num(i.mezzanineTravelFt), 75)]);
+  const mzEx = all3([oth(num(i.mezzanineTravelFt), 100) === null ? null : !oth(num(i.mezzanineTravelFt), 100), tri(i.sprinklered)]);
+  l2('l2-mezz', '804.4.2', 'Level 2: mezzanines', all3([l2plus, tri(i.mezzanine), mzOver]), 'A mezzanine in the work area with an occupant load over 50 or travel distance over 75 ft has access to at least two independent means of egress. Exception: not required where travel is 100 ft or less and the building is sprinklered throughout.', {exemptWhen: mzEx, exceptions: [ex('Travel 100 ft or less and sprinklered throughout', mzEx)]});
+  l2('l2-main-entrance', '804.4.3', 'Level 2: main entrance, Group A', all3([l2plus, isA, ol8 == null ? null : ol8 >= 300]), 'A main entrance can serve as the main exit with capacity of at least one-half of the occupant load; the remaining exits provide the other one-half. Exception: where the main exit is not well defined or there are several, exits may be spread around the perimeter if total width is at least 100 percent of the required width.', {exceptions: [{text: 'Perimeter distribution exception, read the section', state: 'REVIEW'}]});
+  const two = any3([oth(num(i.roomOL), 50), oth(num(i.travelFt), 75)]);
+  l2('l2-two-doorways', '804.5.1.1', 'Level 2: two egress doorways', all3([l2plus, two]), 'Rooms and spaces in the work area with an occupant load over 50, or travel distance to an exit over 75 ft, have at least two egress doorways. Exceptions: storage rooms with an occupant load of 10 or less (review); a work area served by a single exit under 804.4.1.1.', {exemptWhen: sx, exceptions: [ex('Work area served by a single exit under 804.4.1.1', sx), {text: 'Storage rooms with a maximum occupant load of 10, for review', state: 'REVIEW'}]});
+  l2('l2-care-suites', '804.5.1.2', 'Level 2: Group I-2 care suites (new in 2021)', all3([l2plus, og8 == null ? null : og8 === 'I-2', tri(i.careSuites)]), 'Condition 2 work areas that include altered care suites comply with IBC 407.4.4 through 407.4.4.6.2.');
+  l2('l2-swing', '804.5.2', 'Level 2: door swing', all3([l2plus, oth(num(i.egressDoorOL), 50)]), 'Egress doors in the work area and its egress path to the exit discharge that serve an occupant load over 50 swing in the direction of exit travel.' + ext + ' Exception to the extension: egress within or serving only a tenant space entirely outside the work area.');
+  l2('l2-closing', '804.5.3', 'Level 2: door closing', l2plus, 'Doors in the work area opening onto an exit passageway at grade or an exit stairway are self-closing or automatic-closing by listed devices.' + ext + ' Exceptions: exit enclosure not required by the IBC; egress within or serving only a tenant space entirely outside the work area.', {exemptWhen: tri(i.exitEnclosureNotRequired), exceptions: [ex('Exit enclosure not required by the IBC', tri(i.exitEnclosureNotRequired))]});
+  l2('l2-panic', '804.5.4', 'Level 2: panic and fire exit hardware (new in 2021)', all3([l2plus, isA, ol8 == null ? null : ol8 > 100]), 'In Group A assembly with an occupant load over 100, required exit doors with latching devices have approved panic or fire exit hardware per IBC 1010.2.9, in the work area and the egress path to the exit discharge.' + ext);
+  l2('l2-emergency-power', '804.5.5', 'Level 2: emergency power in Group I-3', og8 == null ? null : all3([l2plus, og8 === 'I-3']), 'Power-operated sliding doors or locks for swinging doors are operable by a manual release at the door, and emergency power is provided per IBC 2702. Exceptions: 10 or fewer locks under the 408.4.1 exception; remote mechanical releases provided (review).');
+  l2('l2-corridor', '804.6', 'Level 2: openings in corridor walls', l2plus, 'Corridor doors are not hollow-core wood or louvered; R-1, R-2 and I-1 unit corridor doors are at least 1 3/8 in solid core wood or equivalent with closers (804.6.1, with exceptions for doors within units, existing doors rated 15 minutes or more, sprinklered buildings, small group homes with detection, and 20-minute assemblies). Transoms in I-1, I-2, R-1 and R-2 corridor walls are wired glass or rated glazing, fixed closed or sealed (804.6.2). Other corridor openings are sealed unless protected per IBC 716 (804.6.3).' + ext + ' Exception: corridors not required to be rated by the IBC.', {exemptWhen: tri(i.corridorRated) === false, exceptions: [ex('Corridors required to be rated by the IBC', tri(i.corridorRated))]});
+  // dead ends 804.7
+  const sprx = tri(i.sprinklered), fax = tri(i.fireAlarmThroughout), base = og8 === 'I-2' ? 30 : 35;
+  const excluded = og8 == null ? null : (isA || og8 === 'I-2' || og8 === 'H');
+  let deLimit = null;
+  if (excluded === true) deLimit = {newFt: base, existingFt: base};
+  else if (excluded === false) deLimit = {newFt: sprx == null ? null : sprx ? 50 : 35, existingFt: sprx === true ? 70 : (sprx === false && fax != null) ? (fax ? 50 : 35) : null};
+  const dfe = tri(i.deadEndExisting), dft = num(i.deadEndFt);
+  const lim = deLimit ? (dfe === true ? deLimit.existingFt : dfe === false ? deLimit.newFt : null) : null;
+  const lt2 = n => n == null ? 'not determined from the inputs' : n + ' ft';
+  l2('l2-dead-end', '804.7', 'Level 2: dead-end corridors', l2plus,
+    `Dead ends in any work area are limited to 35 ft (30 ft in Group I-2). Other than A, I-2 and H, an existing dead end may be 50 ft with an automatic fire alarm throughout, or 70 ft sprinklered throughout, and any dead end (existing, new or extended) may be 50 ft on sprinklered floors (new in 2021). Exception: greater length permitted by the IBC (review). Limit for the inputs given: new or extended ${deLimit ? lt2(deLimit.newFt) : 'not determined'}, existing ${deLimit ? lt2(deLimit.existingFt) : 'not determined'}.${dft != null && lim != null ? (dft > lim ? ` The ${dft} ft dead end exceeds the limit.` : ` The ${dft} ft dead end is within the limit.`) : ''}`,
+    {limitFt: deLimit, exceeds: dft != null && lim != null ? dft > lim : null, exceptions: [{text: 'Greater length permitted by the IBC, for review', state: 'REVIEW'}]});
+  l2('l2-lighting', '804.8', 'Level 2: means-of-egress lighting', l2plus, 'Means of egress in all work areas has artificial lighting per the IBC.' + ext + ' Exception to the extension: egress within or serving only a tenant space entirely outside the work area.');
+  l2('l2-signs', '804.9', 'Level 2: exit signs', l2plus, 'Means of egress in all work areas has exit signs per the IBC.' + ext + ' Exception to the extension: egress within a tenant space entirely outside the work area.');
+  l2('l2-handrails', '804.10', 'Level 2: handrails', l2plus, 'From the work area floor to and including the level of exit discharge, every required exit stairway in the egress of any work area with three or more risers and no handrail (or collapsing handrails) gets a handrail on at least one side for the full length; stairways with required egress width over 66 in get handrails on both sides. Design per the IBC.');
+  l2('l2-refuge', '804.11', 'Level 2: refuge areas (new in 2021)', all3([l2plus, tri(i.refugeAreaAltered)]), 'The refuge area capacity is not reduced below the capacity required for horizontal exits per IBC 1026.4; where the horizontal exit also forms a smoke compartment, not below 407.5.3, 408.6.2, 420.6.1 and 422.3.2 for Groups I-1, I-2, I-3 and B ambulatory care.');
+  l2('l2-guards', '804.12', 'Level 2: guards', l2plus, 'From the work area floor to and including the level of exit discharge, confined to the egress path of any work area, every open portion of a stairway, landing or balcony more than 30 in above the floor or grade that lacks guards (or has guards in danger of collapsing) gets guards designed per the IBC.');
+  l2('l2-gravity', '805.2', 'Level 2: existing gravity load-carrying elements', all3([l2plus, any3([tri(i.loadIncrease5), tri(i.capacityDecrease)])]), 'An existing element whose design dead, live or snow load (with drift) rises more than 5 percent is replaced or altered to carry IBC gravity loads for new structures; an element whose capacity is reduced is shown to resist the applicable loads. The exceptions were seen only in part; read the section.', {exceptions: [{text: 'Exceptions to 805.2, read the section', state: 'REVIEW'}]});
+
   // Chapter 9 (Level 3 alterations), partly loaded
   const levelProvisions = [];
   const l3 = (id, section, title, t, detail, extra = {}) => levelProvisions.push({id, section, title, status: st(t), detail, ...extra});
@@ -208,7 +254,7 @@ export function evaluate(input = {}) {
   if (ng === 'H') notes.push('New Group H: classify the hazard with the H-Class Assigner; Table 1011 puts H at category 1 in every table.');
   if (cl.check) notes.push(cl.check);
   const levelText = alt === false ? 'No alteration entered.' : alt === null ? 'Alteration not entered.' : cl.level ? `Level ${cl.level} alteration.` : `Level ${P.join(' or ')}; more facts needed.`;
-  return {edition: EDITION, errors, classification: {...cl, text: levelText}, changeOfOccupancy: coo, hazard: {...hz}, chapters, provisions, levelProvisions, notes, notEvaluated: NOT_EVALUATED};
+  return {edition: EDITION, errors, classification: {...cl, text: levelText}, changeOfOccupancy: coo, hazard: {...hz}, chapters, provisions, level2Provisions, levelProvisions, notes, notEvaluated: NOT_EVALUATED};
 }
 
 export const EXAMPLE_INPUT = {edition: EDITION, alteration: true, levelTwoWork: true, levelTwoOnlyNonfixed: false, addition: false, repair: false, historic: false,
