@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H-Class Assigner | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="style.css">
+<script src="../maq-control-area/assets/maq-engine.js"></script>
+<script src="../shared/xlsx.full.min.js" defer></script>
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../hazardous-materials/">Hazardous Materials Assessor</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Hazardous materials &middot; Group H screening</span><h1>H-Class Assigner</h1>
+<p>Enter or import inventory by control area and see which Group H occupancy is triggered, what drives it, and what would fix it. Uses the Tool Shed MAQ tables (IBC/IFC 2021 and 2024). Works with no AI and no network; files stay in your browser.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">Screening only</span><span class="pill">Blank = unknown, never zero</span></p></section>
+
+<section class="panel"><h2>1. Project</h2><div class="grid" id="project"></div></section>
+
+<section class="panel"><h2>2. Bring inventory in</h2>
+<div class="actions"><label class="file">Import Hazardous Materials Assessor JSON<input id="import-assessor" type="file" accept=".json"></label>
+<label>Default story <select id="default-story"></select></label>
+<label class="file">Open saved H-Class JSON<input id="import-saved" type="file" accept=".json"></label>
+<button id="load-example">Load example</button><button id="add-area">Add control area</button></div>
+<div id="mapping"></div></section>
+
+<section class="panel"><h2>3. Control areas</h2><div id="areas"></div></section>
+
+<section class="panel"><h2>4. Result</h2><div class="actions"><button id="export-json">Export JSON</button><button id="export-xlsx">Export Excel</button><button id="print">Print</button><button id="clear" class="danger">Clear all</button></div><div id="results" aria-live="polite"></div></section>
+
+<section class="panel"><details><summary>How this works and what it does not do</summary>
+<ul><li>The MAQ values, footnote increases (sprinklers, approved cabinets) and the Group H rules come from the Tool Shed MAQ engine; this page adds control-area handling, drivers, fix-it options and import.</li>
+<li>Leave a quantity blank when it is unknown. A blank is never treated as zero: an area is reported &ldquo;within MAQ&rdquo; only when every quantity is known. A triggered Group H stands even if other quantities are unknown.</li>
+<li>When more than one Group H is triggered the tool lists them all. It does not pick a controlling group; mixed-hazard classification is for the engineer of record (IBC Section 508 and related provisions).</li>
+<li>Imports suggest a table row for each hazard. Suggestions that rest on an assumption are marked; confirm each one. Mass and volume are never converted into each other (no density is assumed).</li>
+<li>Local amendments are not loaded. Verify against the adopted edition. The engineer of record and the AHJ decide the classification.</li></ul></details></section>
+</main></body></html>

@@ -1,0 +1,14 @@
+{
+  "id": "height-area",
+  "title": "Height & Area Calculator",
+  "path": "height-area/index.html",
+  "summary": "Check height, stories and area per story against IBC Chapter 5 tables with frontage increase, mixed occupancies, and construction-type and sprinkler options.",
+  "aiDependency": "none",
+  "aiAssist": "optional: draft input or transcribe code tables; human verifies",
+  "network": "none",
+  "schema": "fireToolshed.heightAreaAssessment.v1",
+  "cli": "node height-area/run.mjs assess input.json out.json",
+  "skill": "skills/height-area-check/SKILL.md",
+  "status": "screening; built-in tables unverified",
+  "dependsOn": []
+}
