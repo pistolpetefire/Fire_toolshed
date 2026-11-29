@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprinkler & Alarm Trigger Finder</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="../">Fire Toolshed</a></header>
+<main>
+<h1>Sprinkler & Alarm Trigger Finder</h1>
+<p class="note">2024 IBC 903.2 and 907.2 screening only. Not code text. Chapter 4, Table 903.2.11.6, IFC and local amendments are not evaluated.</p>
+<div class="actions">
+<button id="add">Add fire area</button>
+<button id="example">Load example</button>
+<button id="export">Export JSON</button>
+<label class="file">Import JSON <input id="import" type="file" accept=".json"></label>
+</div>
+<div id="building" class="grid"></div>
+<div id="areas"></div>
+<div id="results"></div>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
