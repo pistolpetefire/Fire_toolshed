@@ -181,12 +181,23 @@ export function evaluate(input = {}) {
     {exceptions: [ex('Occupant load of the story up by more than 20 percent', incHigh)], ...(tri(i.plumbingDifferent) === true && incHigh === false ? {forceStatus: 'EXEMPT'} : {})});
   add1('food', '1009.2', 'Plumbing: food-handling occupancies', tri(i.foodHandling), 'Existing sanitary waste lines above food or drink preparation or storage are panned or protected; new drainage lines are not installed above such areas.');
   add1('interceptor', '1009.3', 'Plumbing: interceptor', tri(i.greaseWaste), 'Interceptors are provided as the IPC requires for grease or oil-laden wastes.');
+  // Chapter 9 (Level 3 alterations), partly loaded
+  const levelProvisions = [];
+  const l3 = (id, section, title, t, detail, extra = {}) => levelProvisions.push({id, section, title, status: st(t), detail, ...extra});
+  const lv3 = cl.alteration === false ? false : cl.alteration === null ? null : P.every(l => l === 3) ? true : !P.includes(3) ? false : null;
+  l3('l3-egress', '905.1', 'Level 3: means of egress', lv3, 'Means of egress comply with Section 804 (Chapter 8, not loaded) except as 905.2 and 905.3 require.');
+  l3('l3-lighting', '905.2', 'Level 3: egress lighting', lv3, 'Means of egress from the highest work area floor to the floor of exit discharge has artificial lighting in the exit enclosure per the IBC.');
+  l3('l3-signs', '905.3', 'Level 3: exit signs', lv3, 'Means of egress from the highest work area floor to the floor of exit discharge has exit signs per the IBC.');
+  l3('l3-twoway', '905.4', 'Level 3: two-way communication (new in 2021)', all3([lv3, tri(i.elevatorService)]), 'In buildings with elevator service, provide a two-way communication system where IBC 1009.8 requires it (that IBC test is not evaluated).');
+  const ss = tri(i.substantialStructural);
+  l3('l3-lateral', '906.2', 'Level 3: lateral load-resisting system', all3([lv3, ss]), 'With a substantial structural alteration, the lateral system of the altered building is shown to satisfy IBC 1609 and 1613; reduced seismic forces are permitted. Exception 1 (Group R, five or fewer dwelling or sleeping units, conventional light-frame) was seen only in part; read the section.',
+    {exceptions: [{text: 'Exceptions to 906.2, read the section', state: 'REVIEW'}]});
   for (const p of provisions) if (p.forceStatus && coo.applies !== false) p.status = p.forceStatus;
   const notes = [];
   if (ng === 'H') notes.push('New Group H: classify the hazard with the H-Class Assigner; Table 1011 puts H at category 1 in every table.');
   if (cl.check) notes.push(cl.check);
   const levelText = alt === false ? 'No alteration entered.' : alt === null ? 'Alteration not entered.' : cl.level ? `Level ${cl.level} alteration.` : `Level ${P.join(' or ')}; more facts needed.`;
-  return {edition: EDITION, errors, classification: {...cl, text: levelText}, changeOfOccupancy: coo, hazard: {...hz}, chapters, provisions, notes, notEvaluated: NOT_EVALUATED};
+  return {edition: EDITION, errors, classification: {...cl, text: levelText}, changeOfOccupancy: coo, hazard: {...hz}, chapters, provisions, levelProvisions, notes, notEvaluated: NOT_EVALUATED};
 }
 
 export const EXAMPLE_INPUT = {edition: EDITION, alteration: true, levelTwoWork: true, levelTwoOnlyNonfixed: false, addition: false, repair: false, historic: false,

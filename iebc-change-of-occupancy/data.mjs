@@ -53,6 +53,8 @@ export const FIELDS = [
   {k:'occLoadIncreasePct', s:'Other Chapter 10 sections', label:'Increase in occupant load of the story (percent)', t:'num'},
   {k:'foodHandling', s:'Other Chapter 10 sections', label:'Is the new occupancy a food-handling establishment?', t:'tri'},
   {k:'greaseWaste', s:'Other Chapter 10 sections', label:'Will the new occupancy produce grease or oil-laden wastes?', t:'tri'},
+  {k:'elevatorService', s:'Level 3 alterations', label:'Does the building have elevator service?', t:'tri'},
+  {k:'substantialStructural', s:'Level 3 alterations', label:'Does the work involve a substantial structural alteration?', t:'tri', note:'Defined in Chapter 2; read the definition.'},
   // building
   {k:'stories', s:'Building', label:'Stories above grade plane', t:'num'},
   {k:'occupantLoad', s:'Building', label:'New occupant load', t:'num'},
@@ -65,7 +67,8 @@ export const NOT_EVALUATED = [
   'Section 1001 (General) and the rest of Section 1010 are not loaded; only 1010.1 is.',
   'Section 1009.4 was seen only in part (first item); see the code for the full list.',
   'Sections 1011.5.4 to 1011.5.6 (handrails, guards, emergency escape and rescue openings) are not evaluated.',
-  'Chapters 4, 5, 7, 8, 9, 11, 12 and 13 and Sections 301.3 and 905 are named as routes but their requirements are not loaded.',
+  'Chapter 9 is only partly loaded: Sections 905.1 to 905.4 and 906.1 to 906.2. Sections 901 to 904, 906.3 onward and 907 are not. Section 905.1 sends egress to Section 804 (Chapter 8), which is not loaded.',
+  'Chapters 4, 5, 7, 8, 11, 12 and 13 and Section 301.3 are named as routes but their requirements are not loaded.',
   'Requirements in other codes are named, not evaluated: IBC Chapters 4, 5, 10 and Sections 509, 1607, 1608, 1609 and 1613; NFPA 70; NFPA 99; the IMC; the IPC.',
   'The seven exceptions to 1011.5.1, the stairway and shaft exceptions in 1011.8, and 1006.3 exception 3 (unreinforced masonry, Appendix A1) are listed for review, not applied.',
   'The IBC itself, the IRC, local amendments and AHJ interpretation.',

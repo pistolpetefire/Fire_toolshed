@@ -158,3 +158,18 @@ test('1006.1 live loads exception and unknown yes/no provisions', () => {
   assert.equal(P(evaluate(EXAMPLE_INPUT), 'interceptor').status, 'UNRESOLVED');
   assert.equal(P(evaluate({...EXAMPLE_INPUT, greaseWaste: true}), 'interceptor').status, 'TRIGGERED');
 });
+const L = (r, id) => r.levelProvisions.find(p => p.id === id);
+test('Chapter 9 Level 3 provisions follow the classification', () => {
+  const r = evaluate(EXAMPLE_INPUT);               // Level 3
+  assert.equal(L(r, 'l3-lighting').status, 'TRIGGERED');
+  assert.equal(L(r, 'l3-signs').status, 'TRIGGERED');
+  assert.equal(L(r, 'l3-twoway').status, 'UNRESOLVED');
+  assert.equal(L(evaluate({...EXAMPLE_INPUT, elevatorService: true}), 'l3-twoway').status, 'TRIGGERED');
+  assert.equal(L(evaluate({...EXAMPLE_INPUT, elevatorService: false}), 'l3-twoway').status, 'NOT_TRIGGERED');
+  assert.equal(L(evaluate({...EXAMPLE_INPUT, substantialStructural: true}), 'l3-lateral').status, 'TRIGGERED');
+  assert.equal(L(evaluate({...EXAMPLE_INPUT, substantialStructural: false}), 'l3-lateral').status, 'NOT_TRIGGERED');
+  const l2 = evaluate({...EXAMPLE_INPUT, workAreaSf: 5000});
+  assert.ok(l2.levelProvisions.every(p => p.status === 'NOT_TRIGGERED'));
+  assert.equal(L(evaluate({}), 'l3-lighting').status, 'UNRESOLVED');
+  assert.equal(L(evaluate({...EXAMPLE_INPUT, workAreaSf: null}), 'l3-lighting').status, 'UNRESOLVED');
+});

@@ -34,6 +34,8 @@ function render() {
   r.notes.forEach(n => out.append(el('p', {class: 'note'}, n)));
   out.append(el('h3', {}, 'Where to go (chapters)'));
   r.chapters.forEach(c => out.append(el('div', {class: 'ch-row'}, badge(c.status), `Chapter ${c.chapter}: ${c.title} (${c.section})`)));
+  out.append(el('h3', {}, 'Level 3 alteration provisions (Chapter 9, partly loaded)'));
+  r.levelProvisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Change of occupancy, Section 1011 and related'));
   r.provisions.forEach(p => out.append(card(p)));
   const d = el('details', {}, el('summary', {}, 'Not evaluated')); const u = el('ul'); r.notEvaluated.forEach(n => u.append(el('li', {}, n))); d.append(u); out.append(d);
