@@ -1,6 +1,7 @@
-import {evaluate, questions, FIELDS, GROUPS, RULES, EXAMPLE_INPUT, NOT_EVALUATED} from './core.mjs';
+import {evaluate, questions, FIELDS, GROUPS, EDITIONS, SOURCES, EXAMPLE_INPUT, NOT_EVALUATED} from './core.mjs';
 const $ = id => document.getElementById(id);
-let state = {fireAreas: [{name: 'Fire area 1'}], building: {}};
+const blankState = () => ({edition: '2021', fireAreas: [{name: 'Fire area 1'}], building: {}});
+let state = blankState();
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v); } for (const kid of kids.flat()) if (kid != null) e.append(kid.nodeType ? kid : document.createTextNode(kid)); return e; };
 
 function fieldInput(key, obj, onchange) {
@@ -13,7 +14,8 @@ function fieldInput(key, obj, onchange) {
 }
 
 function renderInputs() {
-  const q = questions(state.fireAreas);
+  const q = questions(state.fireAreas, state.edition);
+  $('edition').value = state.edition; $('edition-source').textContent = 'Source: ' + SOURCES[state.edition];
   const areas = $('areas'); areas.replaceChildren();
   state.fireAreas.forEach((fa, i) => {
     const grp = el('select', {}, el('option', {value: ''}, 'Select group'), GROUPS.map(g => el('option', {value: g}, g))); grp.value = fa.group || '';
@@ -63,9 +65,11 @@ function renderResults() {
 function renderAll() { renderInputs(); renderResults(); }
 const download = (name, text, type) => { const a = el('a', {href: URL.createObjectURL(new Blob([text], {type})), download: name}); document.body.append(a); a.click(); a.remove(); };
 $('add-area').addEventListener('click', () => { state.fireAreas.push({name: `Fire area ${state.fireAreas.length + 1}`}); renderAll(); });
-$('load-example').addEventListener('click', () => { state = structuredClone(EXAMPLE_INPUT); renderAll(); });
-$('clear').addEventListener('click', () => { state = {fireAreas: [{name: 'Fire area 1'}], building: {}}; renderAll(); });
-$('export-json').addEventListener('click', () => download('sprinkler-alarm-triggers.json', JSON.stringify({input: {fireAreas: state.fireAreas, building: state.building}, result: evaluate(state)}, null, 2), 'application/json'));
+$('load-example').addEventListener('click', () => { state = structuredClone(EXAMPLE_INPUT); state.edition = state.edition || '2021'; renderAll(); });
+$('clear').addEventListener('click', () => { state = blankState(); renderAll(); });
+$('export-json').addEventListener('click', () => download('sprinkler-alarm-triggers.json', JSON.stringify({input: {edition: state.edition, fireAreas: state.fireAreas, building: state.building}, result: evaluate(state)}, null, 2), 'application/json'));
 $('print').addEventListener('click', () => window.print());
-$('import-saved').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); const i = j.input || j; if (!Array.isArray(i.fireAreas)) throw new Error('no fireAreas'); state = {fireAreas: i.fireAreas, building: i.building || {}}; renderAll(); } catch (err) { $('results').replaceChildren(el('p', {class: 'err'}, 'Cannot read file: ' + err.message)); } });
+$('import-saved').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); const i = j.input || j; if (!Array.isArray(i.fireAreas)) throw new Error('no fireAreas'); state = {edition: EDITIONS.includes(String(i.edition)) ? String(i.edition) : '2021', fireAreas: i.fireAreas, building: i.building || {}}; renderAll(); } catch (err) { $('results').replaceChildren(el('p', {class: 'err'}, 'Cannot read file: ' + err.message)); } });
+$('edition').append(...EDITIONS.map(e => el('option', {value: e}, e + ' IBC')));
+$('edition').addEventListener('change', () => { state.edition = $('edition').value; renderAll(); });
 renderAll();

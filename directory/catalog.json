@@ -86,7 +86,7 @@
     {
       "id": "fire-systems-triggers",
       "name": "Sprinkler & Alarm Trigger Finder",
-      "description": "Find which 2024 IBC 903.2 sprinkler and 907.2 fire alarm triggers apply to each fire area, with exceptions and the facts still unknown. No AI required.",
+      "description": "Find which 2021 or 2024 IBC 903.2 sprinkler and 907.2 fire alarm triggers apply to each fire area, with exceptions and the facts still unknown. No AI required.",
       "url": "./fire-systems-triggers/",
       "task": "Calculate",
       "disciplines": [

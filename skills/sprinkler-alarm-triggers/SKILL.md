@@ -1,11 +1,11 @@
 ---
 name: sprinkler-alarm-triggers
-description: Find which 2024 IBC Section 903.2 sprinkler and 907.2 fire alarm triggers apply to a building's fire areas, with exceptions and unresolved facts. Deterministic; no AI required.
+description: Find which 2021 or 2024 IBC Section 903.2 sprinkler and 907.2 fire alarm triggers apply to a building's fire areas, with exceptions and unresolved facts. Deterministic; no AI required.
 ---
 
 # Sprinkler and Alarm Trigger Finder (screening)
 
-Tool: `fire-systems-triggers/`. Edition: 2024 IBC, new buildings. Source: the user's 2024 IBC with Commentary, Sections 903.2 and 907.2.
+Tool: `fire-systems-triggers/`. Editions: 2021 and 2024 IBC, new buildings. Source: the 2021 and 2024 IBC with Commentary, Sections 903.2 and 907.2. Set `"edition": "2021"` or `"2024"` in the input (default 2024). 2024 added lithium-battery provisions (903.2.2.2, 903.2.7.3, 907.2.2.2, 907.2.4.1, 907.2.7.2, 907.2.10.2 and lithium conditions in 903.2.4, 903.2.9, 903.2.9.1); these are not applied in 2021. Some 2021 section numbers differ (ambulatory care 903.2.2, Group M alarm 907.2.7, storage alarm 907.2.10); results show the number for the chosen edition.
 
 ## Modes
 | Mode | How |

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {evaluate, RULES, FIELDS, questions} from './core.mjs';
-const run = (fireAreas, building = {}) => evaluate({fireAreas, building});
+const run = (fireAreas, building = {}, edition) => evaluate({fireAreas, building, edition});
 const st = (out, id, who) => { const r = out.results.filter(x => x.id === id && (!who || x.applies === who)); assert.ok(r.length, `no result for ${id}`); return r[0].status; };
 const B0 = {storiesAboveGradePlane_b: 1, sprinkler9033: false, sprinkler9033any: false, waterflowNotification: false, highRiseException: 'none'};
 
@@ -171,4 +171,38 @@ test('questions(): asks group-specific fields only', () => {
   assert.ok(e.includes('everyClassroomExteriorDoor') && !e.includes('unitCount'));
   assert.ok(r.includes('unitCount') && !r.includes('everyClassroomExteriorDoor'));
   assert.ok(q.building.includes('sprinkler9033any'));
+});
+
+test('editions: 2021 and 2024 agree on the shared rules (same vectors, both editions)', () => {
+  const fas = [{group: 'A-2', areaSf: 5001, occupantLoad: 50, onExitDischargeLevel: true}, {group: 'M', areaSf: 13000, storiesAboveGradePlane: 1, occupantLoad: 600, occupantLoadAboveBelowExit: 0}, {group: 'R-2', unitCount: 17}];
+  const o21 = run(fas, B0, '2021'), o24 = run(fas, B0, '2024');
+  assert.equal(o21.edition, '2021'); assert.equal(o24.edition, '2024');
+  for (const id of ['903.2.1.2', '903.2.7', '903.2.8', '907.2.9.1']) assert.equal(st(o21, id), st(o24, id), id);
+});
+test('2021 has no lithium-battery rules or conditions; 2024 does', () => {
+  const f1 = {group: 'F-1', areaSf: 1000, storiesAboveGradePlane: 1, lithiumBatteryMfg: true, lithiumProductMfg: true};
+  assert.equal(st(run([f1], B0, '2021'), '903.2.4'), 'NOT_TRIGGERED');
+  assert.equal(st(run([f1], B0, '2024'), '903.2.4'), 'TRIGGERED');
+  const o21 = run([{group: 'S-1', areaSf: 600, storiesAboveGradePlane: 1, commercialVehicles: false, liVehicles: true}], B0, '2021');
+  assert.equal(st(o21, '903.2.9'), 'NOT_TRIGGERED');
+  for (const id of ['903.2.2.2', '903.2.7.3', '907.2.2.2', '907.2.4.1', '907.2.7.2', '907.2.10.2']) {
+    assert.ok(!run([{group: 'B', lithiumLab: true}, {group: 'F-1'}, {group: 'M'}, {group: 'S-1'}], B0, '2021').results.some(x => x.id === id), '2021 should not have ' + id);
+    assert.ok(run([{group: 'B', lithiumLab: true}, {group: 'F-1'}, {group: 'M'}, {group: 'S-1'}], B0, '2024').results.some(x => x.id === id), '2024 should have ' + id);
+  }
+});
+test('2021 section numbers differ where the code renumbered (ambulatory care, M and S alarms)', () => {
+  const amb = {group: 'B', ambulatoryCare: true, incapableCount: 4, incapableNotOnExit: 0};
+  assert.equal(st(run([amb], B0, '2021'), '903.2.2'), 'TRIGGERED');
+  assert.equal(st(run([amb], B0, '2024'), '903.2.2.1'), 'TRIGGERED');
+  assert.ok(run([{group: 'M', occupantLoad: 600, occupantLoadAboveBelowExit: 0}], B0, '2021').results.some(x => x.id === '907.2.7'));
+  assert.ok(run([{group: 'S-1', publicOrSelfStorage: true}], {...B0, storiesAboveGradePlane_b: 3}, '2021').results.some(x => x.id === '907.2.10'));
+});
+test('questions() hides lithium questions for 2021 only', () => {
+  const k = ed => questions([{group: 'B'}, {group: 'F-1'}], ed).fireArea.flatMap(x => x.keys);
+  assert.ok(!k('2021').includes('lithiumLab') && !k('2021').includes('lithiumBatteryMfg'));
+  assert.ok(k('2024').includes('lithiumLab') && k('2024').includes('lithiumBatteryMfg'));
+});
+test('unknown edition is an error, never a silent fallback', () => {
+  const o = evaluate({edition: '2018', fireAreas: [{group: 'B'}], building: {}});
+  assert.ok(o.errors.length && o.results.length === 0);
 });

@@ -2,8 +2,13 @@
 // Source: the user's copy of the 2024 International Building Code with Commentary. Thresholds are the code's numbers;
 // "text" fields are short paraphrases, not code text. Every rule names its section so the result can be checked.
 // Logic is three-valued: true, false, or null (unknown). Unknown is never treated as false.
-export const EDITION = '2024';
-export const SOURCE = '2024 International Building Code with Commentary (Chapter 9), Sections 903.2 and 907.2';
+export const EDITIONS = ['2021', '2024'];
+export const EDITION = '2024'; // engine default
+export const SOURCES = {
+  '2021': '2021 International Building Code with Commentary (Chapter 9), Sections 903.2 and 907.2',
+  '2024': '2024 International Building Code with Commentary (Chapter 9), Sections 903.2 and 907.2'
+};
+export const SOURCE = SOURCES[EDITION];
 const T = {
   gt: (v, n) => v == null ? null : v > n, ge: (v, n) => v == null ? null : v >= n,
   lt: (v, n) => v == null ? null : v < n, le: (v, n) => v == null ? null : v <= n,
@@ -110,7 +115,7 @@ export const FIELDS = {
   highPiledSmokeIfc: {scope: 'b', label: 'IFC Section 3206.5 requires smoke detection in high-piled storage here', type: 'bool'}
 };
 
-const c = (label, t) => ({label, t});
+const c = (label, t, since) => ({label, t, since});
 const sprinkler = (o) => ({kind: 'sprinkler', ...o});
 const alarm = (o) => ({kind: 'alarm', ...o});
 const exemptFA = (n, text, t) => ({n, text, effect: 'exempt', t});
@@ -144,11 +149,11 @@ export const RULES = [
     exceptions: [review('Exception', 'Open parking garages of Type I or Type II construction.')], needs: ['roofOccupantLoad']}),
   sprinkler({id: '903.2.1.7', title: 'Multiple A-1 to A-4 fire areas sharing exits', groups: null, scope: 'Where multiple fire areas of Group A-1, A-2, A-3 or A-4 share exit or exit access components.',
     building: true, any: [c('Combined occupant load of the fire areas that share exit components is 300 or more', (_, b) => b.sharedExitOccupantLoad)], needs: ['sharesExitComponents', 'occupantLoad']}),
-  sprinkler({id: '903.2.2.1', title: 'Group B ambulatory care facilities', groups: ['B'], scope: 'The entire floor containing the facility, and the floors below it and between it and the level of exit discharge, including the exit discharge level and floors below it.',
+  sprinkler({id: '903.2.2.1', idByEd: {'2021': '903.2.2'}, title: 'Group B ambulatory care facilities', groups: ['B'], scope: 'The entire floor containing the facility, and the floors below it and between it and the level of exit discharge, including the exit discharge level and floors below it.',
     when: fa => T.is(fa.ambulatoryCare, true),
     any: [c('Four or more care recipients are incapable of self-preservation', fa => T.ge(fa.incapableCount, 4)), c('One or more incapable care recipients are other than on the level of exit discharge', fa => T.ge(fa.incapableNotOnExit, 1))],
     exceptions: [review('Exception', 'Floors classified as an open parking garage are not required to be sprinklered.')], needs: ['ambulatoryCare', 'incapableCount', 'incapableNotOnExit']}),
-  sprinkler({id: '903.2.2.2', title: 'Group B lithium battery R&D or testing laboratories', groups: ['B'], scope: 'Throughout the fire areas used for the R&D or testing.',
+  sprinkler({id: '903.2.2.2', since: '2024', title: 'Group B lithium battery R&D or testing laboratories', groups: ['B'], scope: 'Throughout the fire areas used for the R&D or testing.',
     any: [c('Used for R&D or testing of lithium-ion or lithium metal batteries', fa => T.is(fa.lithiumLab, true))], needs: ['lithiumLab']}),
   sprinkler({id: '903.2.3', title: 'Group E', groups: ['E'], scope: 'Throughout the Group E fire area.',
     any: [c('Fire area exceeds 12,000 sq ft', fa => T.gt(fa.areaSf, 12000)), c('Fire area is on a floor other than a level of exit discharge serving it', fa => T.is(fa.onExitDischargeLevel, false)),
@@ -158,8 +163,8 @@ export const RULES = [
   sprinkler({id: '903.2.4', title: 'Group F-1', groups: ['F-1'], scope: 'Throughout all buildings containing a Group F-1 occupancy.',
     any: [c('A Group F-1 fire area exceeds 12,000 sq ft', fa => T.gt(fa.areaSf, 12000)), c('A Group F-1 fire area is more than three stories above grade plane', fa => T.gt(fa.storiesAboveGradePlane, 3)),
       c('Combined area of all Group F-1 fire areas on all floors exceeds 24,000 sq ft', (_, b) => T.gt(b.combinedF1Sf, 24000)),
-      c('Used to manufacture lithium-ion or lithium metal batteries', fa => T.is(fa.lithiumBatteryMfg, true)),
-      c('Used to manufacture vehicles, energy storage systems or equipment with installed lithium batteries', fa => T.is(fa.lithiumProductMfg, true))],
+      c('Used to manufacture lithium-ion or lithium metal batteries', fa => T.is(fa.lithiumBatteryMfg, true), '2024'),
+      c('Used to manufacture vehicles, energy storage systems or equipment with installed lithium batteries', fa => T.is(fa.lithiumProductMfg, true), '2024')],
     needs: ['areaSf', 'storiesAboveGradePlane', 'lithiumBatteryMfg', 'lithiumProductMfg']}),
   sprinkler({id: '903.2.4.1', title: 'Group F-1 woodworking operations', groups: ['F-1'], scope: 'Throughout the F-1 fire areas containing the operations.',
     any: [c('Woodworking over 2,500 sq ft that generates or uses finely divided combustible waste or materials', fa => T.and(T.gt(fa.woodworkingSf, 2500), T.is(fa.woodworkingDust, true)))], needs: ['woodworkingSf', 'woodworkingDust']}),
@@ -182,7 +187,7 @@ export const RULES = [
   sprinkler({id: '903.2.7.1', title: 'Group M high-piled storage', groups: ['M'], scope: 'Per the International Fire Code.', any: [c('High-piled or rack storage arrays', fa => T.is(fa.highPiledStorage, true))], needs: ['highPiledStorage']}),
   sprinkler({id: '903.2.7.2', title: 'Group M upholstered furniture or mattresses', groups: ['M'], scope: 'Throughout the M fire area.',
     any: [c('Display and sale area exceeds 5,000 sq ft', fa => T.gt(fa.upholsteredDisplaySf, 5000))], needs: ['upholsteredDisplaySf']}),
-  sprinkler({id: '903.2.7.3', title: 'Group M lithium battery storage', groups: ['M'], scope: 'The room or space, where IFC Section 320 / Chapter 32 requires.',
+  sprinkler({id: '903.2.7.3', since: '2024', title: 'Group M lithium battery storage', groups: ['M'], scope: 'The room or space, where IFC Section 320 / Chapter 32 requires.',
     any: [c('IFC requires sprinklers for the lithium battery storage', fa => T.is(fa.lithiumStorageIfcSprinkler, true))], needs: ['lithiumStorageIfcSprinkler']}),
   sprinkler({id: '903.2.8', title: 'Group R', groups: R, scope: 'Throughout all buildings with a Group R fire area (903.3 system). A 903.3.1.3 (NFPA 13D) system is permitted in R-3, in R-4 Condition 1 and in care facilities of five or fewer individuals in a single-family dwelling (903.2.8.1 to 903.2.8.3).',
     any: [c('Group R fire area', () => true)], needs: []}),
@@ -190,7 +195,7 @@ export const RULES = [
     any: [c('A Group S-1 fire area exceeds 12,000 sq ft', fa => T.gt(fa.areaSf, 12000)), c('A Group S-1 fire area is more than three stories above grade plane', fa => T.gt(fa.storiesAboveGradePlane, 3)),
       c('Combined area of all Group S-1 fire areas on all floors exceeds 24,000 sq ft', (_, b) => T.gt(b.combinedS1Sf, 24000)),
       c('Storage of commercial motor vehicles and fire area exceeds 5,000 sq ft', fa => T.and(T.is(fa.commercialVehicles, true), T.gt(fa.areaSf, 5000))),
-      c('Storage of lithium-ion or lithium metal powered vehicles and fire area exceeds 500 sq ft', fa => T.and(T.is(fa.liVehicles, true), T.gt(fa.areaSf, 500)))],
+      c('Storage of lithium-ion or lithium metal powered vehicles and fire area exceeds 500 sq ft', fa => T.and(T.is(fa.liVehicles, true), T.gt(fa.areaSf, 500)), '2024')],
     needs: ['areaSf', 'storiesAboveGradePlane', 'commercialVehicles', 'liVehicles']}),
   sprinkler({id: '903.2.9.1', title: 'Repair garages', groups: ['S-1'], scope: 'Throughout all buildings used as repair garages (Section 406).',
     when: fa => T.is(fa.repairGarage, true),
@@ -198,7 +203,7 @@ export const RULES = [
       c('Not more than one story above grade plane, and repair garage fire area exceeds 12,000 sq ft', (fa, b) => T.and(T.le(b.storiesInclBasements, 1), T.gt(fa.areaSf, 12000))),
       c('Services vehicles parked in basements', fa => T.is(fa.repairGarageBasement, true)),
       c('Repair of commercial motor vehicles and fire area exceeds 5,000 sq ft', fa => T.and(T.is(fa.commercialVehicles, true), T.gt(fa.areaSf, 5000))),
-      c('Repair of lithium-ion or lithium metal powered vehicles and fire area exceeds 500 sq ft', fa => T.and(T.is(fa.liVehicles, true), T.gt(fa.areaSf, 500)))],
+      c('Repair of lithium-ion or lithium metal powered vehicles and fire area exceeds 500 sq ft', fa => T.and(T.is(fa.liVehicles, true), T.gt(fa.areaSf, 500)), '2024')],
     needs: ['repairGarage', 'areaSf', 'storiesInclBasements', 'repairGarageBasement', 'commercialVehicles', 'liVehicles']}),
   sprinkler({id: '903.2.9.2', title: 'Bulk storage of tires', groups: 'any', scope: 'Throughout the building or structure (903.3.1.1).',
     any: [c('Tire storage area exceeds 20,000 cu ft', fa => T.gt(fa.tireStorageCuFt, 20000))], needs: ['tireStorageCuFt']}),
@@ -248,7 +253,7 @@ export const RULES = [
   alarm({id: '907.2.2.1', title: 'Ambulatory care facilities: automatic smoke detection', groups: ['B'], scope: 'Electronically supervised smoke detection in the facility and in public use areas outside tenant spaces (public corridors, elevator lobbies).',
     any: [c('Fire area contains an ambulatory care facility', fa => T.is(fa.ambulatoryCare, true))],
     exceptions: [exemptFA('Exception', 'Buildings sprinklered throughout per 903.3.1.1 where notification appliances activate on water flow.', sprinkledWaterflow)], needs: ['ambulatoryCare', 'sprinkler9033', 'waterflowNotification']}),
-  alarm({id: '907.2.2.2', title: 'Lithium battery R&D or testing laboratories', groups: ['B'], scope: 'Fire alarm activated by air-sampling or radiant-energy detection throughout the fire area.',
+  alarm({id: '907.2.2.2', since: '2024', title: 'Lithium battery R&D or testing laboratories', groups: ['B'], scope: 'Fire alarm activated by air-sampling or radiant-energy detection throughout the fire area.',
     any: [c('Used for R&D or testing of lithium-ion or lithium metal batteries', fa => T.is(fa.lithiumLab, true))], needs: ['lithiumLab']}),
   alarm({id: '907.2.3', title: 'Group E manual fire alarm with emergency voice/alarm communication', groups: ['E'], scope: 'Manual fire alarm system with emergency voice/alarm communication (907.5.2.2); sprinkler and detector systems connect to it.',
     any: [c('Group E occupancy', () => true)],
@@ -260,7 +265,7 @@ export const RULES = [
     all: [c('Group F occupancy is two or more stories in height', (_, b) => T.ge(b.storiesAboveGradePlane, 2)), c('Combined occupant load above or below the lowest level of exit discharge is 500 or more', fa => T.ge(fa.occupantLoadAboveBelowExit, 500))],
     exceptions: [relax('Exception', 'Manual fire alarm boxes are not required where the building is sprinklered per 903.3.1.1 and notification appliances activate on water flow.', sprinkledWaterflow)],
     needs: ['occupantLoadAboveBelowExit', 'sprinkler9033', 'waterflowNotification']}),
-  alarm({id: '907.2.4.1', title: 'Lithium battery manufacturing', groups: ['F-1', 'F-2'], scope: 'Fire alarm activated by air-sampling or radiant-energy detection throughout the fire area.',
+  alarm({id: '907.2.4.1', since: '2024', title: 'Lithium battery manufacturing', groups: ['F-1', 'F-2'], scope: 'Fire alarm activated by air-sampling or radiant-energy detection throughout the fire area.',
     any: [c('Manufactures lithium-ion or lithium metal batteries', fa => T.is(fa.lithiumBatteryMfg, true)), c('Manufactures vehicles, energy storage systems or equipment with installed lithium batteries', fa => T.is(fa.lithiumProductMfg, true))], needs: ['lithiumBatteryMfg', 'lithiumProductMfg']}),
   alarm({id: '907.2.5', title: 'Group H manual fire alarm system', groups: H, scope: 'Manual fire alarm system in H-5 and in manufacture of organic coatings; automatic smoke detection for highly toxic gases, organic peroxides and oxidizers per IFC Chapters 60, 62, 63.',
     any: [c('Group H-5 occupancy', fa => T.is(fa.group, 'H-5')), c('Used for the manufacture of organic coatings', fa => T.is(fa.organicCoatingsMfg, true)),
@@ -274,12 +279,12 @@ export const RULES = [
     exceptions: [review('1 and 2', 'Corridor detection is not required in smoke compartments where sleeping units have UL 268 detectors with corridor displays or door closers with integral detectors.')], needs: []}),
   alarm({id: '907.2.6.3', title: 'Group I-3 manual fire alarm and smoke detection', groups: ['I-3'], scope: 'Manual fire alarm and automatic smoke detection for alerting staff; detection throughout resident housing areas (907.2.6.3.3).', any: [c('Group I-3 occupancy', () => true)],
     exceptions: [review('907.2.6.3.3', 'Equivalent detector arrangements, Use Conditions 2 and 3 sleeping units, and sleeping units with four or fewer occupants in 903.3.1.1 sprinklered compartments.')], needs: []}),
-  alarm({id: '907.2.7.1', title: 'Group M manual fire alarm system', groups: ['M'], scope: 'Manual fire alarm system with occupant notification.',
+  alarm({id: '907.2.7.1', idByEd: {'2021': '907.2.7'}, title: 'Group M manual fire alarm system', groups: ['M'], scope: 'Manual fire alarm system with occupant notification.',
     any: [c('Combined Group M occupant load of all floors is 500 or more', (_, b) => T.ge(b.combinedMOccupantLoad, 500)), c('Group M occupant load is more than 100 above or below the lowest level of exit discharge', fa => T.gt(fa.occupantLoadAboveBelowExit, 100))],
     exceptions: [exemptFA('1', 'A manual fire alarm system is not required in covered or open mall buildings complying with Section 402.', fa => T.is(fa.inMallBuilding, true)),
       relax('2', 'Manual fire alarm boxes are not required where the building is sprinklered per 903.3.1.1 and notification appliances activate on water flow.', sprinkledWaterflow)],
     needs: ['occupantLoad', 'occupantLoadAboveBelowExit', 'inMallBuilding', 'sprinkler9033', 'waterflowNotification']}),
-  alarm({id: '907.2.7.2', title: 'Group M lithium battery storage detection', groups: ['M'], scope: 'Air-sampling or radiant-energy detection in the room or space.',
+  alarm({id: '907.2.7.2', since: '2024', title: 'Group M lithium battery storage detection', groups: ['M'], scope: 'Air-sampling or radiant-energy detection in the room or space.',
     any: [c('IFC Section 320 requires it for the lithium battery storage', fa => T.is(fa.lithiumStorageIfcDetection, true))], needs: ['lithiumStorageIfcDetection']}),
   alarm({id: '907.2.8.1', title: 'Group R-1 manual fire alarm system', groups: ['R-1'], scope: 'Manual fire alarm system with occupant notification.', any: [c('Group R-1 occupancy', () => true)],
     exceptions: [exemptFA('1', 'Not required in buildings of two stories or fewer where all units are separated by 1-hour fire partitions and each unit has an exit directly to a public way, egress court or yard.', (fa, b) => T.and(T.le(b.storiesAboveGradePlane, 2), T.is(fa.unitsSeparatedDirectExit, true))),
@@ -297,10 +302,10 @@ export const RULES = [
   alarm({id: '907.2.9.3', title: 'Group R-2 college and university housing detection', groups: ['R-2'], scope: 'Smoke detection in common spaces, laundry, mechanical and storage rooms and all interior corridors; unit smoke alarms interconnected with the fire alarm system.',
     any: [c('Operated by a college or university for student or staff housing', fa => T.is(fa.collegeHousing, true))],
     exceptions: [exemptFA('Exception', 'Not required in buildings with no interior corridors serving units where each unit door opens to an exit or exterior exit access leading directly to an exit.', fa => T.is(fa.noInteriorCorridorsDirectExit, true))], needs: ['collegeHousing', 'noInteriorCorridorsDirectExit']}),
-  alarm({id: '907.2.10.1', title: 'Public- and self-storage occupancies', groups: S, scope: 'Manual fire alarm system for interior corridors and interior common areas.',
+  alarm({id: '907.2.10.1', idByEd: {'2021': '907.2.10'}, title: 'Public- and self-storage occupancies', groups: S, scope: 'Manual fire alarm system for interior corridors and interior common areas.',
     any: [c('Public- or self-storage occupancy three stories or greater in height', (fa, b) => T.and(T.is(fa.publicOrSelfStorage, true), T.ge(b.storiesAboveGradePlane, 3)))],
     exceptions: [relax('Exception', 'Manual fire alarm boxes are not required where sprinklered per 903.3.1.1 and notification appliances activate on water flow.', sprinkledWaterflow)], needs: ['publicOrSelfStorage', 'sprinkler9033', 'waterflowNotification']}),
-  alarm({id: '907.2.10.2', title: 'Group S lithium battery storage detection', groups: S, scope: 'Air-sampling or radiant-energy detection throughout the fire area.',
+  alarm({id: '907.2.10.2', since: '2024', title: 'Group S lithium battery storage detection', groups: S, scope: 'Air-sampling or radiant-energy detection throughout the fire area.',
     any: [c('IFC Section 320 requires it for the lithium battery storage', fa => T.is(fa.lithiumStorageIfcDetection, true))], needs: ['lithiumStorageIfcDetection']}),
   alarm({id: '907.2.11', title: 'Smoke alarms in dwelling and sleeping units', groups: ['R-1', 'R-2', 'R-3', 'R-4', 'I-1'], scope: 'Single- or multiple-station smoke alarms per 907.2.11.1 (R-1) or 907.2.11.2 (R-2, R-3, R-4, I-1): in sleeping areas and outside them, and on each story of the unit; interconnected; building-wired with battery backup (907.2.11.3 to 907.2.11.7).',
     any: [c('Group R or I-1 dwelling or sleeping units', () => true)], needs: []}),
@@ -329,3 +334,6 @@ export const NOT_EVALUATED = [
   'Where a requirement depends on text outside Sections 903.2 and 907.2, the tool asks you to enter the result (marked "IFC requires...").',
   'Which type of system is acceptable (903.3.1.1, 903.3.1.2, 903.3.1.3), system design, occupant notification details (907.5), and local amendments.'
 ];
+
+// Fields that only exist because of 2024 additions (lithium battery provisions); not asked for 2021.
+['lithiumLab', 'lithiumBatteryMfg', 'lithiumProductMfg', 'liVehicles', 'lithiumStorageIfcSprinkler', 'lithiumStorageIfcDetection'].forEach(k => { FIELDS[k].since = '2024'; });
