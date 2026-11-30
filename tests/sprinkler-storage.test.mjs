@@ -150,7 +150,7 @@ test('storage page: past fixes stay in place, and the sample comparison shows on
   const cache = ver.replace(/-prelim$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   assert.match(html, new RegExp(`assets/app\\.js\\?v=${cache}`))
   assert.match(html, new RegExp(`assets/storage\\.js\\?v=${cache}`))
-  assert.match(html, /water-path-shell\.js\?v=7/)
+  assert.match(html, /water-path-shell\.js\?v=8/)
   assert.doesNotMatch(html, /verify-tab\.js/)
   assert.doesNotMatch(html + app, /kctestprep|KC Test Prep/i)
   assert.doesNotMatch(html, /<option value="aip"/)

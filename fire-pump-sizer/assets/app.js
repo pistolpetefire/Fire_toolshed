@@ -11,9 +11,9 @@
   const FIREFLOW_HANDOFF_KEY = 'fireToolshed.fireFlowHandoff.v1';
   /** Shared handoff to Fire Tank Sizer */
   const PUMP_HANDOFF_KEY = 'fireToolshed.pumpHandoff.v1';
-  const APP_VERSION = '2.7.4';
+  const APP_VERSION = '2.8.0';
   /** Current service worker cache name; keep in step with CACHE in sw.js. */
-  const SW_CACHE = 'fire-pump-sizer-v11';
+  const SW_CACHE = 'fire-pump-sizer-v12';
   /** NFPA 291 / water-supply curve exponent (matches Flow Test + Sprinkler apps) */
   const SUPPLY_EXPONENT = 1.85;
 
@@ -1897,7 +1897,7 @@
       'Fire Pump Sizer — Help / Input Guide',
       `
       <p><strong>Purpose:</strong> Preliminary fire pump duty, driver, curve check, and room plan from system demand and optional hydrant test. <strong>Path:</strong> Flow Test → Sprinkler Estimator → <b>Fire Pump Sizer</b> → Tank Sizer.</p>
-      <p><strong>Save Report</strong> downloads HTML + JSON. <strong>Copy Results</strong> copies text summary.</p>
+      <p><strong>Print / Save PDF</strong> opens a standalone report (project, logo, inputs, sprinkler and fire-flow captures, governing demand, pump rating, NFPA 20-2022 §6.2 test points, curve, driver, room plan, and code notes). It checks every input and flags anything missing or not yet run. Pump discharge pressure on that report is the sprinkler capture or the System Demand Pressure you entered. The hydrant residual, including the fire-flow 20 psi residual, is not the discharge demand. <strong>Save Report</strong> downloads HTML + JSON. <strong>Copy Results</strong> copies a text summary. The <a href="../water-supply-summary/">Complete Water Supply Summary</a> gathers every saved step in the chain.</p>
 
       <h3 style="margin:1rem 0 0.35rem;font-size:0.95rem;color:#1e3a8a">Primary duty</h3>
       <ul style="margin:0;padding-left:1.15rem">

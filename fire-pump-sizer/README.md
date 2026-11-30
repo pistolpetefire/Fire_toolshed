@@ -113,10 +113,21 @@ fire-pump-sizer/
 
 ## Version
 
-**2.0.0** — Web-stable package: local assets, offline cache, PSI-primary chart/table, iPad polish.
+**2.8.0** — Standalone Print / Save PDF report, plus a link to the Complete Water Supply Summary.
+
+## Print / Save PDF
+
+**Print / Save PDF** opens a report that prints on its own. It does not need another Toolshed app to be open. The sheet includes the project, the shared report logo (AI&P + Benham, Benham, Haskell, upload, and the other shared choices), the inputs, the sprinkler and fire-flow captures with their sources, the governing demand (the greater of the two, not the sum), the selected pump rating, the NFPA 20-2022 §6.2 test points (churn, 100%, 150%), the pump curve, the driver horsepower estimate, the pump room plan, and the code notes.
+
+Before it prints, every input is checked. Missing values and steps that have not been run are flagged on the sheet.
+
+Pump discharge pressure on the report is the sprinkler capture or the System Demand Pressure you entered. The hydrant residual, including the 20 psi fire-flow residual, is supply data and is not shown as discharge pressure.
+
+The [Complete Water Supply Summary](../water-supply-summary/) reads the saved chain (flow test, fire flow, sprinkler, hydrant loop, pump, and tank) from this browser.
 
 ## Changelog
 
-- **2.7.4.** Import Fire Flow no longer writes the 20 psi hydrant residual into System Demand Pressure. That residual stays a hydrant reference. Pump discharge pressure comes from the sprinkler capture or from the value you enter. The estimating recommendation labels each flow, duration, and gallon figure with its source, and it warns when those values do not multiply. An imported fire flow is checked against the Fire Flow calculator for the saved inputs. Service worker cache is `fire-pump-sizer-v11`. Report logo options stay the shared list (AI&P + Benham, Benham, MeadHunt JV, Haskell, upload). Help remains.
+- **2.8.0.** Standalone Print / Save PDF report in `assets/pump-report.js`. It includes the project, shared logo, inputs, labeled sprinkler and fire-flow captures, the greater-of governing demand, the pump rating, NFPA 20-2022 §6.2 churn / 100% / 150% points, the curve, the driver estimate, the room plan, and code notes. Missing inputs are flagged before print. Discharge pressure is the sprinkler capture or the user entry, never the hydrant residual. Service worker cache is `fire-pump-sizer-v12`. The 2.7.4 import fixes stay: Import Fire Flow does not write the 20 psi hydrant residual into System Demand Pressure. Report logo options stay the shared list (AI&P + Benham, Benham, MeadHunt JV, Haskell, upload). Help describes the new report.
+- **2.7.4.** Import Fire Flow no longer writes the 20 psi hydrant residual into System Demand Pressure. That residual stays a hydrant reference. Pump discharge pressure comes from the sprinkler capture or from the value you enter. The estimating recommendation labels each flow, duration, and gallon figure with its source, and it warns when those values do not multiply. An imported fire flow is checked against the Fire Flow calculator for the saved inputs. Service worker cache was `fire-pump-sizer-v11`. Report logo options stay the shared list (AI&P + Benham, Benham, MeadHunt JV, Haskell, upload). Help remains.
 - **2.7.3.** The Verification tab is wired again. `shared/verify-tab.js` and `assets/verify-cases.js` load in the page head, before the app script, so `?ftverifyrun=1` can run the 50 checks. They were missing, which left the status blank in headless runs. Service worker cache is `fire-pump-sizer-v10`. Report logo options stay the shared list (AI&P + Benham, Benham, MeadHunt JV, Haskell, upload). Help is unchanged. No calculation change.
 - **2.7.2.** Report logo list gains a built-in option **AI&P + Benham (a Haskell Company)** (AI&P Alberti Ozzo & Partners + Benham). It is added once in the shared `shared/report-logo.js` (source key `aip`, image `shared/logos/aip-benham.png`), so it shows in this tool's Report logo list and preview and in the printout header. The default logo (Benham) and a saved choice (`fireToolshed.reportLogo.v1`) are unchanged. No layout changes.

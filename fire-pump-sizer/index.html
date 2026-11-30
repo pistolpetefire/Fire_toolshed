@@ -50,6 +50,9 @@
         <button type="button" id="btnHelp" class="btn btn-sm" title="Help for every input and scenario">
           Help / Guide
         </button>
+        <button type="button" id="btnPrintReport" class="btn btn-sm btn-primary" title="Standalone print / save PDF report">
+          Print / Save PDF
+        </button>
         <button type="button" id="btnSaveReport" class="btn btn-sm" title="Download HTML report + JSON data">
           Save Report
         </button>
@@ -536,9 +539,10 @@
     </div>
 
     <footer class="footer-bar">
-      <div>References: NFPA 20-2022 &amp; UFC 3-600-01. For qualified Fire Protection Engineers only. · <span id="appVersion">v2.7.4</span> · Local browser app</div>
+      <div>References: NFPA 20-2022 &amp; UFC 3-600-01. For qualified Fire Protection Engineers only. · <span id="appVersion">v2.8.0</span> · Local browser app · <a href="../water-supply-summary/">Complete Water Supply Summary</a></div>
       <div class="footer-actions">
         <button type="button" id="btnCopy" class="btn btn-sm">Copy Results</button>
+        <button type="button" id="btnPrintReportFooter" class="btn btn-sm">Print / Save PDF</button>
         <button type="button" id="btnSaveReportFooter" class="btn btn-sm">Save Report</button>
         <button type="button" id="btnReset" class="btn btn-sm">Reset</button>
       </div>
@@ -546,11 +550,12 @@
   </main>
 
   <!-- Chart first, then app (defensive if Chart fails to load). ?v= busts old service-worker cache. -->
-  <script src="../shared/water-path-shell.js?v=6"></script>
+  <script src="../shared/water-path-shell.js?v=8"></script>
   <script src="../shared/report-logo.js"></script>
   <script src="./assets/chart.umd.min.js?v=2.1.0"></script>
   <script src="../shared/nfpa1-fire-flow.js?v=1.2.1"></script>
   <script src="./assets/pump-rules.js?v=2.7.4"></script>
-  <script src="./assets/app.js?v=2.7.4"></script>
+  <script src="./assets/app.js?v=2.8.0"></script>
+  <script src="./assets/pump-report.js?v=2.8.0"></script>
 <aside class="noprint" style="padding:12px 20px;text-align:center;font:14px system-ui"><a href="../peer-review/" target="_blank" rel="noopener">Use this result in a Peer Review Case ↗</a></aside><aside class="noprint" style="text-align:center;padding:12px"><a href="../water-supply-review/">Open the related technical review →</a></aside></body>
 </html>
