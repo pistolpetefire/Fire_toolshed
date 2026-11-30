@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.8.0";
+  var APP_VERSION = "1.9.0";
   var STORAGE_KEY = "occupantEgress.v1";
 
   /** Shared egress component types */
@@ -88,31 +88,60 @@
    * Business use 150 gross per NFPA 101 (2018 and later); pre-2018 editions used 100.
    */
   var NFPA_LOAD_USES = [
-    { id: "assembly_standing", label: "Assembly — standing space (5 net)", factor: 5, basis: "net" },
-    { id: "assembly_chairs", label: "Assembly — concentrated (7 net)", factor: 7, basis: "net" },
-    { id: "assembly_tables", label: "Assembly — less concentrated (15 net)", factor: 15, basis: "net" },
-    { id: "assembly_stage", label: "Assembly — stages (15 net)", factor: 15, basis: "net" },
-    { id: "business", label: "Business use (150 gross, NFPA 101-2018+)", factor: 150, basis: "gross" },
-    { id: "classroom", label: "Educational — classroom (20 net)", factor: 20, basis: "net" },
-    { id: "shops", label: "Educational — shops / labs (50 net)", factor: 50, basis: "net" },
-    { id: "day_care", label: "Day-care (35 net)", factor: 35, basis: "net" },
-    { id: "exercise", label: "Exercise rooms (50 gross)", factor: 50, basis: "gross" },
-    { id: "industrial", label: "Industrial general / special-purpose (100 gross)", factor: 100, basis: "gross" },
-    { id: "health_care", label: "Health care — inpatient treatment (240 gross)", factor: 240, basis: "gross" },
-    { id: "ambulatory", label: "Ambulatory health care (100 gross)", factor: 100, basis: "gross" },
+    { id: "assembly_concentrated", label: "Assembly: concentrated use, without fixed seating (7 net)", factor: 7, basis: "net" },
+    { id: "assembly_less", label: "Assembly: less concentrated use, without fixed seating (15 net)", factor: 15, basis: "net" },
+    { id: "assembly_bench", label: "Assembly: bench-type seating (1 person per 18 linear in.: enter the count)", factor: 0, basis: "fixed" },
+    { id: "fixed", label: "Fixed seating (use the number of fixed seats: enter the count)", factor: 0, basis: "fixed" },
+    { id: "assembly_waiting", label: "Assembly: waiting spaces (see 12.1.7.2 / 13.1.7.2: enter the count)", factor: 0, basis: "fixed" },
     { id: "kitchen", label: "Kitchens (100 gross)", factor: 100, basis: "gross" },
-    { id: "library_stack", label: "Library — stack areas (100 gross)", factor: 100, basis: "gross" },
-    { id: "library_reading", label: "Library — reading rooms (50 net)", factor: 50, basis: "net" },
-    { id: "locker", label: "Locker rooms (50 gross)", factor: 50, basis: "gross" },
-    { id: "mercantile_street", label: "Mercantile — sales on street floor (30 gross)", factor: 30, basis: "gross" },
-    { id: "mercantile_other", label: "Mercantile — sales floors other than street (60 gross)", factor: 60, basis: "gross" },
-    { id: "mercantile_storage", label: "Mercantile storage / stock (300 gross)", factor: 300, basis: "gross" },
-    { id: "parking", label: "Parking structures (200 gross)", factor: 200, basis: "gross" },
-    { id: "residential", label: "Residential (200 gross)", factor: 200, basis: "gross" },
-    { id: "storage", label: "Storage (500 gross)", factor: 500, basis: "gross" },
-    { id: "mechanical", label: "Mechanical / equipment (300 gross)", factor: 300, basis: "gross" },
-    { id: "fixed", label: "Fixed seating / known count (use Fixed OL)", factor: 0, basis: "fixed" },
+    { id: "library_stack", label: "Library stack areas (100 gross)", factor: 100, basis: "gross" },
+    { id: "library_reading", label: "Library reading rooms (50 net)", factor: 50, basis: "net" },
+    { id: "pool", label: "Swimming pools (50, water surface)", factor: 50, basis: "net" },
+    { id: "pool_deck", label: "Swimming pool decks (30 gross)", factor: 30, basis: "gross" },
+    { id: "exercise_equip", label: "Exercise rooms with equipment (50 gross)", factor: 50, basis: "gross" },
+    { id: "exercise_none", label: "Exercise rooms without equipment (15 gross)", factor: 15, basis: "gross" },
+    { id: "assembly_stage", label: "Stages (15 net)", factor: 15, basis: "net" },
+    { id: "catwalk", label: "Lighting and access catwalks, galleries, gridirons (100 net)", factor: 100, basis: "net" },
+    { id: "casino", label: "Casinos and similar gaming areas (11 gross)", factor: 11, basis: "gross" },
+    { id: "rink", label: "Skating rinks (50 gross)", factor: 50, basis: "gross" },
+    { id: "business", label: "Business use, other (150 gross)", factor: 150, basis: "gross" },
+    { id: "business_conc", label: "Concentrated business use: call center, trading floor, data processing (50 gross)", factor: 50, basis: "gross" },
+    { id: "atc_tower", label: "Airport traffic control tower observation levels (40 gross)", factor: 40, basis: "gross" },
+    { id: "collab_small", label: "Collaboration rooms/spaces, 450 sq ft or less (30 gross)", factor: 30, basis: "gross" },
+    { id: "collab_large", label: "Collaboration rooms/spaces, over 450 sq ft (15 gross)", factor: 15, basis: "gross" },
+    { id: "day_care", label: "Day-care use (35 net)", factor: 35, basis: "net" },
+    { id: "detention", label: "Detention and correctional use (120 gross)", factor: 120, basis: "gross" },
+    { id: "classroom", label: "Educational: classrooms (20 net)", factor: 20, basis: "net" },
+    { id: "shops", label: "Educational: shops, laboratories, vocational rooms (50 net)", factor: 50, basis: "net" },
+    { id: "hc_inpatient", label: "Health care: inpatient treatment departments (240 gross)", factor: 240, basis: "gross" },
+    { id: "hc_sleeping", label: "Health care: sleeping departments (120 gross)", factor: 120, basis: "gross" },
+    { id: "ambulatory", label: "Ambulatory health care (150 gross)", factor: 150, basis: "gross" },
+    { id: "industrial", label: "Industrial: general and high-hazard (100 gross)", factor: 100, basis: "gross" },
+    { id: "industrial_sp", label: "Industrial: special-purpose (maximum probable: enter the count)", factor: 0, basis: "fixed" },
+    { id: "mercantile_street", label: "Mercantile: sales area, street floor (30 gross)", factor: 30, basis: "gross" },
+    { id: "mercantile_2plus", label: "Mercantile: sales area, two or more street floors (40 gross)", factor: 40, basis: "gross" },
+    { id: "mercantile_below", label: "Mercantile: sales area, floor below street floor (30 gross)", factor: 30, basis: "gross" },
+    { id: "mercantile_above", label: "Mercantile: sales area, floors above street floor (60 gross)", factor: 60, basis: "gross" },
+    { id: "mercantile_storage", label: "Mercantile: floors used only for storage, receiving, shipping, not open to the public (300 gross)", factor: 300, basis: "gross" },
+    { id: "residential", label: "Residential: hotels, dormitories, apartments, large board and care (200 gross)", factor: 200, basis: "gross" },
+    { id: "storage_mp", label: "Storage use: in storage occupancies (maximum probable: enter the count)", factor: 0, basis: "fixed" },
+    { id: "storage_merc", label: "Storage use: in mercantile occupancies (300 gross)", factor: 300, basis: "gross" },
+    { id: "storage_other", label: "Storage use: in occupancies other than storage and mercantile (500 gross)", factor: 500, basis: "gross" },
   ];
+
+  /** Table 7.3.1.2 is the same in NFPA 101-2021 and -2024 (checked row by row on both). Rows from the earlier simplified
+   *  list that map one-to-one keep their space; the others cannot be placed without a decision and are cleared. */
+  var NFPA_USE_RENAME = { assembly_chairs: "assembly_concentrated", assembly_tables: "assembly_less", health_care: "hc_inpatient", mercantile_street: "mercantile_street" };
+  var NFPA_USE_RETIRED = {
+    assembly_standing: "Standing space 5 net is not in Table 7.3.1.2 (waiting spaces: see 12.1.7.2 / 13.1.7.2)",
+    exercise: "Exercise rooms are 50 with equipment and 15 without",
+    mercantile_other: "Mercantile sales is 40, 30 or 60 depending on the floor",
+    storage: "Storage is maximum probable in storage occupancies, 300 in mercantile, 500 elsewhere",
+    locker: "Locker rooms are not in Table 7.3.1.2",
+    parking: "Parking structures are not in Table 7.3.1.2",
+    mechanical: "Mechanical rooms are not in Table 7.3.1.2",
+  };
+
 
   /** NFPA 101 occupancy classifications (simplified travel limits by chapter practice). */
   var NFPA_OCC_GROUPS = [
@@ -151,7 +180,7 @@
       id: "nfpa101",
       short: "NFPA 101",
       title: "NFPA 101 Life Safety Code",
-      loadTable: "NFPA 101 Table 7.3.1.2",
+      loadTable: "NFPA 101 Table 7.3.1.2 (same in 2021 and 2024)",
       capacityRef: "NFPA 101 §7.3.3",
       travelRef: "NFPA 101 occupancy chapters (simplified travel limits)",
       loadUses: NFPA_LOAD_USES,
@@ -276,6 +305,13 @@
       // Remap use ids that don't exist on this path
       var uses = loadUses();
       state.spaces.forEach(function (sp) {
+        if (p.id === "nfpa101") {
+          if (NFPA_USE_RENAME[sp.useId]) sp.useId = NFPA_USE_RENAME[sp.useId];
+          if (NFPA_USE_RETIRED[sp.useId]) {
+            state.useNotes = (state.useNotes || []).concat([(sp.name || "A space") + ": " + NFPA_USE_RETIRED[sp.useId] + ". Pick the use again."]);
+            sp.useId = "fixed";
+          }
+        }
         if (!uses.some(function (u) { return u.id === sp.useId; })) {
           sp.useId = p.defaultUse;
         }
@@ -783,7 +819,7 @@
         " The NFPA 101 load factors and travel limits below are the app's simplified set, not yet checked against the " + nfpaEdition() + " text.";
     }
     var fl = floridaModel(m);
-    if ($("floridaBox")) $("floridaBox").innerHTML = floridaHtml(fl, false);
+    if ($("floridaBox")) $("floridaBox").innerHTML = floridaHtml(fl, false) + (state.useNotes && state.useNotes.length ? '<div class="callout warn"><strong>Uses changed with the Table 7.3.1.2 update:</strong><ul class="notes">' + state.useNotes.map(function (n) { return "<li>" + escapeHtml(n) + "</li>"; }).join("") + "</ul></div>" : "");
 
     if ($("sprinklerHint") && p) {
       $("sprinklerHint").textContent = m.factors.label || p.widthNote(state.sprinklered === "yes");
