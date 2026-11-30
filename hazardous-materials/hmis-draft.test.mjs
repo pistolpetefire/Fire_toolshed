@@ -35,3 +35,9 @@ test('empty room is not drafted; untouched template detection', () => {
   const {m, room} = model(); m.materials[0].roomId = ''; assert.ok(draftRoomNotes(engine, m, room).unresolved[0].includes('No inventory'));
   assert.equal(isUntouched(room.notes), true); assert.equal(isUntouched('typed notes'), false);
 });
+test('IFC Section 5004 cited for 2024; 2021 says not loaded and cites nothing', () => {
+  const a = model(), d = draftRoomNotes(engine, a.m, a.room);
+  assert.ok(d.notes.includes('IFC 5004.2.1')); assert.ok(d.notes.includes('IFC 5004.3'));
+  const b = model(); b.m.project.edition = '2021 IBC'; const e = draftRoomNotes(engine, b.m, b.room);
+  assert.ok(e.notes.includes('2021 IFC is not loaded')); assert.ok(!e.notes.includes('IFC 5004.2.1'));
+});
