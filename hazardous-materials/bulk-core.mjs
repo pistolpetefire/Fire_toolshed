@@ -89,6 +89,15 @@ export function extractIdentity(value) {
     physicalState:after([/^(?:General Physical Form|Physical state)(?:\s*:\s*|\s{2,})(.*)$/i]),
     cas:casMain.length?casMain.join('; ')+(casOther.length?' | outside Section 3: '+casOther.join('; '):''):casOther.join('; ')};
 }
+// Product name and maker from a file name such as "LOCTITE 495_Henkel Corporation.pdf" (also "#U00ae" escapes left by some zip tools).
+export function identityFromFileName(name) {
+  const base=String(name||'').split(/[\\/]/).pop().replace(/\.pdf$/i,'').replace(/#U([0-9a-f]{4})/gi,(m,h)=>String.fromCharCode(parseInt(h,16)));
+  const i=base.lastIndexOf('_');
+  return i>0?{name:base.slice(0,i).trim(),manufacturer:base.slice(i+1).trim()}:{name:base.trim(),manufacturer:''};
+}
+const SUSPECT_NAME=/^(?:revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
+const cleanName=n=>String(n||'').replace(/^Product (?:name|identifier)\s*:?\s*/i,'').replace(/\s+(?:IDH number|Reference number|Product (?:code|number)|Item number)\b.*$/i,'').replace(/\s{2,}/g,' ').trim();
+const SUSPECT_MAKER=/^(?:supplier|address|telephone|emergency|section|relevant|\d)/i;
 export function suggestSegments(source) {
   const starts=[1],firstName=n=>norm(extractIdentity(source.pages.slice(n-1,n+1).map(p=>p.text).join('\n')).name);
   let currentName=source.pages.length?firstName(1):'';
@@ -99,7 +108,10 @@ export function suggestSegments(source) {
       if(continued)continue;starts.push(p.number);currentName=name;
     }
   }
-  return starts.map((start,i)=>{const end=(starts[i+1]||source.pageCount+1)-1;return {start,end,kind:'SDS',reason:'',...extractIdentity(source.pages.slice(start-1,end).map(p=>p.text).join('\n'))};});
+  return starts.map((start,i)=>{const end=(starts[i+1]||source.pageCount+1)-1;const id={start,end,kind:'SDS',reason:'',...extractIdentity(source.pages.slice(start-1,end).map(p=>p.text).join('\n'))};
+    id.name=cleanName(id.name);
+    if(starts.length===1&&source.name){const f=identityFromFileName(source.name);if(SUSPECT_NAME.test(id.name)||id.name.length<3)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
+    return id;});
 }
 export function confirmSegments(w,sourceId,segments) {
   const s=w.sources.find(s=>s.id===sourceId);if(!s||!s.pageCount)fail('Read this PDF before confirming its page ranges.');
