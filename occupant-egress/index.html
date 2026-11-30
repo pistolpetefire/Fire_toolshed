@@ -16,7 +16,7 @@
       <div>
         <p class="eyebrow">Fire Toolshed · Life safety</p>
         <h1>Occupant Load &amp; Egress Capacity</h1>
-        <p class="version" id="appVersion">Version 1.7.1</p>
+        <p class="version" id="appVersion">Version 1.8.0</p>
         <p class="lead" id="headerLead">
           Choose a code path, then calculate <strong>occupant load</strong>, <strong>egress capacity</strong>, and travel-distance checks.
         </p>
@@ -98,6 +98,18 @@
                 <option value="no">No — unreduced width factors</option>
               </select>
               <span class="sub" id="sprinklerHint">Capacity factors update with code path and this setting.</span>
+            </div>
+            <div class="field" id="editionField" hidden>
+              <label for="nfpaEdition">NFPA 101 edition</label>
+              <select id="nfpaEdition">
+                <option value="2021">2021 edition (Florida FFPC 8th Edition, effective 12/31/2023)</option>
+                <option value="2024">2024 edition (Florida FFPC 9th Edition, effective 12/31/2026)</option>
+              </select>
+              <span class="sub" id="editionSub"></span>
+            </div>
+            <div class="field" id="floridaField" hidden>
+              <label for="floridaOn"><input id="floridaOn" type="checkbox" checked /> Florida project: apply the Florida amendments</label>
+              <span class="sub">Lists the Florida amendments that touch egress for the edition chosen.</span>
             </div>
             <div class="field" id="voiceAlarmField">
               <label for="voiceAlarm">Emergency voice/alarm communication (IBC 907.5.2.2)</label>
@@ -245,6 +257,7 @@
           <div id="summaryBox" class="summary"></div>
           <h3 class="subhead">Capacity factors in use</h3>
           <div id="factorBox" class="callout info"></div>
+          <div id="floridaBox"></div>
           <h3 class="subhead">Notes</h3>
           <ul class="notes">
             <li>Preliminary only — confirm IBC/NFPA 101 edition adopted by the AHJ.</li>
@@ -272,6 +285,7 @@
   <script src="../shared/report-logo.js"></script>
   <script type="module" src="../shared/atrium-egress-bridge.mjs"></script>
   <script src="./assets/egress-rules.js?v=1.7.0"></script>
-  <script src="./assets/app.js?v=1.7.0"></script>
+  <script src="./assets/florida-edits.js?v=1.8.0"></script>
+  <script src="./assets/app.js?v=1.8.0"></script>
 <aside class="noprint" style="padding:12px 20px;text-align:center;font:14px system-ui"><a href="../peer-review/" target="_blank" rel="noopener">Use this result in a Peer Review Case ↗</a></aside></body>
 </html>
