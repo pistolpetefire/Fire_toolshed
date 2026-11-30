@@ -59,6 +59,13 @@
       "file": "ufc/UFS_3-600-01_2026.pdf",
       "sha256": "f22a0c0cc6f751f9df7dc2855c2d2e77812c2c10f6d0329295d56bb446caa60b",
       "source": "provided by Kev (wbdg.org)"
+    },
+    {
+      "id": "UFC_4-010-01_2018_C3",
+      "title": "UFC 4-010-01 DoD Minimum Antiterrorism Standards for Buildings, 2018, Change 3 (24 May 2024)",
+      "file": "ufc/UFC_4-010-01_2018_C3.pdf",
+      "sha256": "95091b3a6d6d2606feb87bdf1d4108baf7f76a0df5b2daef2146ba364791ca12",
+      "source": "provided by Kev (wbdg.org)"
     }
   ]
 }

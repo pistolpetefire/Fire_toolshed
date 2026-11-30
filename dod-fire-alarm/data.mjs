@@ -7,7 +7,7 @@ export const FIELDS = [
   {k:'service', s:S1, label:'Service (Army, Air Force and Marine Corps have their own wording in places)', t:'service'},
   {k:'alarmRequired', s:S1, label:'Is a fire alarm system required (NFPA 101 requires one, or automatic detection or suppression is required)?', t:'tri'},
   {k:'newOrModified', s:S1, label:'New or modified system (not an unchanged existing one)?', t:'tri'},
-  {k:'mnsRequired', s:S1, label:'Is mass notification required by UFC 4-010-01?', t:'tri'},
+  {k:'mnsRequired', s:S1, label:'Is mass notification required by UFC 4-010-01? (Answer it in the Mass Notification Trigger tool)', t:'tri'},
   {k:'abaApplies', s:S1, label:'Is the building or portion required to comply with ABA/ABAAG?', t:'tri'},
   {k:'fapConnectedToOther', s:S1, label:'Is the fire alarm tied to a security system or EMCS?', t:'tri'},
   {k:'otherSystemRelied', s:S1, label:'Does the fire alarm rely on that other system for operation or reporting?', t:'tri'},
@@ -51,7 +51,7 @@ export const FIELDS = [
 ];
 export const NOT_EVALUATED = [
   'This covers UFC 3-600-01 Sections 9-18 (fire alarm systems) and 9-19 (carbon monoxide) only. Chapter 4 facility-specific rules (housing, elevators, electronic equipment areas and others), Chapter 34 (existing facilities) and Section 9-20 (smoke control) are not loaded.',
-  'Mass notification: UFC 4-021-01 and UFC 4-010-01 are not applied. Whether mass notification is required comes from UFC 4-010-01, which you answer in the first section. How it is designed comes from UFC 4-021-01.',
+  'Mass notification: UFC 4-021-01 is not applied. Whether mass notification is required comes from UFC 4-010-01: use the DoD Mass Notification Trigger tool and enter its answer in the first section. How it is designed comes from UFC 4-021-01.',
   'NFPA 72, NFPA 101, NFPA 70 and UFC 3-520-01 are cited by the UFC and are not evaluated. The UFC does not state edition years for them; confirm the editions with the DFPE.',
   '* UFC 3-600-01 is now a living web document with no PDF. The latest published change summary is dated 4 May 2026. Its Section 9-18 and 9-19 entries match what this tool applies from Change 6, so this tool treats 4 May 2026 as the last confirmed date for these requirements. The rewrite text itself is not loaded. It merges UFC 4-021-01 mass notification into the UFC and adds Section 9-20 smoke control. Confirm against the current UFC on wbdg.org.',
   'The Change 6 revision marks in the UFC text are not tracked.',
