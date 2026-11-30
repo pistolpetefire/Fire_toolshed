@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprinkler &amp; Alarm Trigger Finder | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../height-area/">Height &amp; Area</a><a href="../h-class-assigner/">H-Class Assigner</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Code analysis &middot; IBC Chapter 9 (2021 and 2024)</span><h1>Sprinkler &amp; Alarm Trigger Finder</h1>
+<p>Enter your fire areas and building facts. The tool checks every IBC Section 903.2 (automatic sprinklers) and 907.2 (fire alarm and detection) trigger for those occupancies and shows which are triggered, which are not, and which cannot be decided yet. Works with no AI and no network; files stay in your browser.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">New buildings, 2021 or 2024 IBC</span><span class="pill">Blank = unknown, never zero</span></p></section>
+<section class="panel"><h2>1. Code edition</h2><label>IBC edition<select id="edition"></select></label><p class="note" id="edition-source"></p></section>
+<section class="panel"><h2>2. Fire areas</h2><div id="areas"></div><button id="add-area">Add fire area</button></section>
+<section class="panel"><h2>3. Building facts</h2><p class="note">Only the facts your occupancies need are shown. Leave a field blank if you do not know it.</p><div class="grid" id="building"></div></section>
+<section class="panel"><h2>4. Result</h2>
+<div class="actions"><button id="load-example">Load example</button><label class="file">Open saved JSON<input id="import-saved" type="file" accept=".json"></label><button id="export-json">Export JSON</button><button id="print">Print</button><button id="clear" class="danger">Clear all</button></div>
+<div id="results" aria-live="polite"></div></section>
+<section class="panel"><details><summary>How this works and what it does not do</summary>
+<ul><li>Each rule is a row of data in <code>rules.mjs</code> with its section number, thresholds, conditions and exceptions. The engine uses three-valued logic: yes, no, or unknown. An unknown input is never treated as "no" or zero, and a trigger that is already met stands even if other inputs are blank.</li>
+<li>Exceptions are shown with their effect. "Exempt" removes the requirement when its conditions are met. "Relaxed" keeps the requirement but changes what is needed (for example manual boxes omitted). "Review" exceptions need your judgement and are listed, not applied.</li>
+<li>Rule text on screen is a short paraphrase, not the code. Read the section in your adopted code. Only the 2021 and 2024 editions are loaded; the 2024 lithium-battery provisions are not asked about or applied in 2021.</li>
+<li>Not evaluated: Chapter 4 special-use triggers (high-rise 403.3, malls 402, stages 410, unlimited-area 507), Table 903.2.11.6, 903.2.11.1.1 to 903.2.11.1.3, the International Fire Code, system types and design (903.3, 907.5), local amendments. A "not required" result covers 903.2 and 907.2 only. The engineer of record and the AHJ decide compliance.</li></ul></details></section>
+</main></body></html>

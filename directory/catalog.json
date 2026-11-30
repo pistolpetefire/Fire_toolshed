@@ -84,6 +84,34 @@
       "skill": "skills/height-area-check/SKILL.md"
     },
     {
+      "id": "fire-systems-triggers",
+      "name": "Sprinkler & Alarm Trigger Finder",
+      "description": "Find which 2021 or 2024 IBC 903.2 sprinkler and 907.2 fire alarm triggers apply to each fire area, with exceptions and the facts still unknown. No AI required.",
+      "url": "./fire-systems-triggers/",
+      "task": "Calculate",
+      "disciplines": [
+        "Occupants, egress & evacuation",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "sprinkler",
+        "fire alarm",
+        "IBC",
+        "903.2",
+        "907.2",
+        "code analysis",
+        "triggers",
+        "occupancy"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/sprinkler-alarm-triggers/SKILL.md"
+    },
+    {
       "id": "ai-review",
       "name": "AI Review Toolkit",
       "description": "Model-readable review workflows, scale-checked measurements, value comparison and coverage tracking. Project files remain with your AI.",
