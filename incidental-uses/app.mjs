@@ -1,4 +1,4 @@
-import {evaluate, evaluateRooms, matchUse, ROWS, FIELDS, EDITIONS, EXAMPLE_INPUT} from './core.mjs';
+import {evaluate, evaluateRooms, parseRoomSchedule, matchUse, ROWS, FIELDS, EDITIONS, EXAMPLE_INPUT} from './core.mjs';
 const $ = id => document.getElementById(id);
 const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a)) x === 'class' ? e.className = v : e.setAttribute(x, v); for (const c of k) e.append(c); return e; };
 let state = {};
@@ -40,15 +40,7 @@ $('export-json').onclick = () => { const a = el('a', {href: URL.createObjectURL(
 $('import-saved').onchange = async e => { try { state = JSON.parse(await e.target.files[0].text()); buildForm(); render(); } catch { $('results').textContent = 'Could not read that file.'; } };
 // ---- Room list: all rooms in one pass ----
 let rooms = [];
-const csvSplit = line => { const o = []; let c = '', q = false; for (const ch of line) { if (ch === '"') q = !q; else if (ch === ',' && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o.map(x => x.trim()); };
-const HEAD = {name: ['name', 'room name', 'room', 'number', 'room number'], use: ['use', 'room use', 'type', 'function', 'department'], roomAreaSqft: ['area', 'area sf', 'area sqft', 'room area'], hoursProvided: ['rating', 'hours', 'fire rating', 'rated hours'], roomSprinklered: ['sprinklered', 'sprinkler'], furnaceBtuh: ['btuh', 'btu', 'furnace btuh'], boilerPsi: ['psi'], boilerHp: ['hp', 'horsepower'], wasteCuFt: ['container volume', 'volume cu ft', 'waste volume']};
-function importCsv(text) {
-  const lines = text.split(/\r?\n/).filter(l => l.trim()); if (lines.length < 2) return 0;
-  const head = csvSplit(lines[0]).map(h => h.toLowerCase().replace(/[^a-z ]/g, '').trim()), col = {};
-  for (const [k, names] of Object.entries(HEAD)) { const i = head.findIndex(h => names.includes(h)); if (i >= 0) col[k] = i; }
-  rooms = lines.slice(1).map(l => { const c = csvSplit(l), r = {}; for (const [k, i] of Object.entries(col)) { const v = c[i]; if (v === '' || v == null) continue; r[k] = k === 'name' || k === 'use' ? v : k === 'roomSprinklered' ? /^(y|yes|true|1)/i.test(v) : +v; } return r; });
-  return rooms.length;
-}
+function importCsv(text) { rooms = parseRoomSchedule(text); return rooms.length; }
 const tag = {REQUIRED: 'Required', OPTIONAL: 'Either', NOT_REQUIRED: 'Not required', UNKNOWN: 'Needs facts'};
 function renderRooms() {
   const host = $('rooms'); host.textContent = '';

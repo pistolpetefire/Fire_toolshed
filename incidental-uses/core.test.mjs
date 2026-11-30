@@ -80,3 +80,11 @@ test('room list: I-2 laundry uses the stricter I-2 row; waste room row follows o
   assert.equal(b.rooms[0].rated, 'OPTIONAL');
 });
 test('room list needs an edition', () => assert.ok(evaluateRooms({}, [{use: 'boiler'}]).errors.length));
+import {parseRoomSchedule} from './core.mjs';
+test('Revit room schedule export parses: separate number and name, "SF" areas, title line, tabs, quotes', () => {
+  const csv = 'Room Schedule\nNumber,Name,Area,Department\n101,"Boiler Room",300 SF,Mechanical\n102,Laundry,"1,150 SF",\n';
+  const r = parseRoomSchedule(csv);
+  assert.equal(r.length, 2); assert.equal(r[0].name, '101 Boiler Room'); assert.equal(r[0].use, 'Boiler Room'); assert.equal(r[1].roomAreaSqft, 1150); assert.equal(r[1].use, 'Laundry');
+  assert.equal(parseRoomSchedule('Number\tName\tArea\n1\tTrash room\t90 SF').length, 1);
+  assert.deepEqual(parseRoomSchedule('nothing useful'), []);
+});
