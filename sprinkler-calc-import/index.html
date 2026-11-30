@@ -10,11 +10,11 @@
 <header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../water-supply/">Water Supply</a><a href="../fire-pump-sizer/">Fire Pump Sizer</a></nav></header>
 <main>
 <section class="hero"><span class="eyebrow">Water supply &middot; Bridge from your hydraulic calc software</span><h1>Sprinkler Calc Import</h1>
-<p>Run the sprinkler calc in your own software (HASS, AutoSPRINK, SprinkCAD or similar). Paste its summary here. This tool reads the flow and pressure at the source, checks them against the saved hydrant flow test with elevation and a margin, and hands the result to the Fire Pump Sizer, Tank Sizer, Service Line Sizer, Hydrant Loop Sizer and Water Supply Summary. No retyping.</p>
+<p>Run the sprinkler calc in your own software (HASS, AutoSPRINK, SprinkCAD or similar). Open its PDF here (or paste the summary). This tool reads the flow and pressure at the source, checks them against the saved hydrant flow test with elevation and a margin, and hands the result to the Fire Pump Sizer, Tank Sizer, Service Line Sizer, Hydrant Loop Sizer and Water Supply Summary. No retyping.</p>
 <p class="badges"><span class="pill">No AI required</span><span class="pill">Every value shows its source line</span><span class="pill">Never guesses between two numbers</span></p></section>
 <section class="panel"><h2>1. Paste the calc summary</h2>
 <textarea id="src" rows="10" placeholder="Paste the text of the calc summary page (copy from the PDF), or choose a .txt or .csv export."></textarea>
-<div class="actions"><button id="read" class="primary">Read it</button><label class="file">Choose a .txt or .csv export<input id="file" type="file" accept=".txt,.csv,text/plain,text/csv"></label><button id="sample">Load a synthetic example</button><button id="manual">No readable text? Enter the values</button></div>
+<div class="actions"><button id="read" class="primary">Read it</button><label class="file">Open the calc PDF (or a .txt / .csv export)<input id="file" type="file" accept=".pdf,application/pdf,.txt,.csv,text/plain,text/csv"></label><button id="sample">Load a synthetic example</button><button id="manual">No readable text? Enter the values</button></div>
 <p class="note" id="srcnote"></p></section>
 <section class="panel"><h2>2. Check what it found</h2><div id="found"><p class="note">Nothing read yet.</p></div></section>
 <section class="panel"><h2>3. Supply basis</h2><div id="basis"></div></section>
@@ -25,7 +25,7 @@
 <li>Pressure is the <strong>required pressure at the source or base of the riser</strong>, not the hydrant residual. Static and available lines are ignored.</li>
 <li>The hydrant curve is the NFPA 291 N^1.85 method. Elevation adds or removes 0.433 psi per foot between the test hydrant and the riser base. Enter both from the civil utility sheets. The margin is a project policy (default 10%), not a code number.</li>
 <li>Lead-in friction loss is not deducted unless you enter it (Service Line Sizer gives it). The result says so when it is blank.</li>
-<li>Some calc PDFs (the Viking vCalc report, for one) have no usable text layer: pasting from them gives garbage. Use the button to enter the four values, or have an AI agent read the page (it can OCR or read the page image and run this tool headless with <code>run.mjs</code>). A text export, if your software has one, works best.</li>
+<li>The PDF is read on this device (nothing is uploaded). It needs a real text layer, which the original calc PDF has. A copy run through Bluebeam (Brewery / optimize) or printed as images has none: the page says so. Then use the original, the manual entry button, or have an AI agent read the page and run this tool headless with <code>run.mjs</code>.</li>
 <li>Tested on one real Viking vCalc report plus synthetic examples. Wording differs between products; The label wording of each software differs; if a field comes up missing, the page asks for it instead of guessing. Send a real export so it can be tested against it.</li>
 <li>Not a hydraulic calculation. The calc stays in your software; this checks and hands off its result.</li></ul></details></section>
 </main></body></html>

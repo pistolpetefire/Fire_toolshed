@@ -24,3 +24,6 @@ Some calc PDFs (Viking vCalc) use Type 3 fonts with no Unicode map: text extract
 Verified: for the Viking sample, the curve reproduces Viking's printed supply pressures and safety margins (159.17 / 155.13 psi at 1,985 / 2,485 gpm on a 167/155 psi test at 2,500 gpm).
 
 Cause seen in practice: the sample Viking vCalc PDF had Producer "Bluebeam Brewery 5.0" (Ghostscript pdfwrite) and Type 3 fonts, so the text layer was destroyed after vCalc produced it. The original vCalc PDF should have real text; prefer it. Bluebeam-processed copies need OCR.
+
+## PDF import
+`sprinkler-calc-import/pdf.mjs` (`extractPdfText`) reads real text layers in the browser or Node: Flate, ASCII85/Hex, object streams, simple fonts and Type0 fonts with ToUnicode. It reports `blind` pages (Type 3 or CID fonts with no text mapping) instead of guessing. Tested on PDFs from Chromium, reportlab, qpdf (object streams) and LibreOffice, plus a hand-built Type 3 PDF. Not yet tested on an original vCalc PDF.
