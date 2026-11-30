@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.10.0";
+  var APP_VERSION = "1.11.0";
   var STORAGE_KEY = "occupantEgress.v1";
 
   /** Shared egress component types */
@@ -296,6 +296,7 @@
       nfpaEdition: "",
       florida: true,
       ufc: false,
+      nfpaCapCat: "auto",
       projectName: "",
       buildingArea: "",
       sprinklered: "yes",
@@ -368,9 +369,28 @@
     );
   }
 
+  /** NFPA 101 Table 7.3.3.1 capacity factors (same in the 2021 and 2024 editions). Area: board and care, health care
+   *  (sprinklered or not), high-hazard contents, all others. There is no sprinkler reduction for "all others". */
+  function nfpaCategory() {
+    var c = state.nfpaCapCat;
+    if (c === "board_care" || c === "high_hazard") return c;
+    return state.occupancyGroup === "health_care" ? "health_care" : "all_others";
+  }
+  function nfpaWidthFactors(sp) {
+    var cat = nfpaCategory();
+    var t = { board_care: [0.4, 0.2, "Board and care"], high_hazard: [0.7, 0.4, "High-hazard contents"], all_others: [0.3, 0.2, "All others"] }[cat];
+    if (cat === "health_care") t = sp ? [0.3, 0.2, "Health care, sprinklered"] : [0.6, 0.5, "Health care, nonsprinklered"];
+    return {
+      stair: t[0], other: t[1], wideStair: t[0] === 0.3,
+      label: "NFPA 101 Table 7.3.3.1 (" + t[2] + "): stairs " + t[0] + " in/person · level components and ramps " + t[1] + " in/person" +
+        (t[0] === 0.3 ? ". Stairs wider than 44 in. use 7.3.3.2: C = 146.7 + (Wn − 44) / 0.218." : ""),
+    };
+  }
+
   function widthFactors(sprinklered) {
     var sp = sprinklered === "yes";
     var p = currentPath();
+    if (p && p.id === "nfpa101") return nfpaWidthFactors(sp);
     if (p && p.id === "ibc" && window.EgressRules) {
       // IBC 2024 1005.3.1 / 1005.3.2: reduced factors not for Group H or I-2, and only with sprinklers + voice/alarm.
       return window.EgressRules.ibcWidthFactors({ sprinklered: sprinklered, voiceAlarm: state.voiceAlarm, group: state.occupancyGroup });
@@ -411,6 +431,9 @@
     var w = Math.max(0, num(eg.clearWidthIn, 0));
     var q = Math.max(1, round0(num(eg.qty, 1)));
     if (w <= 0) return { factor: factor, capacity: 0 };
+    if (type.kind === "stair" && factors.wideStair && w > 44) {
+      return { factor: factor, capacity: (window.EgressRules ? window.EgressRules.nfpaWideStairCapacity(w) : Math.round(146.7 + (w - 44) / 0.218)) * q, wide: true };
+    }
     return { factor: factor, capacity: Math.floor(w / factor) * q };
   }
 
@@ -581,6 +604,18 @@
    */
   function exitModel(p, load, factors) {
     var R = window.EgressRules;
+    if (R && p && p.id === "nfpa101") {
+      var cnt = 0;
+      state.egress.forEach(function (eg) {
+        if (eg.typeId === "corridor" || num(eg.clearWidthIn, 0) <= 0) return;
+        cnt += Math.max(1, round0(num(eg.qty, 1)));
+      });
+      var narrow = state.egress.filter(function (eg) { return eg.typeId !== "door" && num(eg.clearWidthIn, 0) > 0 && num(eg.clearWidthIn, 0) < 36; })
+        .map(function (eg) { return eg.name || "a component"; });
+      var req = R.minExitsIbc(load); // NFPA 101 7.4.1.2: 2, then 3 over 500, 4 over 1,000 (same steps)
+      return { applies: true, nfpa: true, required: req, provided: cnt, countOk: load > 0 ? cnt >= req : null, narrow: narrow,
+        widthOther: R.requiredWidthIn(load, factors.other), widthStair: R.requiredWidthIn(load, factors.stair), loss: { pass: null } };
+    }
     if (!R || !p || p.id !== "ibc") return { applies: false };
     var units = [];
     state.egress.forEach(function (eg) {
@@ -606,10 +641,18 @@
 
   function exitCheckHtml(m) {
     var x = m.exits;
-    if (!x || !x.applies) return "Exit count and loss-of-one-exit checks run on the IBC path only.";
+    if (!x || !x.applies) return "Exit count checks run on the IBC and NFPA 101 paths.";
     if (!(m.load > 0)) return "Enter spaces to get the required number of exits (IBC 2024 Table 1006.3.3).";
     var f = m.factors;
     var lines = [];
+    if (x.nfpa) {
+      lines.push("Minimum exits per story (NFPA 101 7.4.1.2, " + m.load + " occupants): <strong data-x=\"req\">" + x.required + "</strong> · provided <strong data-x=\"prov\">" + x.provided + "</strong> → <strong data-x=\"count\">" + (x.countOk ? "PASS" : "FAIL") + "</strong>");
+      lines.push("Required width (7.3.3): other components " + m.load + " × " + f.other.toFixed(2) + " = " + x.widthOther.exact + " in · stairs " + m.load + " × " + f.stair.toFixed(2) + " = " + x.widthStair.exact + " in (rounded up to the whole inch: " + x.widthOther.roundedUp + " in / " + x.widthStair.roundedUp + " in)");
+      lines.push("Use each story's own occupant load for its exit count, and do not reduce the number of exits in the direction of travel (7.4.1.4). Single exits, existing-building counts and remoteness are not evaluated.");
+      lines.push(x.narrow.length ? "<strong>Below 36 in.</strong> (7.3.4.1): " + x.narrow.map(escapeHtml).join(", ") + ". Allowed only for existing exit access (28 in., 7.3.4.1.2) or exit access serving 6 people or fewer within 50 ft (18 in. at and below 38 in. high, 28 in. above, 7.3.4.1.1). Doors follow 7.2.1.2." : "Minimum width (7.3.4.1): 36 in. except doors, assembly aisles and industrial equipment access; 28 in. for existing exit access.");
+      lines.push("A corridor's required capacity is the load using it divided by the number of exits it connects to, and not less than the required capacity of the exit it leads to (7.3.3.3).");
+      return lines.join("<br>");
+    }
     lines.push(
       "Minimum exits (IBC 2024 Table 1006.3.3, " + m.load + " occupants): <strong data-x=\"req\">" + x.required + "</strong> · provided <strong data-x=\"prov\">" +
         x.provided + "</strong> → <strong data-x=\"count\">" + (x.countOk ? "PASS" : "FAIL") + "</strong>"
@@ -843,6 +886,7 @@
     if ($("editionField")) $("editionField").hidden = !isN;
     if ($("floridaField")) $("floridaField").hidden = !isN;
     if ($("ufcField")) $("ufcField").hidden = !isN;
+    if ($("capCatField")) $("capCatField").hidden = !isN;
     if ($("editionSub") && isN) {
       var sugg = window.FloridaEdits ? window.FloridaEdits.suggestEdition(new Date()) : "2021";
       $("editionSub").textContent = (state.nfpaEdition ? "Chosen by you." : "Suggested from today's date (" + sugg + "). Change it to match the permit.") +
@@ -1013,8 +1057,8 @@
         (m.exits.applies && m.load > 0
           ? '<div class="row"><span>Exits required / provided</span><strong id="sumExits" class="' +
             (m.exits.countOk ? "pass" : "fail") + '">' + m.exits.required + " / " + m.exits.provided + "</strong></div>" +
-            '<div class="row"><span>Loss of one exit (1005.5)</span><strong id="sumLoss" class="' +
-            (m.exits.loss.pass ? "pass" : "fail") + '">' + (m.exits.loss.pass == null ? "—" : m.exits.loss.pass ? "PASS" : "FAIL") + "</strong></div>"
+            (m.exits.nfpa ? "" : '<div class="row"><span>Loss of one exit (1005.5)</span><strong id="sumLoss" class="' +
+            (m.exits.loss.pass ? "pass" : "fail") + '">' + (m.exits.loss.pass == null ? "—" : m.exits.loss.pass ? "PASS" : "FAIL") + "</strong></div>")
           : "");
     }
 
@@ -1022,7 +1066,7 @@
     if (xc) {
       xc.innerHTML = exitCheckHtml(m);
       var xbad = m.exits.applies && m.load > 0 && (m.exits.countOk === false || m.exits.loss.pass === false);
-      var xok = m.exits.applies && m.load > 0 && m.exits.countOk && m.exits.loss.pass === true;
+      var xok = m.exits.applies && m.load > 0 && m.exits.countOk && (m.exits.nfpa || m.exits.loss.pass === true);
       xc.className = "callout " + (xbad ? "bad" : xok ? "ok" : "info");
     }
 
@@ -1091,6 +1135,7 @@
     if ($("nfpaEdition") && $("nfpaEdition").value) state.nfpaEdition = $("nfpaEdition").value;
     if ($("floridaOn")) state.florida = !!$("floridaOn").checked;
     if ($("ufcOn")) state.ufc = !!$("ufcOn").checked;
+    if ($("nfpaCapCat") && $("nfpaCapCat").value) state.nfpaCapCat = $("nfpaCapCat").value;
   }
 
   function writeFormMeta() {
@@ -1106,6 +1151,7 @@
     if ($("nfpaEdition")) $("nfpaEdition").value = nfpaEdition();
     if ($("floridaOn")) $("floridaOn").checked = state.florida !== false;
     if ($("ufcOn")) $("ufcOn").checked = !!state.ufc;
+    if ($("nfpaCapCat")) $("nfpaCapCat").value = state.nfpaCapCat || "auto";
     if ($("i2Condition")) $("i2Condition").value = state.i2Condition || "";
     if ($("i2NonPatient")) $("i2NonPatient").checked = !!state.i2NonPatient;
     if ($("i3Condition")) $("i3Condition").value = state.i3Condition || "";
@@ -1325,7 +1371,7 @@
       });
     $("btnChangePath") && $("btnChangePath").addEventListener("click", changePath);
 
-    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual", "nfpaEdition", "floridaOn", "ufcOn"].forEach(
+    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual", "nfpaEdition", "floridaOn", "ufcOn", "nfpaCapCat"].forEach(
       function (id) {
         var el = $(id);
         if (!el) return;

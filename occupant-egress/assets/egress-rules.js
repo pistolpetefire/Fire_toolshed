@@ -112,7 +112,16 @@
     return { limit: base, source: base === 50 ? "IBC 2024 1020.5 Exception 2 (sprinklered per 903.3.1.1): 50 ft" : "IBC 2024 1020.5: 20 ft" };
   }
 
+  /** NFPA 101 7.3.3.2 (2021 and 2024): stairs wider than 44 in. on the 0.3 in/person factor: C = 146.7 + (Wn - 44) / 0.218,
+   *  rounded to the nearest person. At 44 in. or less the plain width / 0.3 applies (the caller floors it). */
+  function nfpaWideStairCapacity(wnIn) {
+    var w = Number(wnIn) || 0;
+    if (w <= 44) return Math.floor(w / 0.3 + 1e-9);
+    return Math.round(146.7 + (w - 44) / 0.218);
+  }
+
   return {
+    nfpaWideStairCapacity: nfpaWideStairCapacity,
     deadEndIbc: deadEndIbc,
     minExitsIbc: minExitsIbc,
     requiredWidthIn: requiredWidthIn,

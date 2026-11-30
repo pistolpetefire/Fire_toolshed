@@ -284,7 +284,7 @@ window.FT_VERIFY_CASES = {
   {
    "id": "nfpa-business",
    "title": "NFPA 101, business 1500 sf gross (factor 150), two 36 in doors, sprinklered",
-   "source": "NFPA 101 7.3.1.2, 7.3.3.1",
+   "source": "NFPA 101 Table 7.3.1.2, Table 7.3.3.1 (All others: level components 0.2 in. per person, no sprinkler reduction)",
    "steps": [
     {
      "click": "#pickNfpa",
@@ -300,9 +300,9 @@ window.FT_VERIFY_CASES = {
     },
     {
      "sel": "#mCap",
-     "label": "Egress capacity",
+     "label": "Egress capacity (2 x 36 in / 0.2 = 2 x 180)",
      "unit": "occ",
-     "ref": 480
+     "ref": 360
     }
    ]
   },
