@@ -1,0 +1,18 @@
+# Code library
+
+Licensed ICC code books (with commentary) used to build and check the tools:
+
+| Id | Code | Pages |
+|----|------|-------|
+| 2021_IBC_Code_and_Commentary_Vol_1-2 | 2021 IBC | 1,955 |
+| 2024_ibc_with_commentary | 2024 IBC | 2,155 |
+| 2024_IFC_Code_and_Commentary | 2024 IFC | 1,869 |
+
+**The PDFs and their text are not in this repository.** They are licensed copies (each page is stamped to the license holder) and this repo is public. Only `manifest.json` (title, edition, page count, SHA-256 of the PDF) and the two scripts are committed.
+
+## Use (private library folder)
+1. `pdftotext -layout <code>.pdf <id>.txt` into a private folder.
+2. `node code-library/build-index.mjs <folder>` writes `<id>.index.json` (section number, title, PDF page).
+3. `node code-library/search.mjs <folder> <id> 907.2.1` returns pages for a section; plain text returns pages with the most matches.
+
+Apps still run on the rule engine only. The library is a lookup aid for building and checking rules, never a runtime dependency.

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IEBC Work Classification &amp; Change of Occupancy | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="../fire-systems-triggers/style.css"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../fire-systems-triggers/">Trigger Finder</a><a href="../h-class-assigner/">H-Class Assigner</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Code analysis &middot; Existing buildings &middot; 2021 IEBC</span><h1>IEBC Work Classification &amp; Change of Occupancy</h1>
+<p>Classify the work (Level 1, 2 or 3, addition, repair, historic) and screen a change of occupancy against IEBC Section 1011: sprinklers, alarm, egress, heights and areas, exterior walls and shafts. Works with no AI and no network; files stay in your browser.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">2021 IEBC only</span><span class="pill">Blank = unknown, never no</span></p></section>
+<div id="form"></div>
+<section class="panel"><h2>Result</h2>
+<div class="actions"><button id="load-example">Load example</button><label class="file">Open saved JSON<input id="import-saved" type="file" accept=".json"></label><button id="export-json">Export JSON</button><button id="print">Print</button><button id="clear" class="danger">Clear all</button></div>
+<div id="results" aria-live="polite"></div></section>
+<section class="panel"><details><summary>How this works and what it does not do</summary>
+<ul><li>Hazard categories come from Tables 1011.5, 1011.6 and 1011.7 stored as data in <code>data.mjs</code>. A lower category number is a higher hazard. Every call is three-valued: yes, no or unknown; unknown is never treated as no.</li>
+<li>Text on screen is a short paraphrase. Read the section in your adopted code.</li>
+<li>Loaded so far: Chapter 4 (Repairs, Sections 401 to 408), Chapter 6, key Chapter 2 definitions, Chapter 10 (Sections 1001 to 1011), Chapter 7, Chapter 8 (802, 803, 804.4 to 804.12, 805.2, 807, 808.1), Chapter 9 (901 to 907), Chapter 11, and Chapter 12 Sections 1201 to 1206 (except 1203.1, which is scope only). Some of these come from summaries the owner validated rather than direct ICC pages. Not computed: 801 and 804.1 to 804.3 detail, Chapter 13. The screen routes you to what it does not evaluate. Requirements in the IBC, NFPA 70, NFPA 99, IMC and IPC are named, not evaluated.</li>
+<li>The engineer of record and the AHJ decide compliance.</li></ul></details></section>
+</main></body></html>
