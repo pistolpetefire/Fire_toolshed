@@ -266,3 +266,39 @@ test('Sections 802/803: sprinkler and standpipe triggers', () => {
   assert.equal(L2(evaluate(lvl2({workOver50ft: true, sharedExitsOrOL30: true})), 'l2-803-3').status, 'TRIGGERED');
   assert.equal(L2(evaluate(lvl2({occGroup: 'I-2', careRecipientsOver30: true})), 'l2-802-3').status, 'TRIGGERED');
 });
+
+test('802.2.1 vertical openings: group exceptions', () => {
+  const m = o => L2(evaluate(lvl2({verticalOpening: true, ...o})), 'l2-802-2-1');
+  assert.equal(m({occGroup: 'B', openingStories: 2, floorAreaSf: 3000, sprinklered: false}).status, 'EXEMPT');
+  assert.equal(m({occGroup: 'B', openingStories: 2, floorAreaSf: 3001, sprinklered: false}).status, 'TRIGGERED');
+  assert.equal(m({occGroup: 'E', openingStories: 3, sprinklered: false}).status, 'TRIGGERED');
+  assert.equal(m({occGroup: 'E', openingStories: 3, sprinklered: true}).status, 'EXEMPT');
+  assert.equal(m({occGroup: 'E', openingStories: 4, sprinklered: true}).status, 'TRIGGERED');
+  assert.equal(m({occGroup: 'S-1', openingStories: 2, sprinklered: false}).status, 'EXEMPT');
+  assert.equal(m({occGroup: 'S-1', openingStories: 3, sprinklered: false}).status, 'TRIGGERED');
+  assert.equal(m({occGroup: 'S-1', openingStories: 3, sprinklered: true}).status, 'EXEMPT');
+  assert.equal(m({occGroup: 'R-2', openingStories: 2, unitsPerFloor: 4, sprinklered: false}).status, 'EXEMPT');
+  assert.equal(m({occGroup: 'R-2', openingStories: 2, unitsPerFloor: 5, sprinklered: false}).status, 'TRIGGERED');
+  assert.equal(m({occGroup: 'A-3', openingStories: 3}).status, 'TRIGGERED');
+  assert.match(m({occGroup: 'A-3', openingStories: 3}).detail, /30-minute/);
+  assert.equal(m({occGroup: 'B', ibcNotRequiredOpenings: true}).status, 'EXEMPT');
+});
+test('807 and 803.2.6 and 802.6 trigger on their inputs', () => {
+  assert.equal(L2(evaluate(lvl2({reconfiguredSpaces: true})), 'l2-807-1').status, 'TRIGGERED');
+  assert.equal(L2(evaluate(lvl2({mechVentAltered: false})), 'l2-807-2').status, 'NOT_TRIGGERED');
+  assert.equal(L2(evaluate(lvl2({sprinklersRequired803: true})), 'l2-803-2-6').status, 'TRIGGERED');
+  assert.equal(L2(evaluate(lvl2({sprinklersAddedThroughout: true})), 'l2-802-6').status, 'TRIGGERED');
+});
+test('Chapter 11 additions', () => {
+  const A = (o, id) => evaluate({edition: '2021', addition: true, alteration: false, ...o}).additionProvisions.find(p => p.id === id);
+  assert.equal(A({areaExceedsIBC: true}, 'ad-1102-2').status, 'TRIGGERED');
+  assert.equal(A({areaExceedsIBC: true, infillOrAppendage: true}, 'ad-1102-2').status, 'EXEMPT');
+  assert.equal(A({additionIndependent: false}, 'ad-1103-2').status, 'TRIGGERED');
+  assert.equal(A({additionIndependent: true}, 'ad-1103-2').status, 'NOT_TRIGGERED');
+  assert.equal(evaluate({edition: '2021', addition: false}).additionProvisions.find(p => p.id === 'ad-1101-2').status, 'NOT_TRIGGERED');
+});
+test('Section 1204 historic relief only when historic and change of occupancy', () => {
+  const r = evaluate({...EXAMPLE_INPUT, historic: true});
+  assert.equal(r.historicProvisions[0].status, 'TRIGGERED');
+  assert.equal(evaluate(EXAMPLE_INPUT).historicProvisions[0].status, 'NOT_TRIGGERED');
+});

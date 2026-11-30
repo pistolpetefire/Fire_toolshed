@@ -36,6 +36,10 @@ function render() {
   r.chapters.forEach(c => out.append(el('div', {class: 'ch-row'}, badge(c.status), `Chapter ${c.chapter}: ${c.title} (${c.section})`)));
   out.append(el('h3', {}, 'Level 2 alteration provisions (Chapter 8, partly loaded)'));
   r.level2Provisions.forEach(p => out.append(card(p)));
+  out.append(el('h3', {}, 'Additions (Chapter 11)'));
+  r.additionProvisions.forEach(p => out.append(card(p)));
+  out.append(el('h3', {}, 'Historic buildings, change of occupancy (Section 1204)'));
+  r.historicProvisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Level 3 alteration provisions (Chapter 9, partly loaded)'));
   r.levelProvisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Change of occupancy, Section 1011 and related'));
