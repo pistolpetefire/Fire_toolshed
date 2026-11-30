@@ -32,6 +32,7 @@ export async function autoRead(w, getPages) {
     const pages = all.filter(pg => pg.number >= p.pageStart && pg.number <= p.pageEnd).map(pg => ({number: pg.number, text: pg.text}));
     if (!pages.length) { attention.push({material: p.name, why: 'page text not found; retry reading this source'}); continue; }
     const r = readSds(pages, {basis: w.project.basis, edition: w.project.edition});
+    if (!r.readable) { p.readingStatus = 'Needs OCR'; attention.push({material: p.name, why: 'text not readable: OCR needed, or enter the hazards by hand'}); continue; }
     if (!p.physicalState && r.physicalState) p.physicalState = r.physicalState;
     for (const k of ['components', 'concentration', 'ph', 'incompatibilities', 'generalNotes', 'storageInformation']) if (r[k]) p[k] = r[k];
     if (!p.cas && r.casSection3.length) p.cas = r.casSection3.join('; ');

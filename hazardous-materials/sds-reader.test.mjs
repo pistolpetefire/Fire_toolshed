@@ -101,3 +101,16 @@ test('parsers', () => {
   assert.equal(components('Water 7732-18-5 60 - 70 %\nEthanol 64-17-5 30-40%').length, 2);
   assert.deepEqual(Object.keys(splitSections(acetone)).map(Number), [1, 2, 3, 7, 9, 10, 14, 15]);
 });
+
+import { physicalStateOf } from './sds-reader.mjs';
+import { identityFromFileName } from './bulk-core.mjs';
+test('real-packet regressions: aspiration wording is not acute oral toxicity; environmental-only is no code hazard; state before label; split heading letters', () => {
+  const pg = t => [{ number: 1, text: t }];
+  const asp = readSds(pg('1. IDENTIFICATION\nProduct Name: OIL X\n2. HAZARDS IDENTIFI CATION\nHazard Statements:\nH304: May be fatal if swallowed and enters airways.\n3. COMPOSITION / IN FORMATION ON INGREDI ENTS\nMineral oil 64742-54-7 90-100%\n9. PHYSICAL AND CHEMICAL PROPERTIES\nFlash Point: 400 °F\n'), {});
+  assert.ok(!asp.hazards.some(h => h.type === 'Highly toxic'));
+  const env = readSds(pg('1. IDENTIFICATION\nProduct Name: GREASE\n2. HAZARDS IDENTIFICATION\nH412: Harmful to aquatic life with long lasting effects.\n' + 'Precautionary Statements: Avoid release to the environment. Dispose of contents and container in accordance with local regulations.\n'.repeat(12) + '3. COMPOSITION\n'), {});
+  assert.equal(env.hazards[0]?.type, 'No applicable code hazard identified');
+  assert.equal(physicalStateOf('Liquid. Physical state\nStraw yellow Color'), 'Liquid');
+  assert.equal(physicalStateOf('white powder Appearance:'), 'Solid');
+  assert.deepEqual(identityFromFileName('LOCTITE#U00ae 242#U00ae THREADLOCKER_Henkel Corp.pdf'), { name: 'LOCTITE® 242® THREADLOCKER', manufacturer: 'Henkel Corp' });
+});
