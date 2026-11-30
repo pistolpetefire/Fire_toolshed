@@ -20,3 +20,7 @@ Apps still run on the rule engine only. The library is a lookup aid for building
 ## Public documents (UFC)
 
 The DoD Unified Facilities Criteria in `ufc/` are US government publications and are kept in the repository so the library survives a workspace reset. `manifest.json` lists each with its WBDG source and SHA-256. Includes UFC 4-010-01 (DoD Minimum Antiterrorism Standards for Buildings), Change 3.
+
+## Florida amendments
+
+`florida/FFPC_9th_NFPA101_2024_FL_edits.pdf`: Florida Fire Prevention Code 9th Edition amendments to the 2024 NFPA 101, effective 12/31/2026 (state publication, kept in the repository). Struck-out and underlined words are only visible on the page: text extraction merges old and new wording (for example "three five"), so read the page images, not the text. The 8th Edition (2021 NFPA 101) edits file is still to be added.

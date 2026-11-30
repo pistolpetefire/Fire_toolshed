@@ -66,6 +66,16 @@
       "file": "ufc/UFC_4-010-01_2018_C3.pdf",
       "sha256": "95091b3a6d6d2606feb87bdf1d4108baf7f76a0df5b2daef2146ba364791ca12",
       "source": "provided by Kev (wbdg.org)"
+    },
+    {
+      "id": "FFPC_9th_NFPA101_2024_FL_edits",
+      "title": "Florida Fire Prevention Code 9th Edition: Florida-specific amendments to NFPA 101 (2024 ed.), eff. 12/31/2026, Rule 69A-60.004 F.A.C.",
+      "publisher": "Florida State Fire Marshal",
+      "pages": 20,
+      "file": "florida/FFPC_9th_NFPA101_2024_FL_edits.pdf",
+      "source": "Supplied by the owner (Florida Division of State Fire Marshal publication)",
+      "note": "Strikethrough and underline marks are formatting only: extracted text cannot tell deletions from additions. Read the page images before using any edit.",
+      "sha256": "3b439edbd070cc3f8bf2a76184af4ec5d12c2442839d281711ac49fb216f445f"
     }
   ]
 }
