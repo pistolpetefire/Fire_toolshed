@@ -121,7 +121,7 @@ export function evaluate(input = {}) {
   add('d-9-19-3-4', '9-19.3.4', 'CO signal in sleeping rooms', all3([fuel, tri(i.sleepingRooms)]), 'Sleeping room audible appliances provide a 520 Hz temporal 4 (T4) signal for carbon monoxide per NFPA 72. A sounder base does not remove the need for the Facility audible appliances in each sleeping room.');
   const s = P.map(p => p.status);
   out.summary = {applies: s.filter(x => x === 'APPLIES').length, unresolved: s.filter(x => x === 'UNRESOLVED').length, exempt: s.filter(x => x === 'EXEMPT').length, doesNotApply: s.filter(x => x === 'DOES_NOT_APPLY').length};
-  out.caveat = 'For DoD projects under UFC 3-600-01 only. This is not the IFC or NFPA 1. Unknown inputs are never treated as no. Text is a short paraphrase; read the UFC section.';
+  out.caveat = 'For DoD projects under UFC 3-600-01 only. This is not the IFC or NFPA 1. Unknown inputs are never treated as no. Text is a short paraphrase; read the UFC section. *Last confirmed against the UFC change summary dated 4 May 2026.';
   return out;
 }
 export const EXAMPLE_INPUT = {service: 'Army', alarmRequired: true, newOrModified: true, mnsRequired: true, abaApplies: true, floors: 3, voiceEvac: true, waterflowSwitches: true, dryPreaction: false, sleepingOrDuty: true, inpatientHealthcare: false, sleepingRooms: true, officePersons: 6, fuelBurning: true, hvacFuelBurning: true, largeOpenOver12: false, faSystemProvided: true, releasingPanel: false};

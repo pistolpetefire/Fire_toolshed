@@ -1,5 +1,5 @@
 // DoD fire alarm and CO detection rules, UFC 3-600-01 (8 Aug 2016, Change 6, 6 May 2021), Sections 9-18 and 9-19. Read from the UFC on WBDG. No AI, no network.
-export const EDITION = 'UFC 3-600-01 (2016, Change 6)';
+export const EDITION = 'UFC 3-600-01 (2016, Change 6)*';
 export const SOURCE = 'UFC 3-600-01, Fire Protection Engineering for Facilities, 8 August 2016 with Change 6 (6 May 2021), Sections 9-18 and 9-19';
 export const SERVICES = ['Army', 'Navy', 'Air Force', 'Marine Corps', 'Other DoD'];
 const S1 = 'Starting point', S2 = 'Panel, detection and initiating devices (9-18.4, 9-18.5, 9-18.7)', S3 = 'Notification (9-18.6)', S4 = 'Wiring, power and releasing panels (9-18.8 to 9-18.12)', S5 = 'Carbon monoxide detection (9-19)';
@@ -53,7 +53,7 @@ export const NOT_EVALUATED = [
   'This covers UFC 3-600-01 Sections 9-18 (fire alarm systems) and 9-19 (carbon monoxide) only. Chapter 4 facility-specific rules (housing, elevators, electronic equipment areas and others), Chapter 34 (existing facilities) and Section 9-20 (smoke control) are not loaded.',
   'Mass notification: UFC 4-021-01 and UFC 4-010-01 are not applied. Whether mass notification is required comes from UFC 4-010-01, which you answer in the first section. How it is designed comes from UFC 4-021-01.',
   'NFPA 72, NFPA 101, NFPA 70 and UFC 3-520-01 are cited by the UFC and are not evaluated. The UFC does not state edition years for them; confirm the editions with the DFPE.',
-  'A 2026 rewrite of UFC 3-600-01 (change summary dated 4 May 2026) merges UFC 4-021-01 mass notification into the UFC and adds a Section 9-20 smoke control. The rewrite text is not loaded here; these rules are from Change 6. Confirm against the current UFC on wbdg.org before relying on them.',
+  '* UFC 3-600-01 is now a living web document with no PDF. The latest published change summary is dated 4 May 2026. Its Section 9-18 and 9-19 entries match what this tool applies from Change 6, so this tool treats 4 May 2026 as the last confirmed date for these requirements. The rewrite text itself is not loaded. It merges UFC 4-021-01 mass notification into the UFC and adds Section 9-20 smoke control. Confirm against the current UFC on wbdg.org.',
   'The Change 6 revision marks in the UFC text are not tracked.',
   'The Service, the DFPE and the QFPE decide compliance, and any Exemption.',
 ];
