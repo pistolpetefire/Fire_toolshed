@@ -1,6 +1,7 @@
 // Client-facing SDS summary. Contains only what was read from each manufacturer SDS for products with no open reading question.
 // Internal wording (outstanding items, verification status, reader questions) is deliberately absent; held-back products are returned to the engineer, never written to the client file.
 const fileName = n => String(n || '').replace(/#U([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)));
+const stateOf = v => { const t = String(v || '').toLowerCase(); return /aerosol/.test(t) ? 'Aerosol' : /\bgas\b/.test(t) && !/liquid/.test(t) ? 'Gas' : /liquid|fluid|solution/.test(t) ? 'Liquid' : /solid|powder|paste|gel|grease|wax/.test(t) ? 'Solid' : ''; };
 const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 
 const NOT_MAQ = ['No applicable code hazard identified', 'Other health hazard'];
@@ -28,7 +29,7 @@ export function clientCopy(w) {
     ['SDS HAZARD SUMMARY'], [clean(w.project.name) || 'Project'],
     ['Hazard classes below are taken from Section 2 and Section 9 of each manufacturer SDS. Reviewed by ' + reviewer + ', ' + date + '. Basis: ' + clean(w.project.basis) + (w.project.edition ? ' ' + clean(w.project.edition) : '') + '.'],
     ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'PHYSICAL STATE', 'COMPONENTS (CAS)', 'HAZARDS PER SDS', 'SDS FILE'],
-    ...included.sort((a, b) => a.name.localeCompare(b.name)).map(p => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), clean(p.physicalState), clean(p.components), hazardText(p), src(p)]),
+    ...included.sort((a, b) => a.name.localeCompare(b.name)).map(p => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), stateOf(p.physicalState), clean(p.components), hazardText(p), src(p)]),
   ];
   const need = [
     ['INFORMATION NEEDED FROM THE OWNER'],
