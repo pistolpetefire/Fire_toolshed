@@ -340,3 +340,15 @@ test('Level 3 sections 901 to 904', () => {
   assert.equal(L3(evaluate(lvl3({occGroup: 'E', classroomsUnder20000cf: true})), 'l3-903-4').status, 'TRIGGERED');
   assert.equal(L3(evaluate(lvl3({ibcRequiresAlarm: true})), 'l3-904-2-1').status, 'TRIGGERED');
 });
+
+test('Section 1203 historic fire safety relief (from ICC screenshots)', () => {
+  const H = (o, id) => evaluate(lvl2({historic: true, ...o})).historicFireProvisions.find(p => p.id === id);
+  assert.equal(H({}, 'hf-1203-3').status, 'TRIGGERED');
+  assert.equal(evaluate(lvl2()).historicFireProvisions.find(p => p.id === 'hf-1203-3').status, 'NOT_TRIGGERED');
+  assert.equal(H({occGroup: 'R-2', sprinklered: true}, 'hf-1203-4').status, 'TRIGGERED');
+  assert.equal(H({occGroup: 'B', sprinklered: true}, 'hf-1203-4').status, 'NOT_TRIGGERED');
+  assert.equal(H({stories: 3}, 'hf-1203-6').status, 'TRIGGERED');
+  assert.equal(H({stories: 4}, 'hf-1203-6').status, 'NOT_TRIGGERED');
+  assert.equal(H({historicCannotConformHazard: true}, 'hf-1203-12').status, 'TRIGGERED');
+  assert.equal(H({historicCannotConformHazard: true, altLifeSafetyApproved: true}, 'hf-1203-12').status, 'EXEMPT');
+});

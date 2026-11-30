@@ -40,6 +40,8 @@ function render() {
   r.level2Provisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Additions (Chapter 11)'));
   r.additionProvisions.forEach(p => out.append(card(p)));
+  out.append(el('h3', {}, 'Historic buildings, fire safety (Section 1203)'));
+  r.historicFireProvisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Historic buildings, change of occupancy (Section 1204)'));
   r.historicProvisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Level 3 alteration provisions (Chapter 9, partly loaded)'));
