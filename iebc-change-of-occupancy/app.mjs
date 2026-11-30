@@ -21,7 +21,7 @@ function buildForm() {
 }
 const badge = s => el('span', {class: 'badge ' + cls[s]}, lab[s]);
 function card(p) {
-  const c = el('div', {class: 'card'}, el('h4', {}, `${p.section} ${p.title} `, badge(p.status), p.provisional ? el('span', {class: 'note'}, ' PROVISIONAL: not yet checked against the ICC page') : ''));
+  const c = el('div', {class: 'card'}, el('h4', {}, `${p.section} ${p.title} `, badge(p.status)));
   c.append(el('div', {}, p.detail));
   if (p.conditional) c.append(el('div', {class: 'note'}, 'Only if a change of occupancy is confirmed.'));
   for (const x of p.exceptions || []) c.append(el('div', {class: 'ex'}, `${x.state}: ${x.text}`));

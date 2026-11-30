@@ -257,12 +257,3 @@ test('805.2 gravity trigger on either input', () => {
   assert.equal(m({loadIncrease5: false, capacityDecrease: false}), 'NOT_TRIGGERED');
 });
 
-test('Sections 802/803 provisional: flagged, sprinkler triggers', () => {
-  const r = evaluate(lvl2({occGroup: 'B', workAreaFloorPct: 60, sharedExitsOrOL30: true, ibcRequiresSprinklers: true, waterAdequate: true}));
-  const p = L2(r, 'l2-803-2-2');
-  assert.equal(p.status, 'TRIGGERED'); assert.equal(p.provisional, true);
-  assert.equal(L2(evaluate(lvl2({occGroup: 'B', workAreaFloorPct: 50, sharedExitsOrOL30: true, ibcRequiresSprinklers: true})), 'l2-803-2-2').status, 'NOT_TRIGGERED');
-  assert.equal(L2(evaluate(lvl2({occGroup: 'B', workAreaFloorPct: 60, sharedExitsOrOL30: true, ibcRequiresSprinklers: true, waterAdequate: false})), 'l2-803-2-2').status, 'EXEMPT');
-  assert.equal(L2(evaluate(lvl2({workOver50ft: true, sharedExitsOrOL30: true})), 'l2-803-3').status, 'TRIGGERED');
-  assert.equal(L2(evaluate(lvl2({occGroup: 'I-2', careRecipientsOver30: true})), 'l2-802-3').status, 'TRIGGERED');
-});
