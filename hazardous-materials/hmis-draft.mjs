@@ -3,6 +3,7 @@
 // data cannot settle is written as UNRESOLVED and keeps the template placeholder, so the room cannot be validated until a person answers it.
 import {rowsFromAssessor, inputFromRows, assess} from '../h-class-assigner/core.mjs';
 import {evaluate as evalH, fromAssignment} from '../h-occupancy-requirements/core.mjs';
+import {evaluate as evalIfc} from '../ifc-hazmat-storage/core.mjs';
 import {TOPICS} from './hmis.mjs';
 const PLACE = '[Complete or explain why not applicable.]';
 const q = (v, u) => v == null ? 'UNKNOWN' : `${v} ${u || ''}`.trim();
@@ -42,23 +43,31 @@ export function draftRoomNotes(engine, m, room) {
   const P = id => hres && hres.provisions.find(p => p.id === id), ap = id => P(id) && P(id).status === 'APPLIES';
   const cite = ids => ids.filter(ap).map(id => `IBC ${P(id).section}: ${P(id).detail}`);
   const groups = res ? res.summary.groupsTriggered : [];
+  // IFC Section 5004 (storage over the MAQ). Only the edition loaded in the IFC tool is applied; vessel sizes and indoor/outdoor are not in the inventory, so these stay open.
+  const ifc = ed ? evalIfc({edition: ed, exceedsMAQ: groups.length ? true : null}) : null;
+  const IP = id => ifc && ifc.provisions.find(p => p.id === id);
+  const citeIfc = ids => ifc && ifc.editionStatus === 'LOADED' ? ids.map(IP).filter(p => p && p.status !== 'DOES_NOT_APPLY').map(p => `IFC ${p.section} (${p.status === 'APPLIES' ? 'applies' : 'applies if its conditions are met'}): ${p.detail}`) : ifc && ifc.editionStatus === 'NOT_LOADED' ? [`UNRESOLVED: the ${ed} IFC is not loaded in the Toolshed, so IFC Section 5004 was not applied.`] : [];
   // 4 Containers and liquid transfer
   T[3].push(...cite(['h-415-5-2']));
   T[3].push('UNRESOLVED: confirm whether NFPA 704 rank 3 or 4 materials are transported through corridors, stairs or exit passageways, and whether tanks are inside the building (Section 415.5.2 and 415.9.1).');
   // 5 Incompatibles
   T[4].push(...cite(['h-415-8-2', 'h-415-8-3', 'h-415-8-5']));
+  T[4].push(...citeIfc(['ifc-5004-4']));
   T[4].push('UNRESOLVED: IFC incompatible-material separation is not evaluated by this tool; record the IFC section and the separation provided.');
   // 6 Spill control
   T[5].push(...cite(['h-415-9-1-4']));
+  T[5].push(...citeIfc(['ifc-5004-2-1', 'ifc-5004-2-2']));
   T[5].push('UNRESOLVED: spill control, drainage and secondary containment under the IFC are not evaluated; record them.');
   // 7 Ventilation
   T[6].push(...cite(['h-415-9-1-7']));
+  T[6].push(...citeIfc(['ifc-5004-3']));
   T[6].push('UNRESOLVED: ventilation requirements come from the IFC and the International Mechanical Code and are not evaluated; record them.');
   // 8 Signage
   T[7].push(...cite(['h-415-9-1-5']));
   T[7].push('UNRESOLVED: hazard identification signage comes from the IFC and NFPA 704 and is not evaluated; record it.');
   // 9 Fire protection and alarms
   T[8].push(...cite(['h-415-3', 'h-415-4', 'h-415-5-1', 'h-415-5-3', 'h-415-5-4']));
+  T[8].push(...citeIfc(['ifc-5004-5', 'ifc-5004-9', 'ifc-5004-10']));
   T[8].push(groups.length ? `Group H triggered: ${groups.join(', ')}. Confirm storage of hazardous materials (415.5.1) and the fire alarm and detection design against these sections.` : 'No Group H triggered by the entered quantities; if the room is not Group H, state that Sections 415.3 to 415.5 do not apply.');
   // 10 Egress and other
   T[9].push(...cite(['h-415-6', 'h-415-6-5', 'h-415-6-5-1']));

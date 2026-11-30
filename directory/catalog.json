@@ -245,6 +245,32 @@
       "skill": "skills/h-occupancy-requirements/SKILL.md"
     },
     {
+      "id": "ifc-hazmat-storage",
+      "name": "Hazmat Storage Requirements (IFC 5004)",
+      "description": "For hazardous materials storage over the maximum allowable quantity, list what IFC Section 5004 requires: spill control, secondary containment, ventilation, sprinklers, power, alarms and more. 2024 IFC loaded; the 2021 IFC is a marked empty slot. No AI required.",
+      "url": "./ifc-hazmat-storage/",
+      "task": "Calculate",
+      "disciplines": [
+        "Hazardous materials",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "IFC Chapter 50",
+        "Section 5004",
+        "hazardous materials",
+        "secondary containment",
+        "spill control",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/ifc-hazmat-storage/SKILL.md"
+    },
+    {
       "id": "fire-alarm-features",
       "name": "Fire Alarm System Features",
       "description": "Once a fire alarm system is required, list what the 2024 IFC Section 907 asks of it: fire safety function detectors, manual boxes, audible and visible notification, voice systems, zoning, monitoring, testing. No AI required.",

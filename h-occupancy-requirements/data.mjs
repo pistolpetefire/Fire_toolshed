@@ -41,7 +41,7 @@ export const FIELDS = [
 export const NOT_EVALUATED = [
   'Separation between different Group H occupancies in the same building (the H rows against H columns of Table 508.4) is not evaluated. Read Table 508.4.',
   'Group H-5 (semiconductor and HPM facilities): the detailed requirements of Sections 415.11.1 to 415.11.12 are not loaded. They are numerous; read them. Only the sprinkler and separation rules here cover H-5.',
-  'The International Fire Code: Section 415 sends many Group H requirements to the IFC (Chapters 50 to 67 and Section 414 of the IBC for control areas). Nothing from the IFC is applied here; the 2024 IFC is in the library but is not applied, and the 2021 IFC (which pairs with the 2021 IBC) is not in the library.',
+  'The International Fire Code: Section 415 sends many Group H requirements to the IFC (Chapters 50 to 67 and Section 414 of the IBC for control areas). Nothing from the IFC is applied here. The Hazmat Storage Requirements tool (IFC Section 5004) applies the 2024 IFC storage rules; the 2021 IFC is not loaded.',
   'Height and area: the Group H limits in Tables 504.3, 504.4 and 506.2 are not evaluated here. Use the Height & Area Calculator. Note Section 415.9.1.1.1 in this tool, which lifts the Section 504 height limit for storage tank areas.',
   'Egress for Group H (Chapter 10, including travel distance, common path, exit doors and panic hardware), Section 307 classification itself, and Group H fire-resistance and exterior wall rules (Chapter 6 and 7) are not evaluated. Section 415.6.4 setbacks override the usual fire separation distance rules.',
   'Group H sprinkler design density (903.2.5.2 for H-5 and NFPA 13 hazard classification) is not evaluated.',
