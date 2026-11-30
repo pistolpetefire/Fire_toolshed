@@ -88,3 +88,7 @@ test('Revit room schedule export parses: separate number and name, "SF" areas, t
   assert.equal(parseRoomSchedule('Number\tName\tArea\n1\tTrash room\t90 SF').length, 1);
   assert.deepEqual(parseRoomSchedule('nothing useful'), []);
 });
+test('room schedule keeps occupancy and level columns', () => {
+  const r = parseRoomSchedule('Number,Name,Area,Occupancy,Level\n1,Lobby,200 SF,A-3,L1\n');
+  assert.equal(r[0].occupancy, 'A-3'); assert.equal(r[0].level, 'L1');
+});

@@ -130,7 +130,7 @@ function refine(use, typed, m) {
 // Parse a room schedule exported from Revit (or any CSV/TSV/semicolon text): header row of column names, one room per line.
 // Revit habits handled: number and name in separate columns, areas written like "150 SF", tab or semicolon delimiters, a title line above the header, quoted cells.
 const HEAD = {number: ['number', 'room number', 'no', 'room no'], name: ['name', 'room name', 'room'], use: ['use', 'room use', 'type', 'function', 'department', 'room type'], roomAreaSqft: ['area', 'area sf', 'area sqft', 'room area', 'area sq ft'],
-  hoursProvided: ['rating', 'hours', 'fire rating', 'rated hours', 'wall rating'], roomSprinklered: ['sprinklered', 'sprinkler'], furnaceBtuh: ['btuh', 'btu', 'furnace btuh'], boilerPsi: ['psi'], boilerHp: ['hp', 'horsepower'], wasteCuFt: ['container volume', 'volume cu ft', 'waste volume']};
+  hoursProvided: ['rating', 'hours', 'fire rating', 'rated hours', 'wall rating'], roomSprinklered: ['sprinklered', 'sprinkler'], occupancy: ['occupancy', 'occupancy group', 'occupancy classification', 'use group', 'ibc occupancy'], level: ['level', 'floor', 'story'], furnaceBtuh: ['btuh', 'btu', 'furnace btuh'], boilerPsi: ['psi'], boilerHp: ['hp', 'horsepower'], wasteCuFt: ['container volume', 'volume cu ft', 'waste volume']};
 function splitLine(line, d) { const o = []; let c = '', q = false; for (const ch of line) { if (ch === '"') q = !q; else if (ch === d && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o.map(x => x.trim()); }
 export function parseRoomSchedule(text) {
   const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
@@ -149,6 +149,7 @@ export function parseRoomSchedule(text) {
       r.use = matchUse(name) ? name : (matchUse(get('use')) ? get('use') : (name || get('use')));
       const area = parseFloat(get('roomAreaSqft').replace(/,/g, '')); if (Number.isFinite(area) && area >= 0) r.roomAreaSqft = area;
       for (const k of ['hoursProvided', 'furnaceBtuh', 'boilerPsi', 'boilerHp', 'wasteCuFt']) { const v = parseFloat(get(k).replace(/,/g, '')); if (Number.isFinite(v) && v >= 0) r[k] = v; }
+      if (get('occupancy')) r.occupancy = get('occupancy'); if (get('level')) r.level = get('level');
       const sp = get('roomSprinklered'); if (sp) r.roomSprinklered = /^(y|yes|true|1)/i.test(sp);
       rooms.push(r);
     }

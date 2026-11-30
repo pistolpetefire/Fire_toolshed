@@ -245,6 +245,33 @@
       "skill": "skills/incidental-uses/SKILL.md"
     },
     {
+      "id": "occupancy-separations",
+      "name": "Occupancy Separations (IBC 508)",
+      "description": "Tick the occupancy groups in a building (or import a room schedule with an Occupancy column) and get the Table 508.4 separation for every pair: none, 1 to 4 hours, or not permitted, for sprinklered or unsprinklered buildings, plus the accessory occupancy test (choose 2021 or 2024). No AI required.",
+      "url": "./occupancy-separations/",
+      "task": "Calculate",
+      "disciplines": [
+        "Life safety",
+        "Code analysis",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "IBC 508",
+        "Table 508.4",
+        "mixed occupancy",
+        "occupancy separation",
+        "accessory occupancy",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/occupancy-separations/SKILL.md"
+    },
+    {
       "id": "h-occupancy-requirements",
       "name": "Group H Requirements (IBC 415)",
       "description": "Once a building is Group H, list what IBC Section 415 requires (choose the 2021 or 2024 edition): sprinklers, emergency alarms, setbacks, the Table 415.6.5 detached building test, Table 508.4 separation and special provisions. No AI required.",

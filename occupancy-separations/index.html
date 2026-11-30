@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Occupancy Separations (IBC 508) | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="../fire-systems-triggers/style.css"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../fire-systems-triggers/">Trigger Finder</a><a href="../iebc-change-of-occupancy/">IEBC Screener</a><a href="../h-occupancy-requirements/">Group H</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Code analysis &middot; Life safety &middot; IBC Section 508 (2021 or 2024)</span><h1>Occupancy Separations (2021 or 2024 IBC)</h1>
+<p>Most mixed-use buildings are <strong>not</strong> built with every occupancy separated. This tool starts from that: it tells you whether any rated separation is actually forced (only Group H, and dwelling units under Section 420), and otherwise says no separation is required under the accessory (508.2) or nonseparated (508.3) options. Table 508.4 is shown last, as an option you can choose (to gain height or area), never as a requirement. Tick the groups in the building and say whether it is sprinklered. Table 508.4 reads the same in the 2021 and 2024 editions. Works with no AI and no network.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">2021 or 2024 IBC</span><span class="pill">Blank = unknown, never no</span></p></section>
+<div id="form"></div>
+<section class="panel"><h2>Result</h2>
+<div class="actions"><button id="load-example">Load example</button><label class="file">Import room schedule CSV (with an Occupancy column)<input id="import-rooms" type="file" accept=".csv,text/csv"></label><label class="file">Open saved JSON<input id="import-saved" type="file" accept=".json"></label><button id="export-json">Export JSON</button><button id="print">Print</button><button id="clear">Clear</button></div>
+<p class="lookup">Related: <a href="../incidental-uses/">Incidental Uses (509)</a>, <a href="../h-occupancy-requirements/">Group H Requirements</a>, <a href="../height-area/">Height &amp; Area Calculator</a>, <a href="../fire-systems-triggers/">Trigger Finder</a>.</p>\n<div id="results" aria-live="polite"></div></section>
+<section class="panel"><details><summary>How this works and what it does not do</summary><ul><li>Every call is three-valued: yes, no or unknown. A group you do not tick counts as absent only after you confirm the list is complete.</li><li>Table 508.4 and Sections 508.2 to 508.4.4 were read from the 2021 and 2024 IBC with commentary, and the two tables were compared cell by cell. Text on screen is a short paraphrase.</li><li>Not evaluated: allowable area and height (508.4.2, 508.4.3, 508.3.2), fire areas and Chapter 9 triggers, dwelling unit separations (Section 420), and fire barrier construction. See the list under the result.</li></ul></details></section>
+</main></body></html>
