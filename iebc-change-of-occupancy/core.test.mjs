@@ -397,3 +397,23 @@ test('Chapter 12: 1201.4 flood exception, 1205.1 structural exception, 1206.1 re
   assert.ok(r.historicProvisions.some(p => p.id === 'hi-1204-14'));
   assert.ok(f('hf-1205-1'));
 });
+
+test('Chapter 4: substantial structural damage tests and repair provisions', () => {
+  const g = (inp, id) => evaluate(inp).repairProvisions.find(p => p.id === id).status;
+  const b = {repair: true, historic: false, structuralDamageRepair: true};
+  assert.equal(g({...b, repairLateralLossPct: 33, repairGravityTribPct: 10, repairGravityLossPct: 10, repairGravityRemainPct: 90, repairSnowTribPct: 0, repairSnowLossPct: 0, repairSnowRemainPct: 100}, 'rp-405-2-1'), 'TRIGGERED');
+  assert.equal(g({...b, repairLateralLossPct: 34, repairGravityTribPct: 10, repairGravityLossPct: 10, repairGravityRemainPct: 90, repairSnowTribPct: 0, repairSnowLossPct: 0, repairSnowRemainPct: 100}, 'rp-405-2-1'), 'NOT_TRIGGERED');
+  // gravity test boundaries: >30 tributary, >20 loss, <75 remaining
+  const gv = (t, l, r) => g({...b, repairLateralLossPct: 0, repairGravityTribPct: t, repairGravityLossPct: l, repairGravityRemainPct: r, repairSnowTribPct: 0, repairSnowLossPct: 0, repairSnowRemainPct: 100}, 'rp-405-2-4');
+  assert.equal(gv(31, 21, 74), 'TRIGGERED');
+  assert.equal(gv(30, 21, 74), 'NOT_TRIGGERED');
+  assert.equal(gv(31, 20, 74), 'NOT_TRIGGERED');
+  assert.equal(gv(31, 21, 75), 'NOT_TRIGGERED');
+  // historic buildings only meet Chapter 12
+  assert.equal(g({repair: true, historic: true}, 'rp-401-2'), 'NOT_TRIGGERED');
+  assert.equal(g({repair: true, historic: false}, 'rp-401-2'), 'TRIGGERED');
+  // water closet blowout exception
+  assert.equal(g({repair: true, historic: false, repairWaterClosets: true, repairWCBlowout: true}, 'rp-408-2'), 'EXEMPT');
+  // 405.2.3 exempt for SDC B, not earthquake
+  assert.equal(g({...b, repairLateralLossPct: 40, sdc: 'B', damageFromEarthquake: false}, 'rp-405-2-3'), 'EXEMPT');
+});
