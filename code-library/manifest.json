@@ -1,0 +1,8 @@
+{
+  "note": "Metadata only. The licensed ICC PDFs and their extracted text are NOT in this repository. Keep them in a private library folder and point the scripts at it.",
+  "codes": [
+    {"id":"2021_IBC_Code_and_Commentary_Vol_1-2","title":"2021 International Building Code with commentary","edition":"2021","publisher":"ICC","pages":1955,"sha256":"3dc1181589a47c603eae444e20726017a095da8a8afa532204b07926fb8f48cf"},
+    {"id":"2024_ibc_with_commentary","title":"2024 International Building Code with commentary","edition":"2024","publisher":"ICC","pages":2155,"sha256":"42646aab8e564ec24f5eab47787f212e07d42c781ef059bff84735030c0b2733"},
+    {"id":"2024_IFC_Code_and_Commentary","title":"2024 International Fire Code with commentary","edition":"2024","publisher":"ICC","pages":1869,"sha256":"59c71546cd1eb8bccbc4cc3b74bd179693356f0cc686d7a6cd719033e69cd084"}
+  ]
+}

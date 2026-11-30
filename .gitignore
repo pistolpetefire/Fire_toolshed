@@ -52,3 +52,8 @@ study-buddy/scripts/hotspot-qa/*.html
 /scripts/
 /test-results.json
 /test-results-25.json
+
+# Licensed code library: never commit
+code-library/*.pdf
+code-library/*.txt
+code-library/*.index.json
