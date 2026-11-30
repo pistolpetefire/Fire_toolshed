@@ -16,3 +16,7 @@ Licensed ICC code books (with commentary) used to build and check the tools:
 3. `node code-library/search.mjs <folder> <id> 907.2.1` returns pages for a section; plain text returns pages with the most matches.
 
 Apps still run on the rule engine only. The library is a lookup aid for building and checking rules, never a runtime dependency.
+
+## Public documents (UFC)
+
+The DoD Unified Facilities Criteria in `ufc/` are US government publications and are kept in the repository so the library survives a workspace reset. `manifest.json` lists each with its WBDG source and SHA-256. Pending: UFC 4-010-01 (DoD Minimum Antiterrorism Standards for Buildings).
