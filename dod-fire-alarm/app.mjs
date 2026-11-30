@@ -35,4 +35,5 @@ $('clear').onclick = () => { state = {}; buildForm(); render(); };
 $('print').onclick = () => window.print();
 $('export-json').onclick = () => { const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify({...state}, null, 2)], {type: 'application/json'})), download: 'dod-fire-alarm.json'}); a.click(); };
 $('import-saved').onchange = async e => { try { state = JSON.parse(await e.target.files[0].text()); buildForm(); render(); } catch { $('results').textContent = 'Could not read that file.'; } };
+document.querySelectorAll('a.popup').forEach(a => a.addEventListener('click', e => { const w = window.open(a.href, 'ufc-lookup', 'popup=yes,width=1000,height=800,noopener,noreferrer'); if (w) e.preventDefault(); }));
 buildForm(); render();
