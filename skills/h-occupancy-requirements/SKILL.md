@@ -22,3 +22,6 @@ Flat JSON of yes/no/unknown values and numbers: edition, h1 to h5, sprinklered, 
 - `detachedBuildingRequired` (true, false or null) comes from Table 415.6.5; "maximum allowable quantity" rows need a yes or no against Table 307.1(1).
 - Always report the `notEvaluated` list: Group H-5 detail (415.11), the IFC, height and area, egress, separation between H groups.
 - Source: the 2021 and 2024 IBC with commentary in the private code library (not in the repository).
+
+## Room notes
+`hazardous-materials/hmis-draft.mjs` (`draftRoomNotes`) writes HMIS room note text from the inventory, the MAQ engine and these rules. Unresolved items keep the template placeholder; a reviewer validates every room.
