@@ -19,4 +19,4 @@ Apps still run on the rule engine only. The library is a lookup aid for building
 
 ## Public documents (UFC)
 
-The DoD Unified Facilities Criteria in `ufc/` are US government publications and are kept in the repository so the library survives a workspace reset. `manifest.json` lists each with its WBDG source and SHA-256. Pending: UFC 4-010-01 (DoD Minimum Antiterrorism Standards for Buildings).
+The DoD Unified Facilities Criteria in `ufc/` are US government publications and are kept in the repository so the library survives a workspace reset. `manifest.json` lists each with its WBDG source and SHA-256. Includes UFC 4-010-01 (DoD Minimum Antiterrorism Standards for Buildings), Change 3.
