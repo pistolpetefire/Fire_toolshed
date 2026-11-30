@@ -27,3 +27,6 @@ Cause seen in practice: the sample Viking vCalc PDF had Producer "Bluebeam Brewe
 
 ## PDF import
 `sprinkler-calc-import/pdf.mjs` (`extractPdfText`) reads real text layers in the browser or Node: Flate, ASCII85/Hex, object streams, simple fonts and Type0 fonts with ToUnicode. It reports `blind` pages (Type 3 or CID fonts with no text mapping) instead of guessing. Tested on PDFs from Chromium, reportlab, qpdf (object streams) and LibreOffice, plus a hand-built Type 3 PDF. Not yet tested on an original vCalc PDF.
+
+## HTML import
+Viking vCalc also exports an HTML report. It has real text, so it reads with no clicks (use it instead of a Bluebeam-processed PDF). `htmlToText` in `core.mjs` turns each table row into one line. Tested on the real Keystone ESFR export in `fixtures/`.
