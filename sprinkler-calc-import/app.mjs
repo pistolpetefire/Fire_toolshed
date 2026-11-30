@@ -1,4 +1,4 @@
-import { parse, resolve, buildHandoff } from './core.mjs';
+import { parse, resolve, buildHandoff, htmlToText } from './core.mjs';
 import { extractPdfText } from './pdf.mjs';
 const SC = window.SupplyCheck;
 const K = { spr: 'fireToolshed.sprinklerHandoff.v1', flow: 'fireToolshed.flowTestHandoff.v1', proj: 'fireToolshed.project.v1', basis: 'fireToolshed.supplyBasis.v1' };
@@ -108,7 +108,13 @@ $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
   const buf = await f.arrayBuffer();
   const isPdf = /\.pdf$/i.test(f.name) || String.fromCharCode(...new Uint8Array(buf.slice(0, 5))) === '%PDF-';
-  if (!isPdf) { $('src').value = new TextDecoder().decode(buf); read(); return; }
+  if (!isPdf) {
+    const raw = new TextDecoder().decode(buf);
+    const isHtml = /\.html?$/i.test(f.name) || /^\s*(<!doctype html|<html)/i.test(raw);
+    $('src').value = isHtml ? htmlToText(raw) : raw; read();
+    $('srcnote').textContent = isHtml ? 'Read the HTML report ' + f.name + '.' : '';
+    return;
+  }
   $('srcnote').textContent = 'Reading the PDF…';
   let r; try { r = await extractPdfText(buf); } catch (err) { r = { text: '', hasTextLayer: false, problems: ['The PDF could not be read: ' + err.message] }; }
   $('src').value = r.text; read();
