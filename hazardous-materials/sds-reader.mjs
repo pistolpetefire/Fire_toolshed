@@ -208,7 +208,7 @@ const CLASS_RULES = [
 const PHRASES = [
   [/extremely flammable aerosol/i, 'H222'], [/\bflammable aerosol/i, 'H223'], [/extremely flammable liquid/i, 'H224'], [/highly flammable liquid/i, 'H225'],
   [/flammable liquid and vapou?r/i, 'H226'], [/combustible liquid/i, 'H227'], [/extremely flammable gas/i, 'H220'], [/\bflammable gas\b/i, 'H221'], [/flammable solid/i, 'H228'],
-  [/may cause fire or explosion|strong oxidi[sz]er/i, 'H271'], [/may intensify fire/i, 'H272'],
+  [/may cause fire or explosion/i, 'H271'], [/may intensify fire/i, 'H272'],
   [/fatal if swallowed(?! and enters)/i, 'H300'], [/fatal in contact with skin/i, 'H310'], [/fatal if inhaled/i, 'H330'],
   [/toxic if swallowed/i, 'H301'], [/toxic in contact with skin/i, 'H311'], [/toxic if inhaled/i, 'H331'],
   [/causes severe skin burns/i, 'H314'], [/contains gas under pressure/i, 'H280'], [/harmful if swallowed/i, 'H302'],
@@ -313,6 +313,8 @@ export function readSds(pages0, opts = {}) {
     questions.push('Flammable-liquid statement on an aerosol product: aerosols are classified by their own rules, not by flash point.');
   }
 
+  const sev = (hi, lo) => { const i = codes.indexOf(lo); if (codes.includes(hi) && i >= 0) codes.splice(i, 1); };
+  sev('H220', 'H221'); sev('H222', 'H223'); // the stricter category wins when both appear
   for (const c of codes) {
     if (/^H22[4-7]$/.test(c)) continue; // handled above
     const row = H[c];
