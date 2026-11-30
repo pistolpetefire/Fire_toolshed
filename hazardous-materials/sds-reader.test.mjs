@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readSds, splitSections, flashPoint, phOf, components} from './sds-reader.mjs';
+
+const pg = (...t) => t.map((text, i) => ({number: i + 1, text}));
+const FILL = 'This safety data sheet is provided for the product named above. '.repeat(8);
+
+const acetone = pg(
+`SAFETY DATA SHEET
+SECTION 1: IDENTIFICATION
+Product identifier: Acetone, ACS grade
+${FILL}
+SECTION 2: HAZARDS IDENTIFICATION
+GHS Classification
+Flammable liquids (Category 2)
+Serious eye irritation (Category 2A)
+Specific target organ toxicity - single exposure (Category 3)
+Hazard statements
+H225 Highly flammable liquid and vapour.
+H319 Causes serious eye irritation.
+H336 May cause drowsiness or dizziness.
+SECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS
+Chemical name              CAS No.        Concentration
+Acetone                    67-64-1        >99 %`,
+`SECTION 7: HANDLING AND STORAGE
+Conditions for safe storage: Store in a cool, well-ventilated place. Keep container tightly closed.
+SECTION 9: PHYSICAL AND CHEMICAL PROPERTIES
+Physical state: Liquid
+pH: Not applicable
+Initial boiling point and range: 56 °C (133 °F)
+Flash point: -20 °C (-4 °F) closed cup
+SECTION 10: STABILITY AND REACTIVITY
+Incompatible materials: Strong oxidizers, strong acids, strong bases
+SECTION 14: TRANSPORT INFORMATION
+UN number: UN1090
+Proper shipping name: Acetone
+Class: 3
+Packing group: II
+SECTION 15: REGULATORY INFORMATION`);
+
+test('acetone: flammable liquid Class IB from flash point and boiling point, with page evidence', () => {
+  const r = readSds(acetone, {basis: 'IBC Chapter 3', edition: '2024'});
+  const h = r.hazards.find(h => h.type === 'Flammable liquid');
+  assert.equal(h.classification, 'Class IB');
+  assert.equal(h.category, 'Physical');
+  assert.match(h.sdsEvidence, /Section 2 \(p\.1\).*H225/);
+  assert.match(h.sdsEvidence, /Section 9 \(p\.2\)/);
+  assert.ok(r.hazards.some(x => x.type === 'Other health hazard' && /H319/.test(x.classification)));
+  assert.equal(r.components, 'Acetone (CAS 67-64-1) >99%');
+  assert.equal(r.physicalState, 'Liquid');
+  assert.match(r.generalNotes, /UN1090/);
+  assert.match(r.incompatibilities, /Strong oxidizers/);
+});
+
+test('flash point rules: IA, IB, IC, II, IIIA, IIIB by flash and boiling point', () => {
+  const cls = (fp, bp) => readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\n${FILL}\nH225\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Liquid\nBoiling point: ${bp} °F\nFlash point: ${fp} °F`), {}).hazards[0].classification;
+  assert.equal(cls(20, 90), 'Class IA');
+  assert.equal(cls(60, 150), 'Class IB');
+  assert.equal(cls(80, 300), 'Class IC');
+  assert.equal(cls(110, 300), 'Class II');
+  assert.equal(cls(150, 400), 'Class IIIA');
+  assert.equal(cls(250, 600), 'Class IIIB');
+  assert.equal(cls(99.9, 300), 'Class IC');
+  assert.equal(cls(100, 300), 'Class II');
+  assert.equal(cls(140, 400), 'Class IIIA');
+  assert.equal(cls(200, 600), 'Class IIIB');
+});
+
+test('an oil that says "not classified" is still a combustible liquid by flash point', () => {
+  const r = readSds(pg(`2. Hazard identification\n${FILL}\nNot classified as hazardous according to OSHA HCS 2012.\n9. Physical and chemical properties\nPhysical State: Liquid\nFlashpoint: (Cleveland Open Cup) 200 °C (392 °F) (Minimum)`), {});
+  assert.deepEqual(r.hazards.map(h => [h.type, h.classification]), [['Combustible liquid', 'Class IIIB']]);
+});
+
+test('corrosive acid liquid, toxic, oxidizer solid, highly toxic', () => {
+  const sec = (h, state, extra = '') => pg(`SECTION 2 - HAZARD(S) IDENTIFICATION\n${FILL}\n${h}\nSECTION 9 - PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: ${state}\npH: 0.5 ${extra}`);
+  const acid = readSds(sec('H290 H314 Causes severe skin burns and eye damage.', 'Liquid'), {});
+  assert.ok(acid.hazards.some(h => h.type === 'Corrosive' && h.classification === 'liquid'));
+  assert.equal(acid.ph, '0.5');
+  const tox = readSds(sec('H301 H311', 'Liquid'), {});
+  assert.ok(tox.hazards.some(h => h.type === 'Toxic' && h.classification === 'liquid'));
+  const ox = readSds(sec('Oxidizing solids (Category 2)\nH272 May intensify fire; oxidiser.', 'Solid'), {});
+  assert.ok(ox.hazards.some(h => h.type === 'Oxidizer' && h.classification === 'Class 2'));
+  const ht = readSds(sec('H300 Fatal if swallowed', 'Solid'), {});
+  assert.ok(ht.hazards.some(h => h.type === 'Highly toxic' && h.classification === 'solid'));
+});
+
+test('missing information becomes a question, never a guess', () => {
+  const noFp = readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\n${FILL}\nH226 Flammable liquid and vapour\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Liquid\nFlash point: No data available`), {});
+  assert.match(noFp.questions.join(' '), /No flash point was read/);
+  const blank = readSds(pg('x'), {});
+  assert.match(blank.questions.join(' '), /OCR/);
+  assert.equal(blank.hazards.length, 0);
+});
+
+test('parsers', () => {
+  assert.equal(flashPoint('Flash point: 38 °C (100 °F)').f, 100);
+  assert.equal(flashPoint('Flash point 60 C').f, 140);
+  assert.equal(flashPoint('Flash point: Not applicable').f, null);
+  assert.equal(phOf('pH: 5.5 - 7.0 (1% solution)'), '5.5-7.0');
+  assert.equal(phOf('pH: Not applicable'), '');
+  assert.equal(components('Water 7732-18-5 60 - 70 %\nEthanol 64-17-5 30-40%').length, 2);
+  assert.deepEqual(Object.keys(splitSections(acetone)).map(Number), [1, 2, 3, 7, 9, 10, 14, 15]);
+});

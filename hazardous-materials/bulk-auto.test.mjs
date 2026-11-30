@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {freshWorkspace, newPackage, registerSource, setExtractedPages, suggestSegments, validateWorkspace} from './bulk-core.mjs';
+import {processAll} from './bulk-auto.mjs';
+
+const FILL = ' This safety data sheet applies to the product as supplied. Read before use.'.repeat(5);
+const sheet = (name, s2, s9) => [`SAFETY DATA SHEET\nSECTION 1: IDENTIFICATION\nProduct identifier: ${name}\nManufacturer: Test Maker Inc.${FILL}\nSECTION 2: HAZARDS IDENTIFICATION\n${s2}\nSECTION 3: COMPOSITION\nIngredient 67-64-1 >99 %\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\n${s9}`];
+
+async function workspace(items) {
+  const w = freshWorkspace({edition: '2024'});
+  const pkg = newPackage(w, 'test');
+  const store = new Map();
+  let n = 0;
+  for (const [name, pages] of items) {
+    const {source} = registerSource(w, {name: name + '.pdf', sha256: (++n).toString(16).padStart(64, '0'), bytes: 1000}, pkg.id, name + '.pdf');
+    setExtractedPages(w, source.id, pages.map(text => ({text})));
+    source.suggestions = suggestSegments(source);
+    store.set(source.sha256, source.pages);
+    source.pages = source.pages.map(({text, ...p}) => p); // the app keeps page text outside the workspace
+  }
+  return {w, getPages: async s => store.get(s.sha256)};
+}
+
+test('one step: confirms every clean SDS (no 25 limit) and reads hazards from page text kept outside the workspace', async () => {
+  const items = [];
+  for (let i = 0; i < 60; i++) items.push(['Solvent ' + i, sheet('Solvent ' + i, 'H225 Highly flammable liquid', 'Physical state: Liquid\nBoiling point: 133 °F\nFlash point: -4 °F')]);
+  items.push(['Water', sheet('Water treatment', 'Not a hazardous mixture.', 'Physical state: Liquid')]);
+  items.push(['Scan', [' ']]);
+  const {w, getPages} = await workspace(items);
+  const r = await processAll(w, getPages);
+  validateWorkspace(r.workspace);
+  assert.equal(r.confirmed, 61);
+  assert.equal(r.read, 61);
+  assert.equal(r.workspace.products.length, 61);
+  assert.equal(r.workspace.products.filter(p => p.hazards[0]?.classification === 'Class IB').length, 60);
+  assert.equal(r.workspace.products.find(p => /Water/.test(p.name)).hazards[0].category, 'Not applicable');
+  assert.ok(r.left.some(x => /Scan/.test(x.source) && /OCR/.test(x.why)), 'unreadable file is listed, not guessed');
+  assert.equal(w.products.length, 0, 'the original workspace is untouched');
+});
+
+test('running it twice does not duplicate or overwrite existing hazard records', async () => {
+  const {w, getPages} = await workspace([['A', sheet('A', 'H226 Flammable liquid', 'Physical state: Liquid\nFlash point: 38 °C (100 °F)')]]);
+  const a = await processAll(w, getPages);
+  const b = await processAll(a.workspace, getPages);
+  assert.equal(b.confirmed, 0);
+  assert.equal(b.read, 0);
+  assert.equal(b.workspace.products.length, 1);
+  assert.equal(b.workspace.products[0].hazards[0].classification, 'Class II');
+});

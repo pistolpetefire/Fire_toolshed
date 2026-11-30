@@ -50,6 +50,7 @@ export function setExtractedPages(w,sourceId,pages) {
   s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60}));s.pageCount=pages.length;
   s.status=s.pages.some(p=>p.needsOcr)?'Needs OCR / range review':'Review page ranges';s.error='';touch(w,'Source text extracted',sourceId);
 }
+import {despace} from './sds-reader.mjs';
 import {validCas} from './cas.mjs';
 import {semanticChecks} from './semantic.mjs';
 export {validCas};
@@ -69,7 +70,7 @@ export function compositionCas(value) {
   return {main:[...main],other};
 }
 export function extractIdentity(value) {
-  const lines=String(value??'').split('\n').map(text).filter(Boolean);
+  const lines=despace(value).split('\n').map(text).filter(Boolean);
   const label=/^(?:\d[.:]|SECTION|SAFETY DATA|ADDRESS|TELEPHONE)/i;
   // Patterns are tried in the order given, across the whole text, so a preferred label (e.g. "Revision date") beats an earlier "Issue date".
   const after=patterns=>{for(const re of patterns)for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){const v=text(m[1]);if(v)return v;const next=lines[i+1]||'';if(!label.test(next))return next;}}return '';};
