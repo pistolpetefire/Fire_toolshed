@@ -12,7 +12,7 @@ export function maqConcern(p) {
 
 export function clientCopy(w) {
   const reviewer = clean(w.project.reviewer);
-  if (!reviewer) throw Error('Enter the reviewer name in Project and code basis first. The client copy states who reviewed it.');
+  if (!reviewer) throw Error('Type the reviewer name in the box next to this button. The client copy states who reviewed it.');
   const included = [], held = [];
   let notMaq = 0;
   for (const p of w.products) {
