@@ -373,3 +373,13 @@ test('Section 906.2 to 906.7 and 907.1 (from ICC screenshots)', () => {
   assert.equal(S({}, 'l3-901-2'), 'TRIGGERED');
   assert.ok(evaluate({edition: '2021', sdc: 'G'}).errors.length);
 });
+
+test('substantial structural alteration: 30 percent of floor and roof area over 5 years (Chapter 2)', () => {
+  const S = o => L3(evaluate(lvl3({totalFloorRoofAreaSf: 10000, ...o})), 'l3-lateral').status;
+  assert.equal(S({gravityAlteredAreaSf: 3000}), 'NOT_TRIGGERED');
+  assert.equal(S({gravityAlteredAreaSf: 3001}), 'TRIGGERED');
+  assert.equal(S({gravityAlteredAreaSf: 3001, substantialStructural: false}), 'TRIGGERED');
+  assert.equal(S({gravityAlteredAreaSf: 2000, substantialStructural: true}), 'NOT_TRIGGERED');
+  assert.equal(S({substantialStructural: true}), 'TRIGGERED');
+  assert.ok(evaluate(lvl3({gravityAlteredAreaSf: 20000, totalFloorRoofAreaSf: 10000})).errors.length);
+});

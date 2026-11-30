@@ -52,6 +52,7 @@ export function evaluate(input = {}) {
   if (i.edition && String(i.edition) !== EDITION) return {edition: i.edition, errors: [`Only the ${EDITION} IEBC is loaded.`], chapters: [], provisions: [], notEvaluated: NOT_EVALUATED};
   const w = num(i.workAreaSf), b = num(i.buildingAreaSf);
   if (i.sdc != null && i.sdc !== '' && !'ABCDEF'.includes(String(i.sdc))) errors.push('Seismic Design Category must be A to F.');
+  if (num(i.gravityAlteredAreaSf) != null && num(i.totalFloorRoofAreaSf) != null && num(i.gravityAlteredAreaSf) > num(i.totalFloorRoofAreaSf)) errors.push('Altered gravity area is larger than the total floor and roof area; check the numbers.');
   if (w != null && w < 0) errors.push('Work area cannot be negative.');
   if (b != null && b <= 0) errors.push('Building area must be greater than zero.');
   if (w != null && b != null && b > 0 && w > b) errors.push('Work area is larger than the building area; check the numbers.');
@@ -335,7 +336,9 @@ export function evaluate(input = {}) {
   l3('l3-lighting', '905.2', 'Level 3: egress lighting', lv3, 'Means of egress from the highest work area floor to the floor of exit discharge has artificial lighting in the exit enclosure per the IBC.');
   l3('l3-signs', '905.3', 'Level 3: exit signs', lv3, 'Means of egress from the highest work area floor to the floor of exit discharge has exit signs per the IBC.');
   l3('l3-twoway', '905.4', 'Level 3: two-way communication (new in 2021)', all3([lv3, tri(i.elevatorService)]), 'In buildings with elevator service, provide a two-way communication system where IBC 1009.8 requires it (that IBC test is not evaluated).');
-  const ss = tri(i.substantialStructural);
+  const gAlt = num(i.gravityAlteredAreaSf), gTot = num(i.totalFloorRoofAreaSf);
+  const ssCalc = gAlt == null || gTot == null || gTot <= 0 ? null : gAlt / gTot * 100 > 30;
+  const ss = ssCalc != null ? ssCalc : tri(i.substantialStructural);
   const sdcV = i.sdc == null || i.sdc === '' ? null : String(i.sdc), sdcN = sdcV == null ? null : 'ABCDEF'.indexOf(sdcV);
   const sdcGE = k => sdcN == null || sdcN < 0 ? null : sdcN >= 'ABCDEF'.indexOf(k);
   const evalOk = tri(i.structEvalDemonstrates);

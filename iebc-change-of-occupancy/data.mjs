@@ -54,7 +54,9 @@ export const FIELDS = [
   {k:'foodHandling', s:'Other Chapter 10 sections', label:'Is the new occupancy a food-handling establishment?', t:'tri'},
   {k:'greaseWaste', s:'Other Chapter 10 sections', label:'Will the new occupancy produce grease or oil-laden wastes?', t:'tri'},
   {k:'elevatorService', s:'Level 3 alterations', label:'Does the building have elevator service?', t:'tri'},
-  {k:'substantialStructural', s:'Level 3 alterations', label:'Does the work involve a substantial structural alteration?', t:'tri', note:'Defined in Chapter 2; read the definition.'},
+  {k:'gravityAlteredAreaSf', s:'Level 3 alterations', label:'Floor and roof area supported by gravity load-carrying elements altered within the last 5 years (sq ft)', t:'num', note:'Include mezzanines, penthouses, and in-filled courts and shafts tributary to the altered elements.'},
+  {k:'totalFloorRoofAreaSf', s:'Level 3 alterations', label:'Total floor and roof area of the building (sq ft)', t:'num'},
+  {k:'substantialStructural', s:'Level 3 alterations', label:'Substantial structural alteration (only if the two areas above are not given)', t:'tri', note:'Chapter 2: gravity elements altered within 5 years support more than 30 percent of the total floor and roof area.'},
   // Chapter 8 (Level 2), Section 804
   {k:'occGroup', s:'Level 2 alterations (Chapter 8)', label:'Occupancy group of the building being altered', t:'group', note:'Used for group-specific Section 804 provisions. If there is a change of occupancy, use the new group.'},
   {k:'workAreaFloorPct', s:'Level 2 alterations (Chapter 8)', label:'Largest share of any one floor taken up by the work area (percent)', t:'num', note:'Over 50 percent extends several 804 provisions to the whole floor.'},
