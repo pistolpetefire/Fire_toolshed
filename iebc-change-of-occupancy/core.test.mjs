@@ -466,3 +466,26 @@ test('Chapter 11 additions: 1101.4, 1102.1, 1103.2 exceptions, 1103.3 flood kind
   assert.equal(fl({floodAdditionKind: 'Vertical addition'}), 'UNRESOLVED');
   assert.equal(A({floodAdditionArea: false}, 'ad-1103-3'), 'NOT_TRIGGERED');
 });
+
+test('Chapter 7 screenshots: 702.7, 705.x, 706.x, 707.1, 708.1', () => {
+  const b = o => evaluate(lvl2(o));
+  assert.equal(L1(b({}), 'l1-702-7').status, 'TRIGGERED');
+  assert.equal(L1(b({}), 'l1-708-1').status, 'TRIGGERED');
+  assert.equal(L1(evaluate({edition: '2021', alteration: false}), 'l1-708-1').status, 'NOT_TRIGGERED');
+  assert.equal(L1(b({reroofing: true}), 'l1-705-4').status, 'TRIGGERED');
+  assert.equal(L1(b({reroofing: true, recoverOverWoodShake: true, recoverConcealedSpace: true}), 'l1-705-3').status, 'TRIGGERED');
+  assert.equal(L1(b({reroofing: true, recoverOverWoodShake: true, recoverConcealedSpace: false}), 'l1-705-3').status, 'NOT_TRIGGERED');
+  assert.equal(L1(b({gravityLoadIncrease5: true}), 'l1-706-2').status, 'TRIGGERED');
+  assert.equal(L1(b({gravityLoadIncrease5: true, gravitySecondLayer3psf: true}), 'l1-706-2').status, 'EXEMPT');
+  assert.equal(L1(b({}), 'l1-706-2').status, 'UNRESOLVED');
+  const p = o => L1(b({reroofing: true, reroofPermitOver25: true, sdcDEF: true, unreinforcedMasonryParapets: true, ...o}), 'l1-706-3-1').status;
+  assert.equal(p({}), 'TRIGGERED');
+  assert.equal(p({parapetEvalComplies: true}), 'EXEMPT');
+  assert.equal(p({sdcDEF: false}), 'NOT_TRIGGERED');
+  const w = o => L1(b({reroofing: true, roofCoveringRemovedOver50: true, vultOver130: true, ...o}), 'l1-706-3-2').status;
+  assert.equal(w({}), 'TRIGGERED');
+  assert.equal(w({windASCE788: true}), 'EXEMPT');
+  assert.equal(w({vultOver130: false}), 'NOT_TRIGGERED');
+  assert.equal(L1(b({electricalAltered: true}), 'l1-707-1').status, 'TRIGGERED');
+  assert.equal(L1(b({electricalAltered: false}), 'l1-707-1').status, 'NOT_TRIGGERED');
+});
