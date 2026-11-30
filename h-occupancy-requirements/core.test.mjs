@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {evaluate, EXAMPLE_INPUT, TABLE_508_4, TABLE_415_6_5} from './core.mjs';
+import {evaluate, EXAMPLE_INPUT, TABLE_508_4, TABLE_415_6_5, fromAssignment} from './core.mjs';
 const P = (r, id) => r.provisions.find(p => p.id === id);
 const ex = (o = {}) => ({...EXAMPLE_INPUT, ...o});
 test('blank is unknown, never no', () => { const r = evaluate({}); assert.equal(P(r, 'h-415-4').status, 'UNRESOLVED'); assert.equal(P(r, 'h-415-6-5').status, 'UNRESOLVED'); });
@@ -65,4 +65,23 @@ test('both editions give the same rule results; 2024 adds the footnote e note', 
 test('fire detection 415.3 and tank leakage 415.9.1.3 to 415.9.1.5', () => {
   assert.equal(P(evaluate(ex()), 'h-415-3').status, 'APPLIES');
   const r = evaluate(ex({tanksInBuilding: true})); for (const id of ['h-415-9-1-3', 'h-415-9-1-4', 'h-415-9-1-5']) assert.equal(P(r, id).status, 'APPLIES', id);
+});
+const R = (o = {}) => ({schema: 'fireToolshed.hClassAssignment.v1', project: {edition: '2024', sprinklered: true}, summary: {unresolved: 0, groupsTriggered: ['H-2']}, areas: [{status: 'GROUP H TRIGGERED', groups: [{key: 'fl-IBIC', status: 'FAIL', modes: {storage: {qty: 200}}}]}], ...o});
+test('handoff: fills edition, sprinklers, triggered groups and storage; no retyping', () => {
+  const {fields} = fromAssignment(R());
+  assert.equal(fields.edition, '2024'); assert.equal(fields.sprinklered, true); assert.equal(fields.h2, true); assert.equal(fields.h1, false); assert.equal(fields.storage, true);
+  assert.equal(fields.expl_maq, false); assert.equal(fields.ox4_maq, false);
+});
+test('handoff: an unresolved assessment never turns unknown into no', () => {
+  const {fields} = fromAssignment(R({summary: {unresolved: 1, groupsTriggered: ['H-2']}}));
+  assert.equal(fields.h2, true); assert.ok(!('h1' in fields)); assert.ok(!('expl_maq' in fields)); assert.ok(!('ox4_maq' in fields));
+});
+test('handoff: explosives or Class 4 oxidizer over the maximum allowable quantity', () => {
+  const g = (key) => R({areas: [{status: 'GROUP H TRIGGERED', groups: [{key, status: 'FAIL', modes: {storage: {qty: 5}}}]}], summary: {unresolved: 0, groupsTriggered: ['H-1']}});
+  assert.equal(fromAssignment(g('exp-1.1')).fields.expl_maq, true); assert.equal(fromAssignment(g('ox-4-s')).fields.ox4_maq, true);
+});
+test('handoff: a wrong file is refused', () => assert.ok(fromAssignment({schema: 'x'}).error));
+test('handoff result evaluates without retyping the filled answers', () => {
+  const {fields} = fromAssignment(R()); const r = evaluate(fields);
+  assert.equal(r.provisions.find(p => p.id === 'h-415-4').status, 'APPLIES'); assert.equal(r.edition, '2024 IBC');
 });

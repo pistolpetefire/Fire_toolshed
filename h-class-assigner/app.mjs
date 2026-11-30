@@ -88,6 +88,7 @@ document.addEventListener('click',e=>{
   if(t.id==='build'){const built=inputFromRows(engine,pending.rows.map(r=>({...r,skip:r.key?'':r.skip||'No table row selected.'})),{project:state.project,story:$('#default-story').value||'A1'});
     state.areas=built.areas;state.assumptions=built.assumptions;pending=null;msg=`Built ${built.areas.length} control area(s). Review the assumptions at the bottom of the result.`;refresh();}
   if(t.id==='print')window.print();
+  if(t.id==='to-h-reqs'){if(!lastResult)return;try{localStorage.setItem('fireToolshed.hHandoff.v1',JSON.stringify(lastResult));}catch{download('H-Class_Assignment.json','application/json',JSON.stringify({...lastResult,input:state},null,2));}location.href='../h-occupancy-requirements/';return;}
   if(t.id==='export-json'){if(!lastResult)return;download('H-Class_Assignment.json','application/json',JSON.stringify({...lastResult,input:state},null,2));}
   if(t.id==='export-xlsx'){if(!lastResult)return;const X=window.XLSX;if(!X){msg='Spreadsheet library did not load. Reload and retry.';drawMapping();return;}
     const r=lastResult,wb=X.utils.book_new(),add=(n,rows)=>X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(rows),n);
