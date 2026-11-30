@@ -417,3 +417,15 @@ test('Chapter 4: substantial structural damage tests and repair provisions', () 
   // 405.2.3 exempt for SDC B, not earthquake
   assert.equal(g({...b, repairLateralLossPct: 40, sdc: 'B', damageFromEarthquake: false}, 'rp-405-2-3'), 'EXEMPT');
 });
+
+test('Chapter 8 screenshots: 803.2.5, R-2 fire escape alternative and Group S parking exception to 802.2.1', () => {
+  const g = (inp, id) => L2(evaluate(lvl2(inp)), id).status;
+  const b = {occGroup: 'B', sharedExitsOrOL30: true, ibcRequiresSprinklers: true, table903_2_11_6: true};
+  assert.equal(g({...b, waterAdequate: true}, 'l2-803-2-5'), 'TRIGGERED');
+  assert.equal(g({...b, waterAdequate: false}, 'l2-803-2-5'), 'NOT_TRIGGERED');
+  assert.equal(g({...b, table903_2_11_6: false, waterAdequate: true}, 'l2-803-2-5'), 'NOT_TRIGGERED');
+  const r2 = {occGroup: 'R-2', verticalOpening: true, openingStories: 4, unitsPerFloor: 4, sprinklered: false};
+  assert.equal(g({...r2, r2SleepingFireEscape: true, fireAlarmThroughout: true}, 'l2-802-2-1'), 'EXEMPT');
+  assert.notEqual(g({...r2, r2SleepingFireEscape: true, fireAlarmThroughout: false}, 'l2-802-2-1'), 'EXEMPT');
+  assert.equal(g({occGroup: 'S-2', verticalOpening: true, openingStories: 6, openParkingGarage: true}, 'l2-802-2-1'), 'EXEMPT');
+});
