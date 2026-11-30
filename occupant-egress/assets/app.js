@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.13.0";
+  var APP_VERSION = "1.14.0";
   var STORAGE_KEY = "occupantEgress.v1";
 
   /** Shared egress component types */
@@ -617,7 +617,7 @@
       var corrNarrow = state.occupancyGroup === "business" ? state.egress.filter(function (eg) { return eg.typeId === "corridor" && num(eg.clearWidthIn, 0) > 0 && num(eg.clearWidthIn, 0) < 44; })
         .map(function (eg) { return eg.name || "a corridor"; }) : [];
       var req = R.minExitsIbc(load); // NFPA 101 7.4.1.2: 2, then 3 over 500, 4 over 1,000 (same steps)
-      if (existingBuilding() && state.occupancyGroup === "business") req = Math.min(req, 2); // 39.2.4.1 (2024): 2 per story, no 3 or 4 steps
+      if (existingBuilding() && state.occupancyGroup === "business") req = Math.min(req, 2); // 39.2.4.1 (2021 and 2024): 2 per story, 7.4.1.2 steps not used
       return { applies: true, nfpa: true, required: req, provided: cnt, countOk: load > 0 ? cnt >= req : null, narrow: narrow, corrNarrow: corrNarrow, load: load,
         widthOther: R.requiredWidthIn(load, factors.other), widthStair: R.requiredWidthIn(load, factors.stair), loss: { pass: null } };
     }
@@ -652,14 +652,15 @@
     var lines = [];
     if (x.nfpa) {
       var exB = existingBuilding() && state.occupancyGroup === "business";
-      if (exB) lines.push("<strong>Existing business building (NFPA 101-2024 Chapter 39).</strong> Chapter 39 for the 2021 edition has not been checked yet" + (nfpaEdition() === "2021" ? ", so these existing-building rules are the 2024 text and need confirming against the 2021 edition" : "") + ". The 300 ft travel limit needs an approved, <em>supervised</em> sprinkler system (39.2.6.3).");
-      lines.push("Minimum exits per story (" + (exB ? "NFPA 101-2024 39.2.4.1" : "NFPA 101 7.4.1.2") + ", " + m.load + " occupants): <strong data-x=\"req\">" + x.required + "</strong> · provided <strong data-x=\"prov\">" + x.provided + "</strong> → <strong data-x=\"count\">" + (x.countOk ? "PASS" : "FAIL") + "</strong>");
+      if (exB) lines.push("<strong>Existing business building (NFPA 101 Chapter 39, read from both the 2021 and 2024 editions; the numbers are the same).</strong> The 300 ft travel limit needs an approved, <em>supervised</em> sprinkler system (39.2.6.3).");
+      lines.push("Minimum exits per story (" + (exB ? "NFPA 101 39.2.4.1, two exits on every story" : "NFPA 101 7.4.1.2") + ", " + m.load + " occupants): <strong data-x=\"req\">" + x.required + "</strong> · provided <strong data-x=\"prov\">" + x.provided + "</strong> → <strong data-x=\"count\">" + (x.countOk ? "PASS" : "FAIL") + "</strong>");
       lines.push("Required width (7.3.3): other components " + m.load + " × " + f.other.toFixed(2) + " = " + x.widthOther.exact + " in · stairs " + m.load + " × " + f.stair.toFixed(2) + " = " + x.widthStair.exact + " in (rounded up to the whole inch: " + x.widthOther.roundedUp + " in / " + x.widthStair.roundedUp + " in)");
       lines.push("Use each story's own occupant load for its exit count, and do not reduce the number of exits in the direction of travel (7.4.1.4). Single exits, existing-building counts and remoteness are not evaluated.");
       lines.push(x.narrow.length ? "<strong>Below 36 in.</strong> (7.3.4.1): " + x.narrow.map(escapeHtml).join(", ") + ". Allowed only for existing exit access (28 in., 7.3.4.1.2) or exit access serving 6 people or fewer within 50 ft (18 in. at and below 38 in. high, 28 in. above, 7.3.4.1.1). Doors follow 7.2.1.2." : "Minimum width (7.3.4.1): 36 in. except doors, assembly aisles and industrial equipment access; 28 in. for existing exit access.");
       if (state.occupancyGroup === "business" && exB) {
-        lines.push("Existing business: the 44 in. corridor rule and the single-exit allowances (39.2.4.7) are not evaluated; confirm them in Chapter 39.");
-        lines.push(m.load >= 1000 ? "<strong>Emergency lighting (7.9) is required</strong>: the occupant load is " + m.load + " (1,000 or more, 39.2.9.1(3))." : "Emergency lighting (7.9) is required in an existing business building of three or more stories, with 100 or more occupants above or below the level of exit discharge, with 1,000 or more total occupants, and for underground or limited-access structures (39.2.9, 2024). The load here is under 1,000; confirm the other conditions.");
+        lines.push(x.corrNarrow.length ? "<strong>Corridor under 44 in.</strong> (39.2.3.2): " + x.corrNarrow.map(escapeHtml).join(", ") + ". A corridor or passageway serving an occupant load of 50 or more needs at least 44 in. clear." : "Corridors serving an occupant load of 50 or more need at least 44 in. clear (39.2.3.2, text read from the 2021 edition).");
+        lines.push("Two separate exits are needed on every story and must be reachable from every part of the story (39.2.4.1). Single exit is allowed only for: a room or area under 100 persons with a direct exit to the outside and 100 ft or less of travel, stairs 15 ft or less in height and enclosed (39.2.4.3); a building of three stories or fewer and 30 persons or fewer per story with a direct exit outside, 100 ft or less to the outside and an enclosed stair serving no other story (39.2.4.4); a mezzanine within the common path limit of 75 ft, or 100 ft sprinklered (39.2.4.5); a single-tenant space or building of two stories or fewer, sprinklered throughout with an approved, supervised system, 100 ft or less to the outside (39.2.4.6); a single-tenant building of three stories or fewer and 15 persons or fewer per story with a supervised sprinkler system, smoke detection, building-wide notification and 100 ft or less to the outside (39.2.4.7). The app does not pass or fail these.");
+        lines.push(m.load >= 1000 ? "<strong>Emergency lighting (7.9) is required</strong>: the occupant load is " + m.load + " (1,000 or more, 39.2.9.1(3))." : "Emergency lighting (7.9) is required in an existing business building of three or more stories, with 100 or more occupants above or below the level of exit discharge, with 1,000 or more total occupants, and for underground or limited-access structures (39.2.9, 2021 and 2024). The load here is under 1,000; confirm the other conditions.");
       } else if (state.occupancyGroup === "business") {
         lines.push(x.corrNarrow.length ? "<strong>Corridor under 44 in.</strong> (38.2.3.2): " + x.corrNarrow.map(escapeHtml).join(", ") + ". A corridor or passageway serving an occupant load of 50 or more needs at least 44 in. clear." : "Corridors serving an occupant load of 50 or more need at least 44 in. clear (38.2.3.2).");
         lines.push("Single exit (new business use, 38.2.4): a room or area under 100 persons (38.2.4.3), a building of three stories or fewer with 30 or fewer persons per story (38.2.4.4), a mezzanine within the common path limit (38.2.4.5), or a single-tenant space or building of two stories or fewer that is sprinklered throughout with total travel to the outside of 100 ft or less (38.2.4.6). Each has its own discharge, travel and enclosure conditions, so the app does not pass or fail them.");
@@ -715,12 +716,12 @@
     }
     if (p && p.id === "nfpa101" && group.id === "business" && existingBuilding()) {
       allow.deadEnd = 50;
-      allow.deadEndSource = "NFPA 101-2024 39.2.5.3 (existing business): 50 ft whether or not sprinklered";
+      allow.deadEndSource = "NFPA 101 39.2.5.3 (existing business, 2021 and 2024): 50 ft whether or not sprinklered";
       if (state.singleTenant30) {
         allow.common = Infinity;
-        allow.commonSource = "NFPA 101-2024 39.2.5.2.2 (existing business): no common path limit within a single tenant space of 30 persons or fewer";
+        allow.commonSource = "NFPA 101 39.2.5.2.2 (existing business, 2021 and 2024): no common path limit within a single tenant space of 30 persons or fewer";
       } else {
-        allow.commonSource = "NFPA 101-2024 39.2.5.2 (existing business): 100 ft on a story sprinklered throughout (approved system), 75 ft otherwise";
+        allow.commonSource = "NFPA 101 39.2.5.2 (existing business, 2021 and 2024): 100 ft on a story sprinklered throughout (approved system), 75 ft otherwise";
       }
     } else if (p && p.id === "nfpa101" && group.id === "business" && state.singleTenant30) {
       allow.common = Math.max(allow.common || 0, 100);
