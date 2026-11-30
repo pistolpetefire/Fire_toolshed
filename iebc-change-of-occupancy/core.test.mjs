@@ -429,3 +429,18 @@ test('Chapter 8 screenshots: 803.2.5, R-2 fire escape alternative and Group S pa
   assert.notEqual(g({...r2, r2SleepingFireEscape: true, fireAlarmThroughout: false}, 'l2-802-2-1'), 'EXEMPT');
   assert.equal(g({occGroup: 'S-2', verticalOpening: true, openingStories: 6, openParkingGarage: true}, 'l2-802-2-1'), 'EXEMPT');
 });
+
+test('802.2.1 from ICC screenshots: Group H, R-1 alternative, open communicating area, Group F special purpose', () => {
+  const g = o => L2(evaluate(lvl2({verticalOpening: true, ...o})), 'l2-802-2-1').status;
+  assert.equal(g({occGroup: 'H', openingStories: 3, hManufacturing: true, hTwoRemoteExits: true}), 'EXEMPT');
+  assert.notEqual(g({occGroup: 'H', openingStories: 4, hManufacturing: true, hTwoRemoteExits: true}), 'EXEMPT');
+  const r1 = {occGroup: 'R-1', openingStories: 3, sprinklered: false, r1UnitsUnder25: true, r2SleepingFireEscape: true, r1CorridorSeparated: true, r1AlarmSupervised: true};
+  assert.equal(g(r1), 'EXEMPT');
+  assert.notEqual(g({...r1, r1AlarmSupervised: false}), 'EXEMPT');
+  assert.notEqual(g({...r1, openingStories: 4}), 'EXEMPT');
+  const oa = {occGroup: 'A-1', openingStories: 5, openAreaLowOrSprinklered: true, openAreaStreetFloor: true, openAreaUnobstructed: true, openAreaExitCapacity: true, openAreaHalfExitCapacity: true};
+  assert.equal(g(oa), 'EXEMPT');
+  assert.notEqual(g({...oa, openAreaStreetFloor: false}), 'EXEMPT');
+  assert.equal(g({occGroup: 'B', openingStories: 6, openingMainFloorMezzanine: true}), 'EXEMPT');
+  assert.equal(g({occGroup: 'F-1', openingStories: 6, fSpecialPurposeStair: true}), 'EXEMPT');
+});
