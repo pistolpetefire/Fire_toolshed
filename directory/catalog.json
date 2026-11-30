@@ -139,6 +139,34 @@
       "skill": "skills/iebc-work-classification/SKILL.md"
     },
     {
+      "id": "fire-alarm-features",
+      "name": "Fire Alarm System Features",
+      "description": "Once a fire alarm system is required, list what the 2024 IFC Section 907 asks of it: fire safety function detectors, manual boxes, audible and visible notification, voice systems, zoning, monitoring, testing. No AI required.",
+      "url": "./fire-alarm-features/",
+      "task": "Calculate",
+      "disciplines": [
+        "Fire alarm & notification",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "fire alarm",
+        "IFC 907",
+        "notification",
+        "manual pull station",
+        "visible alarm",
+        "zoning",
+        "supervising station",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/fire-alarm-features/SKILL.md"
+    },
+    {
       "id": "ai-review",
       "name": "AI Review Toolkit",
       "description": "Model-readable review workflows, scale-checked measurements, value comparison and coverage tracking. Project files remain with your AI.",

@@ -1,0 +1,39 @@
+import {evaluate, FIELDS, GROUPS, EXAMPLE_INPUT, EDITION} from './core.mjs';
+const $ = id => document.getElementById(id);
+const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a)) x === 'class' ? e.className = v : e.setAttribute(x, v); for (const c of k) e.append(c); return e; };
+let state = {};
+const cls = {APPLIES: 's-trig', DOES_NOT_APPLY: 's-ok', UNRESOLVED: 's-unres', EXEMPT: 's-exempt'};
+const lab = {APPLIES: 'Applies', DOES_NOT_APPLY: 'Does not apply', UNRESOLVED: 'Needs facts', EXEMPT: 'Exempt'};
+function field(f) {
+  const id = 'f-' + f.k; const wrap = el('label', {}, f.label); let inp;
+  if (f.t === 'tri') { inp = el('select', {id}, ...[['', 'Unknown'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => el('option', {value: v}, t))); inp.value = state[f.k] === true ? 'yes' : state[f.k] === false ? 'no' : ''; }
+  else if (f.t === 'group') { inp = el('select', {id}, el('option', {value: ''}, 'Unknown'), ...GROUPS.map(g => el('option', {value: g}, 'Group ' + g))); inp.value = state[f.k] || ''; }
+  else { inp = el('input', {id, type: 'number', min: '0', step: 'any'}); inp.value = state[f.k] ?? ''; }
+  inp.addEventListener('input', () => { const v = inp.value; state[f.k] = f.t === 'tri' ? (v === 'yes' ? true : v === 'no' ? false : null) : f.t === 'num' ? (v === '' ? null : +v) : (v || null); render(); });
+  wrap.append(inp); return wrap;
+}
+function buildForm() {
+  const host = $('form'); host.textContent = '';
+  [...new Set(FIELDS.map(f => f.s))].forEach((s, n) => { const p = el('section', {class: 'panel'}, el('h2', {}, `${n + 1}. ${s}`)); const g = el('div', {class: 'grid'}); FIELDS.filter(f => f.s === s).forEach(f => g.append(field(f))); p.append(g); host.append(p); });
+}
+const badge = s => el('span', {class: 'badge ' + cls[s]}, lab[s]);
+function card(p) {
+  const c = el('div', {class: 'card'}, el('h4', {}, `${p.section} ${p.title} `, badge(p.status)), el('div', {}, p.detail));
+  if (p.finding) c.append(el('div', {class: 'warn'}, p.finding));
+  for (const x of p.exceptions || []) c.append(el('div', {class: 'ex'}, `${x.state}: ${x.text}`));
+  return c;
+}
+function render() {
+  const r = evaluate({...state, edition: EDITION}), out = $('results'); out.textContent = '';
+  if (r.errors.length) { r.errors.forEach(e => out.append(el('p', {class: 'err'}, e))); return; }
+  out.append(el('div', {class: 'warn'}, `${r.summary.applies} apply, ${r.summary.unresolved} need facts, ${r.summary.exempt} exempt, ${r.summary.doesNotApply} do not apply. ${r.caveat}`));
+  if (r.visibleAlarms) out.append(el('div', {class: 'card'}, el('h4', {}, 'Table 907.5.2.3.2 visible alarms'), el('div', {}, r.visibleAlarms.text)));
+  r.provisions.forEach(p => out.append(card(p)));
+  const d = el('details', {}, el('summary', {}, 'Not evaluated')); const u = el('ul'); r.notEvaluated.forEach(n => u.append(el('li', {}, n))); d.append(u); out.append(d);
+}
+$('load-example').onclick = () => { state = {...EXAMPLE_INPUT}; buildForm(); render(); };
+$('clear').onclick = () => { state = {}; buildForm(); render(); };
+$('print').onclick = () => window.print();
+$('export-json').onclick = () => { const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify({...state, edition: EDITION}, null, 2)], {type: 'application/json'})), download: 'fire-alarm-features.json'}); a.click(); };
+$('import-saved').onchange = async e => { try { state = JSON.parse(await e.target.files[0].text()); buildForm(); render(); } catch { $('results').textContent = 'Could not read that file.'; } };
+buildForm(); render();
