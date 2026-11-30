@@ -192,6 +192,33 @@
       "skill": "skills/dod-mass-notification/SKILL.md"
     },
     {
+      "id": "fire-resistance-ratings",
+      "name": "Fire-Resistance Ratings and Exterior Walls (IBC 601, 705)",
+      "description": "For a new building: required hours by type of construction (Table 601), exterior wall rating by fire separation distance (Table 705.5) and maximum exterior wall openings, for the 2021 or 2024 IBC. No AI required.",
+      "url": "./fire-resistance-ratings/",
+      "task": "Calculate",
+      "disciplines": [
+        "Fire resistance & barriers",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "IBC 601",
+        "IBC 705",
+        "construction type",
+        "fire separation distance",
+        "exterior wall",
+        "openings",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/fire-resistance-ratings/SKILL.md"
+    },
+    {
       "id": "h-occupancy-requirements",
       "name": "Group H Requirements (IBC 415)",
       "description": "Once a building is Group H, list what IBC Section 415 requires (choose the 2021 or 2024 edition): sprinklers, emergency alarms, setbacks, the Table 415.6.5 detached building test, Table 508.4 separation and special provisions. No AI required.",
