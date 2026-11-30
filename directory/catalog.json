@@ -139,6 +139,33 @@
       "skill": "skills/iebc-work-classification/SKILL.md"
     },
     {
+      "id": "dod-fire-alarm",
+      "name": "DoD Fire Alarm and CO Detection (UFC 3-600-01)",
+      "description": "For DoD projects: what UFC 3-600-01 Sections 9-18 and 9-19 require of the fire alarm system and carbon monoxide detection. Not the IFC. No AI required.",
+      "url": "./dod-fire-alarm/",
+      "task": "Calculate",
+      "disciplines": [
+        "Fire alarm & notification",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "UFC 3-600-01",
+        "DoD",
+        "fire alarm",
+        "carbon monoxide",
+        "manual pull station",
+        "mass notification",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/dod-fire-alarm/SKILL.md"
+    },
+    {
       "id": "ai-review",
       "name": "AI Review Toolkit",
       "description": "Model-readable review workflows, scale-checked measurements, value comparison and coverage tracking. Project files remain with your AI.",
