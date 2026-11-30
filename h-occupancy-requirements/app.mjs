@@ -1,4 +1,4 @@
-import {evaluate, FIELDS, EXAMPLE_INPUT} from './core.mjs';
+import {evaluate, FIELDS, EDITIONS, EXAMPLE_INPUT} from './core.mjs';
 const $ = id => document.getElementById(id);
 const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a)) x === 'class' ? e.className = v : e.setAttribute(x, v); for (const c of k) e.append(c); return e; };
 let state = {};
@@ -7,6 +7,7 @@ const lab = {APPLIES: 'Applies', DOES_NOT_APPLY: 'Does not apply', UNRESOLVED: '
 function field(f) {
   const id = 'f-' + f.k; const wrap = el('label', {}, f.label); let inp;
   if (f.t === 'tri') { inp = el('select', {id}, ...[['', 'Unknown'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => el('option', {value: v}, t))); inp.value = state[f.k] === true ? 'yes' : state[f.k] === false ? 'no' : ''; }
+  else if (f.t === 'edition') { inp = el('select', {id}, el('option', {value: ''}, 'Choose'), ...EDITIONS.map(g => el('option', {value: g}, g + ' IBC'))); inp.value = state[f.k] || ''; }
   else { inp = el('input', {id, type: 'number', min: '0', step: 'any'}); inp.value = state[f.k] ?? ''; }
   inp.addEventListener('input', () => { const v = inp.value; state[f.k] = f.t === 'tri' ? (v === 'yes' ? true : v === 'no' ? false : null) : f.t === 'num' ? (v === '' ? null : +v) : (v || null); render(); });
   wrap.append(inp); return wrap;
@@ -18,6 +19,7 @@ function buildForm() {
 const badge = s => el('span', {class: 'badge ' + cls[s]}, lab[s]);
 function card(p) {
   const c = el('div', {class: 'card'}, el('h4', {}, `${p.section} ${p.title} `, badge(p.status)), el('div', {}, p.detail));
+  if (p.note) c.append(el('div', {class: 'ex'}, p.note));
   if (p.finding) c.append(el('div', {class: 'warn'}, p.finding));
   for (const x of p.exceptions || []) c.append(el('div', {class: 'ex'}, `${x.state}: ${x.text}`));
   return c;

@@ -1,10 +1,14 @@
-// Group H occupancy requirements, 2021 IBC Section 415 (and 903.2.5, Table 508.4). Read from the 2021 IBC with commentary in the library. No AI, no network.
-export const EDITION = '2021 IBC';
-export const SOURCE = '2021 International Building Code, Section 415 (Group H), Sections 903.2.5 and 903.2.5.1, Table 415.6.5 and Table 508.4';
-const S1 = 'Group H occupancies present (Section 307; use the H-Class Assigner first)', S2 = 'Separation from other occupancies in the building (Table 508.4)',
+// Group H occupancy requirements, 2021 and 2024 IBC Section 415 (and 903.2.5, Table 508.4). Read from both editions with commentary in the library. No AI, no network.
+export const EDITIONS = ['2021', '2024'];
+export const editionLabel = e => EDITIONS.includes(String(e)) ? `${e} IBC` : 'IBC (choose 2021 or 2024)';
+export const sourceFor = e => `${editionLabel(e)}, Section 415 (Group H), Sections 903.2.5 and 903.2.5.1, Table 415.6.5 and Table 508.4. Section 415 and these tables read the same in the 2021 and 2024 editions for every rule in this tool, except where a result says otherwise.`;
+export const EDITION = editionLabel(null);
+export const SOURCE = sourceFor(null);
+const S0 = 'Code edition', S1 = 'Group H occupancies present (Section 307; use the H-Class Assigner first)', S2 = 'Separation from other occupancies in the building (Table 508.4)',
   S3 = 'Emergency alarms (415.5)', S4 = 'Location on the property (415.6)', S5 = 'Detached building (Table 415.6.5)', S6 = 'Special provisions by hazard (415.7 to 415.10)';
 const tri = (k, s, label) => ({k, s, label, t: 'tri'}), num = (k, s, label) => ({k, s, label, t: 'num'});
 export const FIELDS = [
+  {k:'edition', s:S0, label:'IBC edition adopted by the jurisdiction', t:'edition'},
   tri('h1', S1, 'Group H-1 (detonation hazard)?'), tri('h2', S1, 'Group H-2 (deflagration or accelerated burning hazard)?'), tri('h3', S1, 'Group H-3 (readily support combustion or physical hazard)?'),
   tri('h4', S1, 'Group H-4 (health hazard)?'), tri('h5', S1, 'Group H-5 (semiconductor and similar HPM facilities)?'),
   tri('sprinklered', S2, 'Is the building sprinklered throughout per Section 903.3.1.1?'),
@@ -37,10 +41,10 @@ export const FIELDS = [
 export const NOT_EVALUATED = [
   'Separation between different Group H occupancies in the same building (the H rows against H columns of Table 508.4) is not evaluated. Read Table 508.4.',
   'Group H-5 (semiconductor and HPM facilities): the detailed requirements of Sections 415.11.1 to 415.11.12 are not loaded. They are numerous; read them. Only the sprinkler and separation rules here cover H-5.',
-  'The International Fire Code: Section 415 sends many Group H requirements to the IFC (Chapters 50 to 67 and Section 414 of the IBC for control areas). Nothing from the IFC is applied here, and the IFC edition that pairs with the 2021 IBC (2021 IFC) is not in the library.',
+  'The International Fire Code: Section 415 sends many Group H requirements to the IFC (Chapters 50 to 67 and Section 414 of the IBC for control areas). Nothing from the IFC is applied here; the 2024 IFC is in the library but is not applied, and the 2021 IFC (which pairs with the 2021 IBC) is not in the library.',
   'Height and area: the Group H limits in Tables 504.3, 504.4 and 506.2 are not evaluated here. Use the Height & Area Calculator. Note Section 415.9.1.1.1 in this tool, which lifts the Section 504 height limit for storage tank areas.',
   'Egress for Group H (Chapter 10, including travel distance, common path, exit doors and panic hardware), Section 307 classification itself, and Group H fire-resistance and exterior wall rules (Chapter 6 and 7) are not evaluated. Section 415.6.4 setbacks override the usual fire separation distance rules.',
   'Group H sprinkler design density (903.2.5.2 for H-5 and NFPA 13 hazard classification) is not evaluated.',
   'Table 415.6.5 footnote d (gas rooms supporting H-5 fabrication) and the exceptions to Sections 415.6.4.1 (fireworks manufacturing buildings) are not applied. Read them.',
-  'The code official decides compliance. This applies the 2021 IBC only; a jurisdiction on a different edition or with amendments will differ.',
+  'The code official decides compliance. This covers the 2021 and 2024 IBC only; a jurisdiction on a different edition or with amendments will differ.',
 ];

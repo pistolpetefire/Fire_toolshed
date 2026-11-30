@@ -52,3 +52,17 @@ test('tank provisions follow the tank answers', () => {
 });
 test('bad numbers are errors', () => assert.ok(evaluate({setbackFt: -1}).errors.length));
 test('not evaluated list is present and mentions the IFC and H-5', () => { const n = evaluate({}).notEvaluated.join(' '); assert.ok(n.includes('International Fire Code') && n.includes('H-5')); });
+test('edition: the user chooses 2021 or 2024; blank asks for a choice; other values are errors', () => {
+  assert.equal(evaluate(ex({edition: '2021'})).edition, '2021 IBC'); assert.equal(evaluate(ex({edition: '2024'})).edition, '2024 IBC');
+  assert.ok(evaluate(ex({edition: null})).caveat.startsWith('Choose the code edition'));
+  assert.ok(evaluate(ex({edition: '2018'})).errors.length);
+});
+test('both editions give the same rule results; 2024 adds the footnote e note', () => {
+  const a = evaluate(ex({edition: '2021'})), b = evaluate(ex({edition: '2024'}));
+  assert.deepEqual(a.provisions.map(p => [p.id, p.status]), b.provisions.map(p => [p.id, p.status]));
+  assert.ok(!P(a, 'h-415-6-5').note); assert.ok(P(b, 'h-415-6-5').note.includes('1.4G'));
+});
+test('fire detection 415.3 and tank leakage 415.9.1.3 to 415.9.1.5', () => {
+  assert.equal(P(evaluate(ex()), 'h-415-3').status, 'APPLIES');
+  const r = evaluate(ex({tanksInBuilding: true})); for (const id of ['h-415-9-1-3', 'h-415-9-1-4', 'h-415-9-1-5']) assert.equal(P(r, id).status, 'APPLIES', id);
+});

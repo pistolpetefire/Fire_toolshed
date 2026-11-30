@@ -193,8 +193,8 @@
     },
     {
       "id": "h-occupancy-requirements",
-      "name": "Group H Requirements (2021 IBC 415)",
-      "description": "Once a building is Group H, list what 2021 IBC Section 415 requires: sprinklers, emergency alarms, setbacks, the Table 415.6.5 detached building test, Table 508.4 separation and special provisions. No AI required.",
+      "name": "Group H Requirements (IBC 415)",
+      "description": "Once a building is Group H, list what IBC Section 415 requires (choose the 2021 or 2024 edition): sprinklers, emergency alarms, setbacks, the Table 415.6.5 detached building test, Table 508.4 separation and special provisions. No AI required.",
       "url": "./h-occupancy-requirements/",
       "task": "Calculate",
       "disciplines": [
