@@ -88,7 +88,7 @@ test('shared logo files: the embedded AI&P image is the PNG in shared/logos and 
   assert.ok(readFileSync(join(ROOT, 'validation/inject-report-logos.mjs'), 'utf8').includes('aip-benham.png'))
   for (const f of ['sw.js']) { // service workers that pin the shared module also changed cache names so installed copies refresh
     assert.ok(/v1\.5\.1/.test(readFileSync(join(ROOT, 'dry-sprinkler-delivery', f), 'utf8')))
-    assert.ok(/fire-pump-sizer-v12/.test(readFileSync(join(ROOT, 'fire-pump-sizer', f), 'utf8')))
+    assert.ok(/fire-pump-sizer-v13/.test(readFileSync(join(ROOT, 'fire-pump-sizer', f), 'utf8')))
   }
 })
 

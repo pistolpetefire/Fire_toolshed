@@ -615,6 +615,31 @@
       }
     },
     {
+      "id": "sprinkler-calc-import",
+      "name": "Sprinkler Calc Import",
+      "description": "Paste the summary from your third-party sprinkler hydraulic calc. Reads flow and pressure at the source (showing each source line), checks them against the saved hydrant flow test with elevation and a supply margin, and hands the demand to the pump, tank, lead-in, loop and summary tools. No AI required.",
+      "url": "./sprinkler-calc-import/",
+      "task": "Calculate",
+      "disciplines": [
+        "Water supply, pumps & tanks"
+      ],
+      "keywords": [
+        "hydraulic calculation",
+        "HASS",
+        "AutoSPRINK",
+        "flow test",
+        "supply check",
+        "import"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/sprinkler-calc-import/SKILL.md"
+    },
+    {
       "id": "service-line-sizer",
       "name": "Service Line Sizer",
       "description": "Estimate lead-in, backflow and riser sizes from hazard or known demand. NFPA / UFC guidance, ESFR and FM planning, illustrated arrangements and branded reports.",

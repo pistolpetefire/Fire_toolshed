@@ -71,7 +71,7 @@ test('summary v1.0.0: an empty browser flags every step that has not been run', 
   assert.match(html, /Missing or not yet run/)
   assert.match(html, /Fire Pump Sizer has no saved rating/)
   assert.match(html, /What this summary cannot show/)
-  assert.match(html, /Main Sizer/)
+  assert.match(html, /Service Line Sizer/)
 })
 
 test('summary v1.0.0: tank shell uses flow × duration plus allowances, and the saved prefab is the selection', () => {
@@ -131,4 +131,55 @@ test('summary v1.0.0: the page, help, and version tag ship together', () => {
   assert.match(hub, /Complete Water Supply Summary/)
   assert.match(js, /helpTitle/)
   assert.match(js, /btnPrint/)
+})
+
+test('summary supply check: PASS/FAIL from flow test, elevation, margin, and pump curve', () => {
+  const storage = memory({
+    'fireToolshed.flowTestHandoff.v1': JSON.stringify({ staticPressure: 68, residualPressure: 52, flowAtResidual: 1200 }),
+    'fireToolshed.supplyBasis.v1': JSON.stringify({ testElevFt: 100, riserElevFt: 100, marginPct: 10, leadInLossPsi: '' }),
+    'fireToolshed.sprinklerHandoff.v1': JSON.stringify({ flowGpm: 970, pressurePsi: 71.3, durationMin: 90 }),
+    'firePumpSizer.v1': JSON.stringify({ ratedGPM: '1000', ratedPSI: '60', churnPSIIn: '75' }),
+  })
+  const m = S.load(storage)
+  assert.equal(m.supply.sprinkler.status, 'FAIL')
+  assert.equal(m.supply.pump.status, 'PASS') // ~59 psi pump + ~51 psi supply vs 71.3
+  assert.ok(m.supply.pump.dischargePsi > 71.3)
+  assert.equal(S.pumpNetAt({ ratedGPM: 1000, ratedPSI: 60, churnPSIIn: 75 }, 1500), 39)
+  assert.equal(S.pumpNetAt({ ratedGPM: 1000, ratedPSI: 60 }, 1600), null)
+  const rows = S.audit(m)
+  assert.ok(rows.some((r) => r.step === 'Supply check' && r.label.startsWith('Sprinkler') && r.state === 'missing'))
+  assert.match(S.buildHtml(m, ''), /Supply check/)
+})
+
+test('summary supply check: no saved flow test is unresolved, not a pass', () => {
+  const m = S.load(memory({ 'fireToolshed.sprinklerHandoff.v1': JSON.stringify({ flowGpm: 500, pressurePsi: 60, durationMin: 60 }) }))
+  assert.equal(m.supply.sprinkler, null)
+  assert.match(m.supply.reason, /flow test/)
+})
+
+test('summary supply check: pump is NOT_NEEDED when the hydrant supply alone covers the demand', () => {
+  const m = S.load(memory({
+    'fireToolshed.flowTestHandoff.v1': JSON.stringify({ staticPressure: 167, residualPressure: 155, flowAtResidual: 2500 }),
+    'fireToolshed.supplyBasis.v1': JSON.stringify({ testElevFt: 25, riserElevFt: 25, marginPct: 10 }),
+    'fireToolshed.sprinklerHandoff.v1': JSON.stringify({ flowGpm: 2485.15, pressurePsi: 128.96, durationMin: 120 }),
+    'firePumpSizer.v1': JSON.stringify({ ratedGPM: '1500', ratedPSI: '110' }),
+  }))
+  assert.equal(m.supply.sprinkler.status, 'PASS')
+  assert.equal(m.supply.pump.status, 'NOT_NEEDED')
+  assert.ok(S.audit(m).filter((r) => r.step === 'Supply check').every((r) => r.label === 'Elevation entered' || r.state === 'ok'))
+})
+
+test('summary: lead-in loss from the saved Service Line Sizer result is deducted, and the lead-in size is shown', () => {
+  const base = {
+    'fireToolshed.flowTestHandoff.v1': JSON.stringify({ staticPressure: 167, residualPressure: 155, flowAtResidual: 2500 }),
+    'fireToolshed.supplyBasis.v1': JSON.stringify({ testElevFt: 25, riserElevFt: 25, marginPct: 10 }),
+    'fireToolshed.sprinklerHandoff.v1': JSON.stringify({ flowGpm: 2485.15, pressurePsi: 128.96, durationMin: 120 }),
+  }
+  const none = S.load(memory(base))
+  assert.equal(none.supply.sprinkler.leadInLossPsi, null)
+  const withSl = S.load(memory({ ...base, 'fireToolshed.serviceLineHandoff.v1': JSON.stringify({ leadInIn: 12, riserIn: 12, bfpIn: 12, leadFps: 5.7, riserFps: 5.7, leadFrictionPsi: 1.2, riserFrictionPsi: 0.3, bfpLossPsi: 8, valveLossPsi: 3, lossExElevationPsi: 12.5, leadLengthFt: 100, status: 'estimate' }) }))
+  assert.equal(withSl.supply.sprinkler.leadInLossPsi, 12.5)
+  assert.ok(Math.abs(withSl.supply.sprinkler.marginPsi - (none.supply.sprinkler.marginPsi - 12.5)) < 0.11)
+  assert.match(S.buildHtml(withSl, ''), /Lead-in 12 in\./)
+  assert.match(S.buildHtml(withSl, ''), /Service Line Sizer \(lead-in and riser friction/)
 })

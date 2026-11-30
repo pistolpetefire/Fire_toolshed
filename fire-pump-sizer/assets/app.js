@@ -13,7 +13,7 @@
   const PUMP_HANDOFF_KEY = 'fireToolshed.pumpHandoff.v1';
   const APP_VERSION = '2.8.0';
   /** Current service worker cache name; keep in step with CACHE in sw.js. */
-  const SW_CACHE = 'fire-pump-sizer-v12';
+  const SW_CACHE = 'fire-pump-sizer-v13';
   /** NFPA 291 / water-supply curve exponent (matches Flow Test + Sprinkler apps) */
   const SUPPLY_EXPONENT = 1.85;
 
@@ -308,9 +308,14 @@
     rec.warnings.forEach((line) => lines.push(`<li><strong>${line}</strong></li>`));
     if (check.checked && !check.match) lines.push(`<li><strong>${check.message}</strong></li>`);
     lines.push(`<li><strong>Governing for pump capacity:</strong> ${rec.capacitySource} (${rec.capacityFlow.toLocaleString()} gpm)</li>`);
+    const sa = spr && spr.supplyAssessment;
+    const noPump = !!(sa && sa.status === 'adequate' && /sprinkler/i.test(String(rec.capacitySource)) && Number.isFinite(Number(sa.marginPsi)) && Number(sa.marginPsi) >= 0);
+    if (noPump) {
+      lines.push(`<li><strong>No pump required by this check:</strong> the hydrant supply covers the sprinkler demand with ${Number(sa.marginPsi).toFixed(1)} psi to spare (after the margin and elevation entered on the import). The pump below applies only if one is provided anyway (AHJ, insurer, growth, lead-in or loop losses not yet deducted).</li>`);
+    }
     if (rec.pressure.wrote) {
       const recPsi = Math.ceil((Number(rec.pressure.pressurePsi) + 5) / 5) * 5;
-      lines.push(`<li><strong>Suggested pump:</strong> ${recGpm.toLocaleString()} gpm @ ${recPsi} psi rated. Pressure is the sprinkler discharge (${Number(rec.pressure.pressurePsi).toFixed(0)} psi) plus about 5 psi. ${rec.pressure.residualNote}</li>`);
+      lines.push(`<li><strong>${noPump ? 'If a pump is provided, size:' : 'Suggested pump:'}</strong> ${recGpm.toLocaleString()} gpm @ ${recPsi} psi rated. Pressure is the sprinkler discharge (${Number(rec.pressure.pressurePsi).toFixed(0)} psi) plus about 5 psi. ${rec.pressure.residualNote}</li>`);
     } else {
       lines.push(`<li><strong>Suggested pump flow:</strong> ${recGpm.toLocaleString()} gpm (next standard size). ${rec.pressure.prompt}</li>`);
     }
