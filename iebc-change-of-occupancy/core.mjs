@@ -364,7 +364,7 @@ export function evaluate(input = {}) {
   const levelProvisions = [];
   const l3 = (id, section, title, t, detail, extra = {}) => levelProvisions.push({id, section, title, status: st(t), detail, ...extra});
   const lv3 = cl.alteration === false ? false : cl.alteration === null ? null : P.every(l => l === 3) ? true : !P.includes(3) ? false : null;
-  l3('l3-egress', '905.1', 'Level 3: means of egress', lv3, 'Means of egress comply with Section 804 (Chapter 8, not loaded) except as 905.2 and 905.3 require.');
+  l3('l3-egress', '905.1', 'Level 3: means of egress', lv3, 'Means of egress comply with Section 804 (Chapter 8, partly loaded) except as 905.2 and 905.3 require.');
   l3('l3-lighting', '905.2', 'Level 3: egress lighting', lv3, 'Means of egress from the highest work area floor to the floor of exit discharge has artificial lighting in the exit enclosure per the IBC.');
   l3('l3-signs', '905.3', 'Level 3: exit signs', lv3, 'Means of egress from the highest work area floor to the floor of exit discharge has exit signs per the IBC.');
   l3('l3-twoway', '905.4', 'Level 3: two-way communication (new in 2021)', all3([lv3, tri(i.elevatorService)]), 'In buildings with elevator service, provide a two-way communication system where IBC 1009.8 requires it (that IBC test is not evaluated).');
