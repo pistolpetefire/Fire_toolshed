@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.7.1";
+  var APP_VERSION = "1.8.0";
   var STORAGE_KEY = "occupantEgress.v1";
 
   /** Shared egress component types */
@@ -240,6 +240,8 @@
   function defaultState() {
     return {
       codePath: null,
+      nfpaEdition: "",
+      florida: true,
       projectName: "",
       buildingArea: "",
       sprinklered: "yes",
@@ -721,6 +723,30 @@
     if ($("voiceAlarmField")) $("voiceAlarmField").hidden = !(p && p.id === "ibc");
   }
 
+  /** Edition in use: the user's choice, else the date-based suggestion (9th Edition / NFPA 101-2024 starts 12/31/2026). */
+  function nfpaEdition() {
+    if (state.nfpaEdition === "2021" || state.nfpaEdition === "2024") return state.nfpaEdition;
+    return window.FloridaEdits ? window.FloridaEdits.suggestEdition(new Date()) : "2021";
+  }
+
+  function floridaModel(m) {
+    if (!window.FloridaEdits || !state.codePath || state.codePath !== "nfpa101" || state.florida === false) return null;
+    return window.FloridaEdits.applicable({ edition: nfpaEdition(), group: m.group.id, load: m.load });
+  }
+
+  function floridaHtml(f, forPrint) {
+    if (!f) return "";
+    var ed = f.edition;
+    var rows = f.items.map(function (it) {
+      var tag = it.status === "TRIGGERED" ? " <strong>(applies at this occupant load)</strong>" : it.status === "BELOW" ? " (below the load threshold)" : "";
+      return "<li><strong>" + escapeHtml(it.sec) + " " + escapeHtml(it.topic) + "</strong>" + tag + ": " + escapeHtml(it.text) +
+        (it.detail ? " " + escapeHtml(it.detail) : "") + "</li>";
+    }).join("");
+    return (forPrint ? "<h2>" : '<h3 class="subhead">') + "Florida amendments, FFPC " + ed.ffpc + " Edition (NFPA 101-" + ed.nfpa + ", effective " + ed.effective + ")" +
+      (forPrint ? "</h2>" : "</h3>") + "<ul class=\"notes\">" + rows + "</ul>" +
+      "<p class=\"hint\">Source: " + escapeHtml(ed.file) + " (Toolshed code library). Only the Florida wording is shown; check the NFPA 101 base text and the full amendment file for the edition adopted on the project.</p>";
+  }
+
   function render() {
     if (!state.codePath) {
       showPathPick(true);
@@ -745,8 +771,19 @@
         escapeHtml(p.loadTable) +
         " · Capacity: " +
         escapeHtml(p.capacityRef) +
+        (p.id === "nfpa101" ? " · Edition: " + nfpaEdition() + (state.florida !== false ? " + Florida (FFPC " + (nfpaEdition() === "2024" ? "9th" : "8th") + ")" : "") : "") +
         "</span>";
     }
+    var isN = !!(p && p.id === "nfpa101");
+    if ($("editionField")) $("editionField").hidden = !isN;
+    if ($("floridaField")) $("floridaField").hidden = !isN;
+    if ($("editionSub") && isN) {
+      var sugg = window.FloridaEdits ? window.FloridaEdits.suggestEdition(new Date()) : "2021";
+      $("editionSub").textContent = (state.nfpaEdition ? "Chosen by you." : "Suggested from today's date (" + sugg + "). Change it to match the permit.") +
+        " The NFPA 101 load factors and travel limits below are the app's simplified set, not yet checked against the " + nfpaEdition() + " text.";
+    }
+    var fl = floridaModel(m);
+    if ($("floridaBox")) $("floridaBox").innerHTML = floridaHtml(fl, false);
 
     if ($("sprinklerHint") && p) {
       $("sprinklerHint").textContent = m.factors.label || p.widthNote(state.sprinklered === "yes");
@@ -978,6 +1015,8 @@
     state.i2Condition = ($("i2Condition") && $("i2Condition").value) || "";
     state.i2NonPatient = !!($("i2NonPatient") && $("i2NonPatient").checked);
     state.i3Condition = ($("i3Condition") && $("i3Condition").value) || "";
+    if ($("nfpaEdition") && $("nfpaEdition").value) state.nfpaEdition = $("nfpaEdition").value;
+    if ($("floridaOn")) state.florida = !!$("floridaOn").checked;
   }
 
   function writeFormMeta() {
@@ -990,6 +1029,8 @@
     if ($("travelActual")) $("travelActual").value = state.travelActual;
     if ($("commonPathActual")) $("commonPathActual").value = state.commonPathActual;
     if ($("deadEndActual")) $("deadEndActual").value = state.deadEndActual;
+    if ($("nfpaEdition")) $("nfpaEdition").value = nfpaEdition();
+    if ($("floridaOn")) $("floridaOn").checked = state.florida !== false;
     if ($("i2Condition")) $("i2Condition").value = state.i2Condition || "";
     if ($("i2NonPatient")) $("i2NonPatient").checked = !!state.i2NonPatient;
     if ($("i3Condition")) $("i3Condition").value = state.i3Condition || "";
@@ -1094,7 +1135,7 @@
       egRows +
       "</tbody></table>" +
       (m.exits && m.exits.applies ? "<h2>Number of exits &amp; distribution</h2><p>" + exitCheckHtml(m) + "</p>" : "") +
-      "<h2>Travel limits (IBC 2024 screening)</h2>" +
+      "<h2>" + (p && p.id === "nfpa101" ? "Travel limits (NFPA 101 simplified screening, not checked against the edition text)" : "Travel limits (IBC 2024 screening)") + "</h2>" +
       "<p>Allowable — Travel " +
       (m.allow.travel == null ? "not permitted without sprinklers" : m.allow.travel + " ft") +
       (m.incApplied ? " (IBC 1017.2.2)" : "") +
@@ -1111,6 +1152,7 @@
       " · Dead-end " +
       (Number.isFinite(m.dead) ? m.dead + " ft" : "—") +
       "</p>" +
+      floridaHtml(floridaModel(m), true) +
       "<p style='color:#64748b;font-size:0.85rem'>Fire Toolshed · Occupant Load &amp; Egress Capacity v" +
       APP_VERSION +
       " · Preliminary only · " +
@@ -1208,7 +1250,7 @@
       });
     $("btnChangePath") && $("btnChangePath").addEventListener("click", changePath);
 
-    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual"].forEach(
+    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual", "nfpaEdition", "floridaOn"].forEach(
       function (id) {
         var el = $(id);
         if (!el) return;
