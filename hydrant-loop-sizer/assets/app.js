@@ -175,6 +175,18 @@
     });
     $("btnFF").addEventListener("click", doFF);
     $("btnFFUse").addEventListener("click", function () { if (!lastFF) doFF(); if (lastFF) { st.qreq = lastFF.gpm; writeForm(); save(); render(); } });
+    $("btnChain").addEventListener("click", function () {
+      function rd(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+      var ft = rd("fireToolshed.flowTestHandoff.v1"), spr = rd("fireToolshed.sprinklerHandoff.v1"), ff = rd("fireToolshed.fireFlowHandoff.v1"), b = rd("fireToolshed.supplyBasis.v1") || {};
+      var got = [], miss = [];
+      if (ft && +ft.staticPressure > 0 && +ft.flowAtResidual > 0) { st.source = "test"; st.ps = +ft.staticPressure; st.pr = +ft.residualPressure; st.qf = +ft.flowAtResidual; got.push("flow test " + st.ps + "/" + st.pr + " psi at " + st.qf + " gpm"); } else miss.push("flow test (capture it in Flow Test Report)");
+      var qs = [spr && +spr.flowGpm > 0 ? +spr.flowGpm : 0, ff && +ff.flowGpm > 0 ? +ff.flowGpm : 0], q = Math.max(qs[0], qs[1]);
+      if (q > 0) { st.qreq = q; got.push("required flow " + Math.round(q) + " gpm (greater of sprinkler " + Math.round(qs[0]) + " and fire flow " + Math.round(qs[1]) + ", not the sum)"); } else miss.push("sprinkler or fire flow demand");
+      if (b.testElevFt !== "" && b.testElevFt != null && isFinite(+b.testElevFt)) { st.testElev = +b.testElevFt; got.push("test hydrant elevation " + st.testElev + " ft"); }
+      if (b.riserElevFt !== "" && b.riserElevFt != null && isFinite(+b.riserElevFt)) { st.connElev = +b.riserElevFt; got.push("connection elevation " + st.connElev + " ft"); }
+      writeForm(); save(); render();
+      var m = $("banner"); if (m) { m.hidden = false; m.textContent = (got.length ? "Filled: " + got.join("; ") + ". " : "") + (miss.length ? "Not found: " + miss.join("; ") + "." : "") + " Loop hydrant elevation and loop geometry still come from the civil sheets."; }
+    });
     $("btnSuggest").addEventListener("click", doSuggest);
     $("btnSuggestUse").addEventListener("click", function () {
       if (!lastSuggest) doSuggest(); if (!lastSuggest) return;

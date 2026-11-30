@@ -57,6 +57,8 @@
     if (!(q > 0) || !(d > 0)) {
       return { status: "UNRESOLVED", message: "Demand flow and pressure are both needed.", notes: notes };
     }
+    var drop = (num(i.test.staticPsi) - num(i.test.residualPsi)) / num(i.test.staticPsi) * 100;
+    if (drop < 10) notes.push("Test pressure drop is only " + round1(drop) + "% of static. Under 10% the N^1.85 curve is unreliable (NFPA 291); ask for a test that drops the residual further.");
     var curve = curvePsi(i.test, q);
     var te = num(i.testElevFt), re = num(i.riserElevFt);
     var elevKnown = isFinite(te) && isFinite(re);
@@ -95,6 +97,7 @@
       marginPsi: round1(margin),
       boostNeededPsi: margin < 0 ? round1(-margin) : 0,
       extrapolated: extrap,
+      testDropPct: round1(drop),
       notes: notes,
       message: status === "PASS"
         ? "Supply covers demand with " + round1(margin) + " psi to spare after margin" + (lossKnown ? "" : " (lead-in loss not yet deducted)") + "."

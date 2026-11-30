@@ -113,11 +113,13 @@ export function parse(text) {
   const one = (re, k) => { const h = all.filter((c) => c.kind === k && re.test(c.label)); const d = distinct(h); return d.length === 1 ? d[0] : null; };
   const test = { staticPsi: one(/^static pressure/i, 'pressure'), residualPsi: one(/^residual pressure/i, 'pressure'), flowGpm: one(/^residual flow/i, 'flow') };
   const testFound = test.staticPsi > 0 && test.residualPsi >= 0 && test.flowGpm > 0 && test.residualPsi < test.staticPsi;
+  const grab = (re) => { const m = String(text).match(re); return m ? m[1].trim() : ''; };
+  const project = { name: grab(/^\s*project name\s*:\s*(\S.*)$/im), location: grab(/^\s*location\s*:\s*(\S.*)$/im), date: grab(/^\s*date\s*:\s*(\d.*)$/im) };
   const software = (SOFTWARE.find(([, re]) => re.test(text)) || [null])[0];
   const hazard = (String(text).match(/(light hazard|ordinary hazard(?: group)? ?[12]|extra hazard(?: group)? ?[12]|esfr|storage)/i) || [null])[0];
   const sprOnly = sprC.length && distinct(sprC).length === 1 ? distinct(sprC)[0] : null;
 
-  return { software, hazard, fields: { flow, pressure, hose, duration }, sprinklerOnlyGpm: sprOnly, test: testFound ? test : null, seen: all.length };
+  return { software, hazard, fields: { flow, pressure, hose, duration }, sprinklerOnlyGpm: sprOnly, test: testFound ? test : null, project, seen: all.length };
 }
 
 /** Apply the user's clicks: choices = { flow, pressure, hose, duration } numbers. Returns final values and problems. */

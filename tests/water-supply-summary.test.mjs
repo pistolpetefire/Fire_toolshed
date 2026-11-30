@@ -156,3 +156,15 @@ test('summary supply check: no saved flow test is unresolved, not a pass', () =>
   assert.equal(m.supply.sprinkler, null)
   assert.match(m.supply.reason, /flow test/)
 })
+
+test('summary supply check: pump is NOT_NEEDED when the hydrant supply alone covers the demand', () => {
+  const m = S.load(memory({
+    'fireToolshed.flowTestHandoff.v1': JSON.stringify({ staticPressure: 167, residualPressure: 155, flowAtResidual: 2500 }),
+    'fireToolshed.supplyBasis.v1': JSON.stringify({ testElevFt: 25, riserElevFt: 25, marginPct: 10 }),
+    'fireToolshed.sprinklerHandoff.v1': JSON.stringify({ flowGpm: 2485.15, pressurePsi: 128.96, durationMin: 120 }),
+    'firePumpSizer.v1': JSON.stringify({ ratedGPM: '1500', ratedPSI: '110' }),
+  }))
+  assert.equal(m.supply.sprinkler.status, 'PASS')
+  assert.equal(m.supply.pump.status, 'NOT_NEEDED')
+  assert.ok(S.audit(m).filter((r) => r.step === 'Supply check').every((r) => r.label === 'Elevation entered' || r.state === 'ok'))
+})

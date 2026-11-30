@@ -83,6 +83,7 @@ function update() {
 function send(open) {
   if (!current || !current.r.ready) return;
   const proj = get(K.proj) || {};
+  if (parsed.project && parsed.project.name && !proj.projectName) { proj.projectName = parsed.project.name; if (parsed.project.location && !proj.facility) proj.facility = parsed.project.location; put(K.proj, proj); }
   const payload = buildHandoff({ vals: current.r.vals, parsed, project: proj, supply: current.supply && current.supply.status !== 'UNRESOLVED' ? current.supply : null, flowTest: current.ft });
   if (!put(K.spr, payload)) { $('sendnote').textContent = 'Could not save in this browser (storage blocked).'; return; }
   $('sendnote').textContent = `Sent: ${Math.round(payload.flowGpm)} gpm at ${payload.pressurePsi} psi for ${payload.durationMin} min. Pump, Tank, Service Line, Loop and Summary now read it.`;

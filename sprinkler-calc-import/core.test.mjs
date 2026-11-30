@@ -82,6 +82,9 @@ test('supply check: curve, elevation, margin, lead-in', () => {
 
 // Numbers and labels transcribed from a real Viking vCalc summary (pages 1-2 of a customer report).
 const VIKING = `Viking Hydraulic Calculation Report
+Project name: KEYSTONE
+Location: JACKSONVILLE, FL
+Date: 11/23/2026
 Hydraulic Calculation Summary Sheet
 vCalc Version:1.0.3989.0
 Occupancy classification: Storage
@@ -116,6 +119,7 @@ Safety Margin w/ Hose 26.17 psi`;
 test('real Viking vCalc summary: demand with hose, flow test, and Viking\'s own safety margin reproduced', () => {
   const p = parse(VIKING);
   assert.equal(p.software, 'Viking vCalc');
+  assert.equal(p.project.name, 'KEYSTONE'); assert.equal(p.project.location, 'JACKSONVILLE, FL');
   assert.equal(p.fields.flow.status, 'FOUND'); assert.equal(p.fields.flow.value, 2485.15);
   assert.equal(p.fields.pressure.status, 'FOUND'); assert.equal(p.fields.pressure.value, 128.96);
   assert.equal(p.fields.hose.value, 500);
@@ -129,4 +133,10 @@ test('real Viking vCalc summary: demand with hose, flow test, and Viking\'s own 
   assert.equal(a.curvePsi, 159.2); assert.equal(a.marginPsi, 30.2); // Viking prints 159.17 / 30.21
   const b = SC.check({ test: p.test, demandGpm: 2485.15, demandPsi: 128.96 });
   assert.equal(b.curvePsi, 155.1); assert.equal(b.marginPsi, 26.2);
+});
+
+test('supply check warns when the flow test pressure drop is under 10%', () => {
+  const r = SC.check({ test: { staticPsi: 167, residualPsi: 155, flowGpm: 2500 }, demandGpm: 1985.15, demandPsi: 128.96 });
+  assert.equal(r.testDropPct, 7.2); assert.ok(r.notes.some((n) => /unreliable/.test(n)));
+  assert.ok(!SC.check({ test: { staticPsi: 80, residualPsi: 60, flowGpm: 1000 }, demandGpm: 1000, demandPsi: 50 }).notes.some((n) => /unreliable/.test(n)));
 });

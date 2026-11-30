@@ -484,7 +484,10 @@
     var q = gov && gov.flowGpm, d = discharge && discharge.psi;
     var net = pump && q > 0 ? pumpNetAt(pump, q) : null;
     if (pump && num(pump.ratedGPM) > 0 && q > 0 && d > 0) {
-      if (net == null) {
+      var pre = SC.check(Object.assign({}, common, { demandGpm: q, demandPsi: d }));
+      if (pre.status === "PASS") {
+        out.pump = { status: "NOT_NEEDED", message: "The hydrant supply alone covers " + q + " gpm at " + d + " psi (" + pre.marginPsi + " psi to spare after margin), so this check does not require a pump. Any pump rating saved on Fire Pump Sizer is optional.", notes: pre.notes };
+      } else if (net == null) {
         out.pump = { status: "FAIL", message: "Governing flow " + q + " gpm is beyond 150% of the pump rated flow (" + Math.round(num(pump.ratedGPM) * 1.5) + " gpm).", notes: [] };
       } else {
         var sup = SC.check(Object.assign({}, common, { demandGpm: q, demandPsi: 1 }));
@@ -525,7 +528,7 @@
     var sp = model.supply || {};
     add("Supply check", "Sprinkler demand vs hydrant test", !!(sp.sprinkler && sp.sprinkler.status === "PASS"), sp.sprinkler ? sp.sprinkler.status + ": " + sp.sprinkler.message : (sp.reason || "not run"));
     add("Supply check", "Elevation entered", !!(sp.sprinkler && sp.sprinkler.elevationApplied), "");
-    add("Supply check", "Pump plus supply covers discharge demand", !!(sp.pump && sp.pump.status === "PASS"), sp.pump ? sp.pump.message : "no pump rating or demand");
+    add("Supply check", "Pump plus supply covers discharge demand", !!(sp.pump && (sp.pump.status === "PASS" || sp.pump.status === "NOT_NEEDED")), sp.pump ? sp.pump.message : "no pump rating or demand");
     return rows;
   }
 
