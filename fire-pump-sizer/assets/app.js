@@ -11,9 +11,9 @@
   const FIREFLOW_HANDOFF_KEY = 'fireToolshed.fireFlowHandoff.v1';
   /** Shared handoff to Fire Tank Sizer */
   const PUMP_HANDOFF_KEY = 'fireToolshed.pumpHandoff.v1';
-  const APP_VERSION = '2.7.3';
+  const APP_VERSION = '2.8.0';
   /** Current service worker cache name; keep in step with CACHE in sw.js. */
-  const SW_CACHE = 'fire-pump-sizer-v10';
+  const SW_CACHE = 'fire-pump-sizer-v12';
   /** NFPA 291 / water-supply curve exponent (matches Flow Test + Sprinkler apps) */
   const SUPPLY_EXPONENT = 1.85;
 
@@ -165,9 +165,13 @@
     }
     banner.classList.remove('hidden');
     const when = data.capturedAt ? new Date(data.capturedAt).toLocaleString() : 'recently';
-    status.textContent =
-      `Fire flow capture ready: ${Math.round(data.flowGpm)} GPM @ 20 psi residual · ${Math.round(data.durationMin || 0)} min · ${Math.round(data.totalGallons || 0).toLocaleString()} gal (${when})`;
-    status.className = 'badge badge-info';
+    status.textContent = (window.PumpRules && PumpRules.fireFlowBanner)
+      ? PumpRules.fireFlowBanner(data, when)
+      : `Fire flow capture ready: ${Math.round(data.flowGpm)} gpm · ${Math.round(data.durationMin || 0)} min (${when})`;
+    const check = window.PumpRules && PumpRules.compareImportedFireFlow
+      ? PumpRules.compareImportedFireFlow(data, window.Nfpa1FireFlow && window.Nfpa1FireFlow.requiredFireFlow)
+      : { checked: false, match: null };
+    status.className = check.checked && !check.match ? 'badge badge-warn' : 'badge badge-info';
   }
 
   /** Import fire flow (gpm @ 20 psi + duration) as pump duty planning point. Residual is at hydrant; add elevation/losses as needed. */
@@ -189,44 +193,42 @@
     if (typeof calculateAll === 'function') calculateAll();
   }
 
-  /** Pump serves both fire flow and sprinkler. Use max flow, max pressure, volume-governing duration. */
+  /** Pump serves both. Capacity is the greater flow. Discharge pressure is the sprinkler pressure, never the hydrant residual. */
   function pumpServesBoth() {
     const ff = readFireFlowHandoff();
     const spr = readSprinklerHandoff();
-    const ffFlow = ff ? Math.round(Number(ff.flowGpm)) : 0;
-    const sprFlow = spr ? Math.round(Number(spr.flowGpm)) : 0;
-    const ffDur = ff ? Math.round(Number(ff.durationMin) || 0) : 0;
-    const sprDur = spr ? Math.round(Number(spr.durationMin) || 0) : 0;
-    const sprPsi = spr ? Number(spr.pressurePsi) || 0 : 0;
-    const ffPsi = 20; // fire flow residual at hydrant
-
-    if (ffFlow <= 0 && sprFlow <= 0) {
+    if ((!ff || !(Number(ff.flowGpm) > 0 || Number(ff.fireFlowGpm) > 0)) && (!spr || !(Number(spr.flowGpm) > 0))) {
       toast('Capture fire flow and sprinkler first.');
       return;
     }
+    const rec = PumpRules.estimatingRecommendation(spr, ff);
+    const decision = PumpRules.pumpDischargePressure({
+      sprinklerPressurePsi: spr && spr.pressurePsi,
+      userPressurePsi: $('systemPressure') && $('systemPressure').value,
+      residualPsi: ff && ff.residualPsi,
+    });
+    const parts = PumpRules.fireFlowParts(ff);
+    const sprDur = spr ? Math.round(Number(spr.durationMin) || 0) : 0;
+    const sprGal = spr ? Math.round(Number(spr.flowGpm) || 0) * sprDur : 0;
+    const ffGal = parts ? (parts.consistent ? parts.gallons : parts.statedGallons) : 0;
+    const useDur = ffGal >= sprGal ? (parts ? parts.durationMin : 0) : sprDur;
 
-    const maxFlow = Math.max(ffFlow, sprFlow);
-    const maxPsi = Math.max(sprPsi, ffPsi);
-    const ffGal = ffFlow * ffDur;
-    const sprGal = sprFlow * sprDur;
-    const useDur = ffGal >= sprGal ? ffDur : sprDur;
-    const flowSrc = sprFlow >= ffFlow ? 'sprinkler' : 'fire flow';
-    const psiSrc = sprPsi >= ffPsi ? 'sprinkler' : 'fire flow';
-    const volSrc = ffGal >= sprGal ? 'fire flow' : 'sprinkler';
-
-    if ($('systemFlow')) { $('systemFlow').value = maxFlow; $('systemFlow').dispatchEvent(new Event('input', {bubbles:true})); }
-    if ($('systemPressure')) { $('systemPressure').value = maxPsi.toFixed(1); $('systemPressure').dispatchEvent(new Event('input', {bubbles:true})); }
+    if ($('systemFlow')) { $('systemFlow').value = rec.capacityFlow; $('systemFlow').dispatchEvent(new Event('input', {bubbles:true})); }
+    if (decision.wrote && $('systemPressure')) {
+      $('systemPressure').value = Number(decision.pressurePsi).toFixed(1);
+      $('systemPressure').dispatchEvent(new Event('input', {bubbles:true}));
+    }
     if ($('systemDuration')) { $('systemDuration').value = useDur || 60; $('systemDuration').dispatchEvent(new Event('input', {bubbles:true})); }
 
     const basis = $('systemDurationBasis');
     if (basis) {
-      basis.textContent =
-        `Pump serves both. Flow ${maxFlow} gpm (${flowSrc}). Pressure ${maxPsi.toFixed(0)} psi (${psiSrc}). ` +
-        `Volume driver: ${volSrc} (${Math.round(Math.max(ffGal, sprGal)).toLocaleString()} gal). ` +
-        `Sprinkler: ${sprFlow} gpm @ ${sprPsi.toFixed(0)} psi × ${sprDur} min. ` +
-        `Fire flow: ${ffFlow} gpm @ ${ffPsi} psi × ${ffDur} min.`;
+      basis.textContent = 'Pump serves both. ' + rec.tankLine + ' ' + (decision.wrote
+        ? 'Pump discharge pressure ' + Number(decision.pressurePsi).toFixed(1) + ' psi (sprinkler). ' + decision.residualNote
+        : decision.prompt);
     }
-    toast(`Pump serves both: ${maxFlow} gpm @ ${maxPsi.toFixed(0)} psi`);
+    toast(decision.wrote
+      ? `Pump serves both: ${rec.capacityFlow} gpm @ ${Number(decision.pressurePsi).toFixed(0)} psi (sprinkler)`
+      : `Pump serves both: ${rec.capacityFlow} gpm. ${decision.prompt}`);
     if (typeof calculateAll === 'function') calculateAll();
     if (typeof updateEstimatingRecommendation === 'function') updateEstimatingRecommendation();
   }
@@ -238,16 +240,22 @@
       updateFireFlowHandoffBanner();
       return;
     }
-    if ($('systemFlow')) $('systemFlow').value = Math.round(Number(data.flowGpm));
-    // Fire flow residual is 20 psi at the hydrant. For pump duty, user still adds elevation + losses.
-    // We set a planning residual of 20 psi and note that elevation/losses are additional.
-    if ($('systemPressure')) $('systemPressure').value = '20.0';
-    if ($('systemDuration')) $('systemDuration').value = Math.round(Number(data.durationMin) || 60);
+    const parts = PumpRules.fireFlowParts(data) || { flowGpm: Math.round(Number(data.flowGpm) || 0), durationMin: Math.round(Number(data.durationMin) || 0) };
+    const spr = readSprinklerHandoff();
+    const decision = PumpRules.pumpDischargePressure({
+      sprinklerPressurePsi: spr && spr.pressurePsi,
+      userPressurePsi: $('systemPressure') && $('systemPressure').value,
+      residualPsi: data.residualPsi,
+    });
+    if ($('systemFlow')) $('systemFlow').value = parts.flowGpm;
+    if ($('systemDuration')) $('systemDuration').value = parts.durationMin || 60;
+    if (decision.wrote && $('systemPressure')) $('systemPressure').value = Number(decision.pressurePsi).toFixed(1);
     if ($('systemDurationBasis')) {
-      $('systemDurationBasis').textContent =
-        'Imported from Fire Flow Calculator (gpm @ 20 psi residual). Add elevation and friction losses for pump discharge pressure.';
+      $('systemDurationBasis').textContent = decision.wrote
+        ? `Imported fire flow ${parts.flowGpm.toLocaleString()} gpm × ${parts.durationMin} min (fire flow). Pump discharge pressure ${Number(decision.pressurePsi).toFixed(1)} psi from sprinkler. ${decision.residualNote}`
+        : `Imported fire flow ${parts.flowGpm.toLocaleString()} gpm × ${parts.durationMin} min (fire flow). ${decision.prompt}`;
     }
-    ['systemFlow', 'systemPressure', 'systemDuration'].forEach((id) => {
+    ['systemFlow', 'systemDuration'].concat(decision.wrote ? ['systemPressure'] : []).forEach((id) => {
       const el = $(id);
       if (!el) return;
       el.style.transition = 'box-shadow 0.3s, border-color 0.3s';
@@ -258,9 +266,14 @@
         el.style.borderColor = '';
       }, 1200);
     });
-    toast(`Imported fire flow: ${Math.round(data.flowGpm)} GPM @ 20 psi residual · ${Math.round(data.durationMin || 0)} min. Add elevation + losses for pump pressure.`);
+    const check = PumpRules.compareImportedFireFlow(data, window.Nfpa1FireFlow && window.Nfpa1FireFlow.requiredFireFlow);
+    const importedNote = decision.wrote
+      ? `Imported fire flow ${parts.flowGpm.toLocaleString()} gpm. Pump pressure kept from sprinkler (${Number(decision.pressurePsi).toFixed(1)} psi).`
+      : decision.prompt;
+    toast(check.checked && !check.match ? importedNote + ' ' + check.message : importedNote);
     updateFireFlowHandoffBanner();
     updateEstimatingRecommendation();
+    if (typeof calculateAll === 'function') calculateAll();
   }
 
   const STANDARD_PUMP_GPM = [250, 300, 400, 450, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000];
@@ -285,38 +298,23 @@
     }
     host.classList.remove('hidden');
 
-    const sprFlow = spr ? Math.round(Number(spr.flowGpm)) : 0;
-    const sprPsi = spr ? Number(spr.pressurePsi) || 0 : 0;
-    const sprDur = spr ? Math.round(Number(spr.durationMin) || 0) : 0;
-    const ffFlow = ff ? Math.round(Number(ff.flowGpm)) : 0;
-    const ffDur = ff ? Math.round(Number(ff.durationMin) || 0) : 0;
-    const ffGal = ff ? Math.round(Number(ff.totalGallons) || ffFlow * ffDur) : 0;
-
-    // Governing: higher flow drives pump capacity; higher pressure drives rated head
-    const govFlow = Math.max(sprFlow, ffFlow);
-    const govPsi = Math.max(sprPsi, 20); // fire flow residual is 20 psi at hydrant; sprinkler usually higher
-    const govSource = sprFlow >= ffFlow ? 'sprinkler' : 'fire flow';
-
-    // For estimating, size pump so 100% rated meets governing flow
-    // (operating past 100% reduces pressure; 150% is only 65% of rated)
-    const recGpm = nextStandardGpm(govFlow);
-    // Rated pressure should cover the higher pressure need with a small planning margin
-    const recPsi = Math.ceil((govPsi + 5) / 5) * 5;
-
-    // Tank volume from governing flow × its duration (use the demand that produces more gallons)
-    const sprGal = sprFlow * sprDur;
-    const tankGal = Math.max(sprGal, ffGal);
-    const tankSource = sprGal >= ffGal ? 'sprinkler' : 'fire flow';
-    const tankDur = tankSource === 'sprinkler' ? sprDur : ffDur;
-
+    const rec = PumpRules.estimatingRecommendation(spr, ff);
+    const check = PumpRules.compareImportedFireFlow(ff, window.Nfpa1FireFlow && window.Nfpa1FireFlow.requiredFireFlow);
+    const recGpm = nextStandardGpm(rec.capacityFlow);
     const lines = [];
     lines.push('<strong>Estimating recommendation</strong> (planning only — verify with full hydraulics and manufacturer curve)');
     lines.push('<ul style="margin:0.4rem 0 0;padding-left:1.2rem">');
-    if (spr) lines.push(`<li>Sprinkler demand: ${sprFlow.toLocaleString()} gpm @ ${sprPsi.toFixed(0)} psi · ${sprDur} min</li>`);
-    if (ff) lines.push(`<li>Fire flow demand: ${ffFlow.toLocaleString()} gpm @ 20 psi residual · ${ffDur} min · ${ffGal.toLocaleString()} gal</li>`);
-    lines.push(`<li><strong>Governing for pump capacity:</strong> ${govSource} (${govFlow.toLocaleString()} gpm)</li>`);
-    lines.push(`<li><strong>Suggested pump:</strong> ${recGpm.toLocaleString()} gpm @ ${recPsi} psi rated (next standard size ≥ governing flow; pressure covers the higher demand + ~5 psi planning margin)</li>`);
-    lines.push(`<li><strong>Suggested tank volume:</strong> ${tankGal.toLocaleString()} gal from ${tankSource} (${govFlow.toLocaleString()} gpm is not the tank driver if the other demand runs longer). Open Tank Sizer and import the governing demand.</li>`);
+    rec.lines.forEach((line) => lines.push(`<li>${line}</li>`));
+    rec.warnings.forEach((line) => lines.push(`<li><strong>${line}</strong></li>`));
+    if (check.checked && !check.match) lines.push(`<li><strong>${check.message}</strong></li>`);
+    lines.push(`<li><strong>Governing for pump capacity:</strong> ${rec.capacitySource} (${rec.capacityFlow.toLocaleString()} gpm)</li>`);
+    if (rec.pressure.wrote) {
+      const recPsi = Math.ceil((Number(rec.pressure.pressurePsi) + 5) / 5) * 5;
+      lines.push(`<li><strong>Suggested pump:</strong> ${recGpm.toLocaleString()} gpm @ ${recPsi} psi rated. Pressure is the sprinkler discharge (${Number(rec.pressure.pressurePsi).toFixed(0)} psi) plus about 5 psi. ${rec.pressure.residualNote}</li>`);
+    } else {
+      lines.push(`<li><strong>Suggested pump flow:</strong> ${recGpm.toLocaleString()} gpm (next standard size). ${rec.pressure.prompt}</li>`);
+    }
+    lines.push(`<li><strong>${rec.tankLine}</strong> Open Tank Sizer and import the governing demand.</li>`);
     lines.push('</ul>');
     lines.push('<p class="tiny" style="margin:0.4rem 0 0">The test-points table below checks a <em>proposed</em> pump against the current system demand. If system demand flow exceeds 150% of rated, or pressure at that flow falls below the required discharge pressure, the proposed pump is undersized.</p>');
 
@@ -1899,12 +1897,12 @@
       'Fire Pump Sizer — Help / Input Guide',
       `
       <p><strong>Purpose:</strong> Preliminary fire pump duty, driver, curve check, and room plan from system demand and optional hydrant test. <strong>Path:</strong> Flow Test → Sprinkler Estimator → <b>Fire Pump Sizer</b> → Tank Sizer.</p>
-      <p><strong>Save Report</strong> downloads HTML + JSON. <strong>Copy Results</strong> copies text summary.</p>
+      <p><strong>Print / Save PDF</strong> opens a standalone report (project, logo, inputs, sprinkler and fire-flow captures, governing demand, pump rating, NFPA 20-2022 §6.2 test points, curve, driver, room plan, and code notes). It checks every input and flags anything missing or not yet run. Pump discharge pressure on that report is the sprinkler capture or the System Demand Pressure you entered. The hydrant residual, including the fire-flow 20 psi residual, is not the discharge demand. <strong>Save Report</strong> downloads HTML + JSON. <strong>Copy Results</strong> copies a text summary. The <a href="../water-supply-summary/">Complete Water Supply Summary</a> gathers every saved step in the chain.</p>
 
       <h3 style="margin:1rem 0 0.35rem;font-size:0.95rem;color:#1e3a8a">Primary duty</h3>
       <ul style="margin:0;padding-left:1.15rem">
         <li><strong>Required Flow at Pump:</strong> System demand GPM (from hydraulics or Sprinkler Estimator).</li>
-        <li><strong>System Demand Pressure:</strong> Required pressure at pump discharge (psi).</li>
+        <li><strong>System Demand Pressure:</strong> Required pressure at pump discharge (psi). Import Fire Flow does not write the 20 psi hydrant residual here. That residual is a hydrant reference. Discharge pressure comes from Import Sprinkler Demand, or you enter it.</li>
         <li><strong>Duration Required:</strong> Minutes of water supply (for documentation / tank path). Imported with sprinkler capture.</li>
         <li><strong>Import Sprinkler Demand:</strong> Loads last Capture for Pump Sizer handoff (flow, pressure, duration, hydrant test, N^1.85 available PSI / supply status).</li>
         <li><strong>Capture for Tank:</strong> Saves flow × duration to Fire Tank Sizer (or Capture &amp; Open Tank).</li>

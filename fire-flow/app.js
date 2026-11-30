@@ -1,11 +1,11 @@
 /**
- * Fire Flow Calculator v1.2.0
+ * Fire Flow Calculator v1.2.1
  * NFPA 1 sprinkler reduction lives in shared/nfpa1-fire-flow.js.
  */
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.2.0";
+  var APP_VERSION = "1.2.1";
 
   function calcHydrants(flow) {
     if (flow <= 1000) return 1;
@@ -107,34 +107,32 @@
 
   function captureForWaterPath() {
     var out = calculate();
-    var gpm = out && out.supply ? out.supply.supplyGpm : out && out.gpm;
-    var minutes = out && out.supply ? out.supply.durationMin : out && Math.round(out.hours * 60);
-    var gallons = out && out.supply ? out.supply.supplyGal : out && out.gallons;
-    if (!(out && out.ok && gpm > 0)) {
+    if (!(out && out.ok && out.gpm > 0)) {
       alert(out && out.error ? out.error : "No valid fire flow to capture.");
       return;
     }
-    var payload = {
-      source: "fire-flow",
-      version: APP_VERSION,
-      flowGpm: Math.round(gpm),
-      durationMin: Math.round(minutes),
-      durationHours: out.hours,
-      totalGallons: Math.round(gallons),
-      residualPsi: 20,
-      hydrantCount: out.hydrants,
-      maxPerHydrant: 1250,
-      codeBasis: document.getElementById("basis").value,
-      edition: out.edition,
-      ahjMayModify: !!out.ahjMayModify,
-      capturedAt: new Date().toISOString(),
-      notes: out.notes || [],
-    };
+    var payload = window.Nfpa1FireFlow && window.Nfpa1FireFlow.capturePayload
+      ? window.Nfpa1FireFlow.capturePayload(out, readInput(), {
+          version: APP_VERSION,
+          hydrantCount: out.hydrants,
+          maxPerHydrant: 1250,
+          codeBasis: document.getElementById("basis").value,
+          capturedAt: new Date().toISOString(),
+        })
+      : null;
+    if (!payload) {
+      alert("Could not build the fire-flow capture.");
+      return;
+    }
     try {
       localStorage.setItem(FIREFLOW_HANDOFF_KEY, JSON.stringify(payload));
+      var supplyNote = payload.supplyGpm > payload.fireFlowGpm
+        ? "\nSupply rate " + payload.supplyGpm.toLocaleString() + " gpm is the greater demand, not this fire-flow volume."
+        : "";
       alert("Fire flow captured for Pump Sizer and Tank Sizer.\n" +
-        payload.flowGpm.toLocaleString() + " gpm · " + payload.durationMin + " min · " +
-        payload.totalGallons.toLocaleString() + " gal" +
+        payload.fireFlowGpm.toLocaleString() + " gpm at " + payload.residualPsi + " psi residual · " +
+        payload.fireFlowDurationMin + " min · " + payload.fireFlowGallons.toLocaleString() + " gal (fire flow)" +
+        supplyNote +
         (out.ahjMayModify ? "\nAHJ may modify." : ""));
       if (window.FireToolshedShell && typeof window.FireToolshedShell.refresh === "function") {
         window.FireToolshedShell.refresh();

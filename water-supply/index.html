@@ -66,6 +66,15 @@
 
     <div class="wps-hub-grid" id="hubCards" aria-label="Water path tools"></div>
 
+    <div class="hub-points" id="completeSummary">
+      <strong>Complete Water Supply Summary</strong>
+      <p style="margin:0.35rem 0 0.5rem">
+        End of the path. One printable report from everything this browser has saved: flow test, fire flow, sprinkler or an imported hydraulic calc, hydrant loop, pump, and tank.
+        The supply is the greater demand, not the sum. Pump discharge pressure is the sprinkler capture or the pressure you entered, never the hydrant residual.
+      </p>
+      <p style="margin:0"><a href="../water-supply-summary/">Open the Complete Water Supply Summary →</a></p>
+    </div>
+
     <div class="hub-points">
       <strong>How the light shell works</strong>
       <ul>
@@ -83,7 +92,7 @@
     </p>
   </main>
 
-  <script src="../shared/water-path-shell.js?v=6"></script>
+  <script src="../shared/water-path-shell.js?v=8"></script>
   <script>
     (function () {
       var shell = window.FireToolshedShell;

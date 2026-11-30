@@ -470,6 +470,17 @@
             '">Capture from Pump</a>'
         );
       }
+      btns.push(
+        '<a class="wps-btn wps-btn-primary" href="' +
+          escapeAttr(joinBase(opts.base, "water-supply-summary/")) +
+          '">Complete summary</a>'
+      );
+    } else if (opts.step === "mainsizer") {
+      btns.push(
+        '<a class="wps-btn wps-btn-primary" href="' +
+          escapeAttr(joinBase(opts.base, "water-supply-summary/")) +
+          '">Complete summary</a>'
+      );
     } else if (opts.step === "hub") {
       btns.push(
         '<a class="wps-btn wps-btn-primary" href="' +
@@ -580,6 +591,9 @@
       '<a href="' +
       escapeAttr(joinBase(opts.base, "water-supply/")) +
       '">Path hub</a>' +
+      '<a href="' +
+      escapeAttr(joinBase(opts.base, "water-supply-summary/")) +
+      '">Complete summary</a>' +
       "</div>" +
       "</div>" +
       projectRowHtml(project.projectName) +

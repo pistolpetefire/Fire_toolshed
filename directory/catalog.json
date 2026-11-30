@@ -278,6 +278,29 @@
       }
     },
     {
+      "id": "water-supply-summary",
+      "name": "Complete Water Supply Summary",
+      "description": "Printable end-of-path report from saved flow test, fire flow, sprinkler, hydrant loop, pump, and tank work. Greater of the demands, not the sum. Charts and the loop schematic stay on the printout.",
+      "url": "./water-supply-summary/",
+      "task": "Prepare a report",
+      "disciplines": [
+        "Water supply, pumps & tanks"
+      ],
+      "keywords": [
+        "water",
+        "summary",
+        "report",
+        "pump",
+        "tank",
+        "fire flow"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      }
+    },
+    {
       "id": "water-supply",
       "name": "Combined Water Supply Path",
       "description": "Chain flow test \u2192 fire flow \u2192 sprinkler demand \u2192 pump \u2192 tank \u2192 service line. Tools share captures and work alone. Combined, separate, or adequate-supply modes.",
@@ -370,7 +393,7 @@
     {
       "id": "fire-pump-sizer",
       "name": "Fire Pump Sizer",
-      "description": "Import sprinkler duty (flow, pressure, duration). NFPA 20 / UFC preliminary pump, driver, curve, and room sizing.",
+      "description": "Import sprinkler duty (flow, pressure, duration). NFPA 20 / UFC preliminary pump, driver, curve, and room sizing, with a standalone Print / Save PDF report.",
       "url": "./fire-pump-sizer/",
       "task": "Calculate",
       "disciplines": [
