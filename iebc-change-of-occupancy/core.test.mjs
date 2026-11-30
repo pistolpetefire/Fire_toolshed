@@ -451,3 +451,18 @@ test('808.1 medical gas: triggers only for an added portion at Level 2', () => {
   assert.equal(m({medicalGasAdded: false}), 'NOT_TRIGGERED');
   assert.equal(m({}), 'UNRESOLVED');
 });
+
+test('Chapter 11 additions: 1101.4, 1102.1, 1103.2 exceptions, 1103.3 flood kinds', () => {
+  const A = (o, id) => evaluate({edition: '2021', addition: true, alteration: false, repair: false, historic: false, occGroup: 'E', ...o}).additionProvisions.find(p => p.id === id).status;
+  assert.equal(A({additionClassroomsSmall: true}, 'ad-1101-4'), 'TRIGGERED');
+  assert.equal(A({additionClassroomsSmall: false}, 'ad-1101-4'), 'NOT_TRIGGERED');
+  assert.equal(A({heightExceedsIBC: true}, 'ad-1102-1'), 'TRIGGERED');
+  assert.equal(A({additionIndependent: false, existingLateralDCWithin10: true}, 'ad-1103-2'), 'EXEMPT');
+  assert.equal(A({additionIndependent: false, smallResidentialLightFrame: true}, 'ad-1103-2'), 'EXEMPT');
+  const fl = o => A({floodAdditionArea: true, ...o}, 'ad-1103-3');
+  assert.equal(fl({floodAdditionKind: 'Vertical addition', floodAdditionSubstantial: false}), 'NOT_TRIGGERED');
+  assert.equal(fl({floodAdditionKind: 'Vertical addition', floodAdditionSubstantial: true}), 'TRIGGERED');
+  assert.equal(fl({floodAdditionKind: 'Horizontal addition, not interconnected', floodAdditionSubstantial: false}), 'TRIGGERED');
+  assert.equal(fl({floodAdditionKind: 'Vertical addition'}), 'UNRESOLVED');
+  assert.equal(A({floodAdditionArea: false}, 'ad-1103-3'), 'NOT_TRIGGERED');
+});
