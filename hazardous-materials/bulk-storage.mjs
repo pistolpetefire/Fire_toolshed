@@ -8,3 +8,6 @@ export async function loadPdf(sha256){const db=await database();return new Promi
 export async function storePages(sha256,pages){const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('pages','readwrite');tx.objectStore('pages').put(pages,sha256);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 export async function loadPages(sha256){const db=await database();return new Promise((resolve,reject)=>{const r=db.transaction('pages').objectStore('pages').get(sha256);r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});}
 export async function storageEstimate(){return navigator.storage?.estimate?await navigator.storage.estimate():{};}
+
+/** Deletes the whole local workspace (state, PDFs and page text) for this tool. */
+export async function clearAll(){try{(await database()).close();}catch{}opening=null;await new Promise((res,rej)=>{const r=indexedDB.deleteDatabase(DB_NAME);r.onsuccess=r.onerror=r.onblocked=()=>res();});}
