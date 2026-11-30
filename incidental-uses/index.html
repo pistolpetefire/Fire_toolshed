@@ -12,7 +12,11 @@
 <p>Pick a room type from Table 509.1 (furnace, boiler, refrigerant machinery, laundry, waste and linen, storage, laboratories and more) and this tells you whether the row applies, the required separation or sprinkler protection for your edition, and whether what you provide meets it. It also checks the 10 percent area limit. The 2021 and 2024 tables differ for Group I-2 and ambulatory care rooms, and the tool follows the edition you choose. Works with no AI and no network.</p>
 <p class="badges"><span class="pill">No AI required</span><span class="pill">2021 or 2024 IBC</span><span class="pill">Blank = unknown, never no</span></p></section>
 <div id="form"></div>
-<section class="panel"><h2>Result</h2>
+<section class="panel"><h2>All rooms at once</h2>
+<p>Run the <a href="../occupant-egress/">Occupant Load &amp; Egress</a> tool first, then press the first button: its room list and the building's occupancy group and sprinkler setting come over with nothing retyped. Each room name (for example "Boiler room", "Laundry") is matched to a Table 509.1 row; names that do not match are marked "needs facts", never "not incidental". You can also import a room schedule CSV (columns such as Name, Use, Area, Rating, Sprinklered). You get one table: which rooms need rated construction, which need sprinklers, and which need more facts.</p>
+<div class="actions"><button id="from-egress" type="button">Use the Occupant Load room list</button><label class="file">Import room schedule CSV<input id="import-rooms" type="file" accept=".csv,text/csv"></label><button id="add-room" type="button">Add room</button><button id="export-rooms" type="button">Export results CSV</button></div>
+<div id="rooms"></div><div id="room-results" aria-live="polite"></div></section>
+<section class="panel"><h2>One room in detail</h2>
 <div class="actions"><button id="load-example">Load example</button><label class="file">Import H-Class Assigner JSON<input id="import-assigner" type="file" accept=".json"></label><label class="file">Open saved JSON<input id="import-saved" type="file" accept=".json"></label><button id="export-json">Export JSON</button><button id="print">Print</button><button id="clear">Clear</button></div>
 <p class="lookup">Related: <a href="../fire-resistance-ratings/">Fire-Resistance Ratings</a> and <a href="../height-area/">Height &amp; Area Calculator</a>.</p>
 <div id="results" aria-live="polite"></div></section>

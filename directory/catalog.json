@@ -221,7 +221,7 @@
     {
       "id": "incidental-uses",
       "name": "Incidental Uses (IBC 509)",
-      "description": "Check a furnace, boiler, refrigerant, laundry, waste, storage or laboratory room against IBC Table 509.1 (choose 2021 or 2024): does it apply, what separation or sprinklers are required, does what you provide meet it, and the 10 percent area limit. No AI required.",
+      "description": "Take the room list from the Occupant Load tool (or a room schedule CSV) and find which rooms are incidental uses under IBC Table 509.1 (choose 2021 or 2024): rated construction or sprinklers required, whether what you provide meets it, and the 10 percent area limit. No AI required.",
       "url": "./incidental-uses/",
       "task": "Calculate",
       "disciplines": [

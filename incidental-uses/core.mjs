@@ -72,7 +72,57 @@ export function evaluate(input = {}) {
   } else if (i.use === 'hydrogen') {
     add('inc-509-4', '509.4, Table 509.1', 'Required separation and protection', active === false ? false : null, 'Choose the occupancy group to read the hydrogen fuel gas room row: 1 hour in Group B, F, M, S and U; 2 hours in Group A, E, I and R.');
   }
+  out.requirement = requirementOf(opts, P[0].status);
   for (const p of P) out.summary[{APPLIES: 'applies', UNRESOLVED: 'unresolved', EXEMPT: 'exempt', DOES_NOT_APPLY: 'doesNotApply'}[p.status]]++;
   out.caveat = 'Text is a short paraphrase of the IBC, not the code. Read each section. The code official decides compliance.';
   return out;
+}
+
+// What the table asks for this row: rated construction and sprinklers, each REQUIRED, OPTIONAL (the table gives a choice), NOT_REQUIRED or UNKNOWN.
+function requirementOf(opts, status) {
+  if (status === 'DOES_NOT_APPLY') return {rated: 'NOT_REQUIRED', sprinkler: 'NOT_REQUIRED', text: 'Not an incidental use here.'};
+  if (status !== 'APPLIES' || !opts) return {rated: 'UNKNOWN', sprinkler: 'UNKNOWN', text: status === 'UNRESOLVED' ? 'Needs facts.' : 'Not decided here.'};
+  const rated = opts.every(o => o.h > 0) ? 'REQUIRED' : 'OPTIONAL';
+  const need = o => o.s || o.h === 0, sprinkler = opts.every(need) ? 'REQUIRED' : opts.some(need) ? 'OPTIONAL' : 'NOT_REQUIRED';
+  return {rated, sprinkler, text: opts.map(optText).join('; or ')};
+}
+// Short names so a room schedule's "Use" column can match without retyping.
+const ALIASES = {furnace: ['furnace', 'furnace room'], boiler: ['boiler', 'boiler room'], refrigerant: ['refrigerant machinery room', 'refrigerant machinery', 'machinery room'], hydrogen: ['hydrogen fuel gas room', 'hydrogen room'],
+  incinerator: ['incinerator', 'incinerator room'], paint: ['paint shop'], labE: ['lab e', 'laboratory group e', 'vocational shop', 'lab', 'laboratory'], labI2: ['lab i-2', 'laboratory group i-2'], labAmb: ['lab ambulatory', 'laboratory ambulatory'],
+  laundry: ['laundry', 'laundry room'], laundryI2: ['laundry i-2', 'laundry room i-2'], padded: ['padded cell', 'padded room'], plantI2: ['physical plant', 'maintenance shop'],
+  wasteAmbI2: ['waste and linen', 'linen collection', 'soiled linen'], wasteOther: ['waste room', 'trash room', 'waste collection', 'linen room'], storeAmbI2: ['storage', 'storage room'], electrical: ['electrical', 'transformer', 'electrical room']};
+const norm = t => String(t || '').toLowerCase().replace(/[^a-z0-9. -]+/g, ' ').replace(/\s+/g, ' ').trim();
+export function matchUse(text) {
+  const t = norm(text); if (!t) return null;
+  const hit = ROWS.find(r => r.k.toLowerCase() === t || norm(r.row) === t) || ROWS.find(r => (ALIASES[r.k] || []).includes(t));
+  return hit ? hit.k : null;
+}
+// A whole room list in one pass. building = {edition, occupancy, ambulatory, storyAreaSqft, notGroupH, ...} defaults; each room can override.
+export function evaluateRooms(building = {}, rooms = []) {
+  const out = {edition: editionLabel(EDITIONS.includes(String(building.edition)) ? building.edition : null), errors: [], rooms: [], totals: {rated: 0, ratedOrSprinkler: 0, sprinklerOnly: 0, none: 0, unresolved: 0}};
+  if (!EDITIONS.includes(String(building.edition))) { out.errors.push('Choose the IBC edition (2021 or 2024).'); return out; }
+  for (const room of rooms) {
+    const m = {...building, ...room}; let use = ROWS.some(r => r.k === room.use) ? room.use : matchUse(room.use);
+    use = refine(use, room.use, m);
+    const label = room.name || room.number || `Room ${out.rooms.length + 1}`;
+    if (!use) { out.rooms.push({room: label, use: room.use || '', status: 'UNRESOLVED', rated: 'UNKNOWN', sprinkler: 'UNKNOWN', text: room.use ? 'Room use not matched to a Table 509.1 row. Name the row, or it is not an incidental use.' : 'No room use given.', provisions: []}); out.totals.unresolved++; continue; }
+    const r = evaluate({...building, ...room, use});
+    if (r.errors.length) { out.rooms.push({room: label, use, status: 'UNRESOLVED', rated: 'UNKNOWN', sprinkler: 'UNKNOWN', text: r.errors.join(' '), provisions: []}); out.totals.unresolved++; continue; }
+    const q = r.requirement, p4 = r.provisions.find(p => p.id === 'inc-509-4'), p3 = r.provisions.find(p => p.id === 'inc-509-3');
+    const status = r.provisions[0].status, findings = r.provisions.map(p => p.finding).filter(Boolean);
+    const t = out.totals;
+    if (status === 'UNRESOLVED' || status === 'EXEMPT') t.unresolved++; else if (status === 'DOES_NOT_APPLY') t.none++;
+    else if (q.rated === 'REQUIRED') t.rated++; else if (q.rated === 'OPTIONAL' && q.sprinkler !== 'NOT_REQUIRED') t.ratedOrSprinkler++; else t.unresolved++;
+    out.rooms.push({room: label, use, status, rated: q.rated, sprinkler: q.sprinkler, text: q.text, findings, provided: p4 ? p4.exceptions.map(e => e.state) : [], areaLimit: p3 ? p3.status : null, provisions: r.provisions});
+  }
+  return out;
+}
+
+// Several rows cover one room name and are told apart by occupancy (laundry in I-2, waste rooms, laboratories). Pick the row the building's facts select.
+function refine(use, typed, m) {
+  const occ = m.occupancy || null, amb = tri(m.ambulatory);
+  if (use === 'laundry' && occ === 'I-2') return 'laundryI2';
+  if (use === 'wasteOther' || use === 'wasteAmbI2') return occ === 'I-2' || amb === true ? 'wasteAmbI2' : amb === false ? 'wasteOther' : use;
+  if (use === 'labE' && ['lab', 'laboratory'].includes(norm(typed))) return occ === 'E' ? 'labE' : occ === 'I-2' ? 'labI2' : amb === true ? 'labAmb' : occ ? null : use;
+  return use;
 }

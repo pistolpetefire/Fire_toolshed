@@ -61,3 +61,22 @@ test('paint shop: 2 hours, or 1 hour and sprinklers', () => {
 });
 test('sprinkler-only option brings the smoke-resisting enclosure rule', () => assert.equal(P(evaluate(ex()), 'inc-509-4-2').status, 'APPLIES'));
 test('electrical installations are sent to NFPA 70, never decided', () => assert.equal(P(evaluate({edition: '2024', use: 'electrical'}), 'inc-509-1').status, 'UNRESOLVED'));
+import {evaluateRooms, matchUse} from './core.mjs';
+test('room names match Table 509.1 rows without retyping', () => {
+  assert.equal(matchUse('Boiler Room'), 'boiler'); assert.equal(matchUse('LAUNDRY'), 'laundry'); assert.equal(matchUse('Conference'), null); assert.equal(matchUse(''), null);
+});
+test('room list: one result per room, unmatched names need facts, never not-incidental', () => {
+  const o = evaluateRooms({edition: '2024', occupancy: 'B', ambulatory: false, storyAreaSqft: 10000, roomSprinklered: false}, [
+    {name: '1', use: 'Refrigerant machinery room', roomAreaSqft: 200}, {name: '2', use: 'Laundry', roomAreaSqft: 80}, {name: '3', use: 'Conference'}, {name: '4', use: 'Incinerator', hoursProvided: 2}]);
+  assert.equal(o.rooms.length, 4);
+  assert.deepEqual(o.rooms.map(r => r.status), ['APPLIES', 'DOES_NOT_APPLY', 'UNRESOLVED', 'APPLIES']);
+  assert.equal(o.rooms[0].rated, 'OPTIONAL'); assert.equal(o.rooms[3].rated, 'REQUIRED'); assert.equal(o.rooms[3].sprinkler, 'REQUIRED');
+  assert.equal(o.totals.unresolved, 1); assert.equal(o.totals.none, 1);
+});
+test('room list: I-2 laundry uses the stricter I-2 row; waste room row follows occupancy', () => {
+  const o = evaluateRooms({edition: '2024', occupancy: 'I-2', ambulatory: false}, [{use: 'Laundry', roomAreaSqft: 150}, {use: 'Soiled linen', wasteCuFt: 12}]);
+  assert.equal(o.rooms[0].sprinkler, 'REQUIRED'); assert.equal(o.rooms[1].sprinkler, 'REQUIRED');
+  const b = evaluateRooms({edition: '2024', occupancy: 'B', ambulatory: false}, [{use: 'Trash room', roomAreaSqft: 150}]);
+  assert.equal(b.rooms[0].rated, 'OPTIONAL');
+});
+test('room list needs an edition', () => assert.ok(evaluateRooms({}, [{use: 'boiler'}]).errors.length));
