@@ -29,6 +29,7 @@
     tankState: "fireTankSizer.v1",
     tankHandoff: "fireToolshed.tankHandoff.v1",
     supplyBasis: "fireToolshed.supplyBasis.v1",
+    serviceLine: "fireToolshed.serviceLineHandoff.v1",
   };
 
   var BASIS = {
@@ -385,7 +386,7 @@
     return [
       "Fire Flow Calculator saves a capture only. The construction type, area, and table overrides on that form are not in storage unless they were captured.",
       "Sprinkler System Estimator saves the form. The calculated duty used by the rest of the chain is the capture. If Capture was not clicked, this summary can show the saved inputs but not that calculated duty.",
-      "Main Sizer (Loop / Service Line) does not save its length, C-factor, or sized result. Main and lead-in sizes on this summary come from Hydrant Loop Sizer when that project is saved.",
+      "Service Line Sizer saves its sized result when a known demand is used, and the loop result comes from Hydrant Loop Sizer. Neither saves its full geometry. Main and lead-in sizes on this summary come from Hydrant Loop Sizer when that project is saved.",
       "Hydrant Loop Sizer site-map and photo attachments are not stored.",
       "The Fire Pump Sizer room plan is drawn in that app and prints on its own report. The plan geometry is not stored for this summary.",
       "A pump discharge pressure equal to the fire-flow hydrant residual is omitted. Enter the sprinkler or hydraulic discharge pressure on Fire Pump Sizer.",
@@ -415,9 +416,11 @@
     var tanks = extras.tanks || (typeof window !== "undefined" ? window.TankOptions : null);
     var basisSaved = readJson(storage, KEYS.supplyBasis);
     var SCk = extras.supply || (typeof window !== "undefined" ? window.SupplyCheck : null) || tryRequireSupply();
-    var supply = supplyChecks(flowH, basisSaved, sprinkler, fireflow, pumpS, gov, discharge, SCk);
+    var svcH = readJson(storage, KEYS.serviceLine);
+    var supply = supplyChecks(flowH, basisSaved, sprinkler, fireflow, pumpS, gov, discharge, SCk, svcH);
     return {
       supply: supply,
+      serviceLine: svcH,
       version: VERSION,
       pathMode: (storage && storage.getItem && storage.getItem(KEYS.pathMode)) || "",
       cover: {
@@ -463,7 +466,7 @@
   }
 
   /** Supply and pump checks. Pass/fail only when every input it needs is saved; otherwise UNRESOLVED with the reason. */
-  function supplyChecks(flowH, basis, sprinkler, fireflow, pump, gov, discharge, SC) {
+  function supplyChecks(flowH, basis, sprinkler, fireflow, pump, gov, discharge, SC, svc) {
     var out = { sprinkler: null, fireflow: null, pump: null, basis: basis || {} };
     if (!SC) return out;
     var test = flowH ? { staticPsi: num(flowH.staticPressure), residualPsi: num(flowH.residualPressure), flowGpm: num(flowH.flowAtResidual) } : null;
@@ -473,7 +476,12 @@
     }
     var b = basis || {};
     function val(v) { var n = num(v); return v === "" || v == null ? null : n; }
-    var common = { test: test, testElevFt: val(b.testElevFt), riserElevFt: val(b.riserElevFt), marginPct: val(b.marginPct), leadInLossPsi: val(b.leadInLossPsi) };
+    var sl = svc && num(svc.lossExElevationPsi) >= 0 && svc.lossExElevationPsi !== null && svc.lossExElevationPsi !== undefined ? svc : null;
+    var loss = val(b.leadInLossPsi);
+    var lossSource = loss != null ? "entered on Sprinkler Calc Import" : null;
+    if (loss == null && sl) { loss = num(sl.lossExElevationPsi); lossSource = "Service Line Sizer (lead-in and riser friction, backflow and valve loss; elevation is not repeated)"; }
+    out.leadInLossSource = lossSource;
+    var common = { test: test, testElevFt: val(b.testElevFt), riserElevFt: val(b.riserElevFt), marginPct: val(b.marginPct), leadInLossPsi: loss };
     if (sprinkler && num(sprinkler.flowGpm) > 0 && num(sprinkler.pressurePsi) > 0) {
       out.sprinkler = SC.check(Object.assign({}, common, { demandGpm: num(sprinkler.flowGpm), demandPsi: num(sprinkler.pressurePsi) }));
     }
@@ -522,6 +530,7 @@
     add("Hydrant loop", "Saved project with a result", !!(model.loopReport && model.loopReport.ran), model.loop ? (model.loopReport.ran ? "result" : "saved, not yet a result") : "");
     add("Pump", "Rating", !!(model.pumpState && num(model.pumpState.ratedGPM) > 0 && num(model.pumpState.ratedPSI) > 0), "");
     add("Pump", "Discharge demand", model.discharge.psi != null, model.discharge.source);
+    add("Lead-in", "Service Line Sizer result", !!(model.serviceLine && model.serviceLine.leadInIn), model.serviceLine ? model.serviceLine.leadInIn + " in" : "");
     add("Tank", "Saved project", !!model.tankState, "");
     add("Tank", "Volume", !!(model.tankMath && model.tankMath.requiredShellGal), model.tankMath ? String(model.tankMath.requiredShellGal) : "");
     add("Tank", "Selection and pad", !!(model.tankPick && model.tankPick.diaFt), model.tankPick ? model.tankPick.source : "");
@@ -577,7 +586,7 @@
         step: "Fire Pump Sizer",
         basis: "NFPA 20-2022 §6.2" + (pump.ufcMode ? " · UFC 3-600-01" : ""),
         input: "Discharge " + (g.dischargePsi != null ? g.dischargePsi + " psi (" + g.dischargeSource + ")" : "not shown") + ". Form flow " + (pump.systemFlow || "—") + " gpm.",
-        result: num(pump.ratedGPM) > 0 ? (round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi. Churn " + churn + " psi. 150% flow " + round0(num(pump.ratedGPM) * 1.5) + " gpm @ " + round1(num(pump.ratedPSI) * 0.65) + " psi.") : "Rating not saved",
+        result: (model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "Not required: the hydrant supply covers the demand. Any pump rating saved on Fire Pump Sizer is optional and is not used." : num(pump.ratedGPM) > 0 ? (round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi. Churn " + churn + " psi. 150% flow " + round0(num(pump.ratedGPM) * 1.5) + " gpm @ " + round1(num(pump.ratedPSI) * 0.65) + " psi.") : "Rating not saved",
       },
       {
         step: "Fire Tank Sizer",
@@ -611,6 +620,11 @@
     "@media print{body{background:#fff}.no-print{display:none!important}.sheet{border:0;padding:0;margin:0 0 0.6rem}svg,table,.glance div{overflow:visible}svg{max-width:100%;height:auto}}",
   ].join("");
 
+  function serviceLineHtml(sl) {
+    if (!sl || !sl.leadInIn) return "<p class=\"flag\">Service Line Sizer has no saved result with a known demand. Open it and use Toolshed demand to save the lead-in size.</p>";
+    return "<p><strong>Lead-in " + esc(sl.leadInIn) + " in.</strong> at " + round1(num(sl.leadFps)) + " ft/s, riser " + esc(sl.riserIn) + " in. at " + round1(num(sl.riserFps)) + " ft/s, backflow " + esc(sl.bfpIn) + " in. (provisional). Lead-in " + esc(sl.leadLengthFt) + " ft. Friction lead-in / riser " + round1(num(sl.leadFrictionPsi)) + " / " + round1(num(sl.riserFrictionPsi)) + " psi, backflow " + round1(num(sl.bfpLossPsi)) + " psi, valves " + round1(num(sl.valveLossPsi)) + " psi. Source: Service Line Sizer (" + esc(sl.status) + ").</p>";
+  }
+
   function supplySection(model) {
     var sp = model.supply || {};
     function row(label, r) {
@@ -627,7 +641,7 @@
       (rows ? "<table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>" + rows + "</tbody></table>"
             : "<p class=\"flag\">" + esc(sp.reason || "Not run: needs a saved flow test and a sprinkler demand.") + "</p>") +
       notes.map(function (n) { return "<p class=\"flag\">" + esc(n) + "</p>"; }).join("") +
-      "<p class=\"meta\">Elevations and margin come from Sprinkler Calc Import. The margin is a project policy, not a code figure.</p></section>";
+      (sp.leadInLossSource ? "<p class=\"meta\">Lead-in loss deducted: " + esc(sp.leadInLossSource) + ".</p>" : "") + "<p class=\"meta\">Elevations and margin come from Sprinkler Calc Import. The margin is a project policy, not a code figure.</p></section>";
   }
 
   function buildHtml(model, logoHtml) {
@@ -640,7 +654,7 @@
     var glance = [
       ["Governing flow", g.flowGpm != null ? g.flowGpm.toLocaleString() + " gpm" : "Not run"],
       ["Discharge demand", g.dischargePsi != null ? g.dischargePsi + " psi" : "Not entered"],
-      ["Pump rating", num(pump.ratedGPM) > 0 ? round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi" : "Not run"],
+      ["Pump rating", (model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "Not required (supply covers demand)" : num(pump.ratedGPM) > 0 ? round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi" : "Not run"],
       ["Tank shell", model.tankMath && model.tankMath.requiredShellGal ? model.tankMath.requiredShellGal.toLocaleString() + " gal" : "Not run"],
       ["Main", model.loopReport.resultSize ? model.loopReport.resultSize + " in." : (model.loopReport.loopSize ? model.loopReport.loopSize + " in. saved" : "Not run")],
     ];
@@ -699,15 +713,15 @@
       "<p>Sprinkler " + (g.sprinklerGpm != null ? g.sprinklerGpm + " gpm @ " + (g.sprinklerPsi != null ? g.sprinklerPsi + " psi discharge" : "pressure not saved") : "not captured") +
       ". Fire flow " + (g.fireFlowGpm != null ? g.fireFlowGpm + " gpm @ " + (g.fireFlowResidualPsi || 20) + " psi hydrant residual" : "not captured") +
       ". Pump discharge demand " + (g.dischargePsi != null ? g.dischargePsi + " psi" : "not shown") + ".</p></section>" +
-      "<section class=\"sheet\"><h2>Pump rating and test points</h2>" + curveSvg(pump, demandFlow, g.dischargePsi) +
-      "<p>" + (num(pump.ratedGPM) > 0 ? ("Rated " + round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi. Churn " + (num(pump.churnPSIIn) > 0 ? round1(num(pump.churnPSIIn)) + " psi entered" : round1(num(pump.ratedPSI) * 1.4) + " psi at the NFPA 20-2022 §6.2 limit") + ". 100% is the rating. 150% flow is " + round0(num(pump.ratedGPM) * 1.5) + " gpm at " + round1(num(pump.ratedPSI) * 0.65) + " psi.") : "Pump rating has not been saved.") + "</p>" +
+      "<section class=\"sheet\"><h2>Pump rating and test points</h2>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "<p class=\"meta\">Not required by the supply check, so no pump curve is drawn. An optional pump would be sized on Fire Pump Sizer.</p>" : curveSvg(pump, demandFlow, g.dischargePsi)) +
+      "<p>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "Optional pump rating saved on Fire Pump Sizer (not used): " : "") + (num(pump.ratedGPM) > 0 ? ("Rated " + round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi. Churn " + (num(pump.churnPSIIn) > 0 ? round1(num(pump.churnPSIIn)) + " psi entered" : round1(num(pump.ratedPSI) * 1.4) + " psi at the NFPA 20-2022 §6.2 limit") + ". 100% is the rating. 150% flow is " + round0(num(pump.ratedGPM) * 1.5) + " gpm at " + round1(num(pump.ratedPSI) * 0.65) + " psi.") : "Pump rating has not been saved.") + "</p>" +
       (model.discharge.notes || []).map(function (n) { return "<p class=\"flag\">" + esc(n) + "</p>"; }).join("") +
       "</section>" +
       "<section class=\"sheet\"><h2>Tank volume, shell, selection, and pad</h2><p>" + tankLine + "</p><p>" + pickLine + "</p>" +
       "<p class=\"meta\">Allowances are the tank sizer's planning safety percent and the unusable-water percent. Code basis on the tank report is NFPA 22-2023.</p></section>" +
       "<section class=\"sheet\"><h2>Mains, lead-ins, and velocities</h2>" +
       (vel ? "<ul>" + vel + "</ul>" : "<p class=\"flag\">" + esc((model.loopReport.errors && model.loopReport.errors[0]) || "Hydrant Loop Sizer has not been run.") + "</p>") +
-      "<p class=\"meta\">" + esc(model.loopReport.basis || "") + " " + esc(model.loopReport.edition || "") + ". Main Sizer does not keep its own sizes.</p></section>" +
+      "<p class=\"meta\">" + esc(model.loopReport.basis || "") + " " + esc(model.loopReport.edition || "") + ".</p>" + serviceLineHtml(model.serviceLine) + "</section>" +
       "<section class=\"sheet\"><h2>Site map or schematic</h2>" + diagram + "</section>" +
       "<section class=\"sheet\"><h2>What this summary cannot show</h2><ul>" + model.gaps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
       "<p class=\"meta\">Open each tool to change inputs. Print / Save PDF uses this page alone.</p></section>" +

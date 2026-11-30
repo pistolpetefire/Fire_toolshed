@@ -61,10 +61,11 @@ let current = null;
 function update() {
   if (!parsed) return;
   const r = resolve(parsed, choice);
+  const svc = get('fireToolshed.serviceLineHandoff.v1');
   const saved = flowTest();
   const calcT = parsed.test ? { staticPsi: parsed.test.staticPsi, residualPsi: parsed.test.residualPsi, flowGpm: parsed.test.flowGpm, label: 'Flow test as entered in the calc report', source: 'Third-party calc report' } : null;
   const ft = saved || calcT;
-  const supply = r.ready ? SC.check({ test: ft, demandGpm: r.vals.flow, demandPsi: r.vals.pressure, testElevFt: numOrNull(basis.testElevFt), riserElevFt: numOrNull(basis.riserElevFt), marginPct: numOrNull(basis.marginPct), leadInLossPsi: numOrNull(basis.leadInLossPsi) }) : null;
+  const supply = r.ready ? SC.check({ test: ft, demandGpm: r.vals.flow, demandPsi: r.vals.pressure, testElevFt: numOrNull(basis.testElevFt), riserElevFt: numOrNull(basis.riserElevFt), marginPct: numOrNull(basis.marginPct), leadInLossPsi: numOrNull(basis.leadInLossPsi) ?? (svc && svc.lossExElevationPsi >= 0 ? svc.lossExElevationPsi : null) }) : null;
   current = { r, ft, supply };
   let h = '';
   if (!r.ready) h += `<div class="big UNRESOLVED">Not ready: ${r.problems.map(esc).join(' ')}</div>`;

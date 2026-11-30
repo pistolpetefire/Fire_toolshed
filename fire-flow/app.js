@@ -185,6 +185,17 @@
         },
       });
     }
+    try {
+      var sh = JSON.parse(localStorage.getItem("fireToolshed.sprinklerHandoff.v1") || "null");
+      var g = document.getElementById("sprDemandGpm"), m = document.getElementById("sprDemandMin");
+      if (sh && +sh.flowGpm > 0 && g && m && !g.value && !m.value) {
+        g.value = Math.round(+sh.flowGpm);
+        if (+sh.durationMin > 0) m.value = Math.round(+sh.durationMin);
+        var note = document.createElement("small");
+        note.textContent = "Filled from the saved sprinkler demand (" + (sh.source === "third-party-calc" ? "third-party calc import" : "Sprinkler System Estimator") + "). Clear both boxes to ignore it.";
+        g.parentNode.appendChild(note);
+      }
+    } catch (e) { /* storage unavailable */ }
     if (window.FireToolshedShell) {
       window.FireToolshedShell.mount({ step: "fireflow", base: ".." });
     }
