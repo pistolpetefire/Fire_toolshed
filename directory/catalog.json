@@ -192,6 +192,32 @@
       "skill": "skills/dod-mass-notification/SKILL.md"
     },
     {
+      "id": "h-occupancy-requirements",
+      "name": "Group H Requirements (IBC 415)",
+      "description": "Once a building is Group H, list what IBC Section 415 requires (choose the 2021 or 2024 edition): sprinklers, emergency alarms, setbacks, the Table 415.6.5 detached building test, Table 508.4 separation and special provisions. No AI required.",
+      "url": "./h-occupancy-requirements/",
+      "task": "Calculate",
+      "disciplines": [
+        "Hazardous materials",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "IBC 415",
+        "Group H",
+        "hazardous materials",
+        "detached building",
+        "Table 508.4",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/h-occupancy-requirements/SKILL.md"
+    },
+    {
       "id": "fire-alarm-features",
       "name": "Fire Alarm System Features",
       "description": "Once a fire alarm system is required, list what the 2024 IFC Section 907 asks of it: fire safety function detectors, manual boxes, audible and visible notification, voice systems, zoning, monitoring, testing. No AI required.",
