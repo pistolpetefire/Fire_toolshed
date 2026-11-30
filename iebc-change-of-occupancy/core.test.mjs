@@ -352,3 +352,24 @@ test('Section 1203 historic fire safety relief (from ICC screenshots)', () => {
   assert.equal(H({historicCannotConformHazard: true}, 'hf-1203-12').status, 'TRIGGERED');
   assert.equal(H({historicCannotConformHazard: true, altLifeSafetyApproved: true}, 'hf-1203-12').status, 'EXEMPT');
 });
+
+test('Section 906.2 to 906.7 and 907.1 (from ICC screenshots)', () => {
+  const S = (o, id) => L3(evaluate(lvl3(o)), id).status;
+  assert.equal(S({substantialStructural: true}, 'l3-lateral'), 'TRIGGERED');
+  assert.equal(S({substantialStructural: true, lowestStoryOnly: true}, 'l3-lateral'), 'EXEMPT');
+  assert.equal(S({substantialStructural: true, groupRSmallLightFrame: true}, 'l3-lateral'), 'EXEMPT');
+  assert.equal(S({substantialStructural: false}, 'l3-lateral'), 'NOT_TRIGGERED');
+  assert.equal(S({sdc: 'F'}, 'l3-906-3'), 'TRIGGERED');
+  assert.equal(S({sdc: 'E'}, 'l3-906-3'), 'NOT_TRIGGERED');
+  assert.equal(S({sdc: 'C'}, 'l3-906-4'), 'NOT_TRIGGERED');
+  assert.equal(S({sdc: 'D', concreteMasonryFlexibleDiaphragm: true}, 'l3-906-4'), 'TRIGGERED');
+  assert.equal(S({sdc: 'D', concreteMasonryFlexibleDiaphragm: true, structEvalDemonstrates: true}, 'l3-906-4'), 'EXEMPT');
+  assert.equal(S({sdc: 'C', urmBearingWalls: true}, 'l3-906-5'), 'TRIGGERED');
+  assert.equal(S({sdc: 'B', urmBearingWalls: true}, 'l3-906-5'), 'NOT_TRIGGERED');
+  assert.equal(S({sdc: 'C', urmParapets: true}, 'l3-906-6'), 'TRIGGERED');
+  assert.equal(S({sdc: 'C', urmPartitions: true}, 'l3-906-7'), 'TRIGGERED');
+  assert.equal(S({urmPartitions: true}, 'l3-906-7'), 'UNRESOLVED');
+  assert.equal(S({}, 'l3-907-1'), 'TRIGGERED');
+  assert.equal(S({}, 'l3-901-2'), 'TRIGGERED');
+  assert.ok(evaluate({edition: '2021', sdc: 'G'}).errors.length);
+});

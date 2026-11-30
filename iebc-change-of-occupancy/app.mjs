@@ -8,6 +8,7 @@ function field(f) {
   const id = 'f-' + f.k; const wrap = el('label', {}, f.label);
   let inp;
   if (f.t === 'tri') { inp = el('select', {id}, ...[['', 'Unknown'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => { const o = el('option', {value: v}, t); return o; })); inp.value = state[f.k] === true ? 'yes' : state[f.k] === false ? 'no' : ''; }
+  else if (f.t === 'choice') { inp = el('select', {id}, el('option', {value: ''}, 'Unknown'), ...f.options.map(o => el('option', {value: o}, o))); inp.value = state[f.k] || ''; }
   else if (f.t === 'group') { inp = el('select', {id}, el('option', {value: ''}, 'Unknown'), el('option', {value: 'R-4'}, 'R-4 (condition not known)'), ...GROUPS.map(g => el('option', {value: g}, 'Group ' + (GROUP_LABEL[g] || g)))); inp.value = state[f.k] || ''; }
   else { inp = el('input', {id, type: 'number', min: '0', step: 'any'}); inp.value = state[f.k] ?? ''; }
   inp.addEventListener('input', () => { const v = inp.value; state[f.k] = f.t === 'tri' ? (v === 'yes' ? true : v === 'no' ? false : null) : f.t === 'num' ? (v === '' ? null : +v) : (v || null); render(); });

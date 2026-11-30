@@ -51,6 +51,7 @@ export function evaluate(input = {}) {
   const i = input, errors = [];
   if (i.edition && String(i.edition) !== EDITION) return {edition: i.edition, errors: [`Only the ${EDITION} IEBC is loaded.`], chapters: [], provisions: [], notEvaluated: NOT_EVALUATED};
   const w = num(i.workAreaSf), b = num(i.buildingAreaSf);
+  if (i.sdc != null && i.sdc !== '' && !'ABCDEF'.includes(String(i.sdc))) errors.push('Seismic Design Category must be A to F.');
   if (w != null && w < 0) errors.push('Work area cannot be negative.');
   if (b != null && b <= 0) errors.push('Building area must be greater than zero.');
   if (w != null && b != null && b > 0 && w > b) errors.push('Work area is larger than the building area; check the numbers.');
@@ -335,8 +336,21 @@ export function evaluate(input = {}) {
   l3('l3-signs', '905.3', 'Level 3: exit signs', lv3, 'Means of egress from the highest work area floor to the floor of exit discharge has exit signs per the IBC.');
   l3('l3-twoway', '905.4', 'Level 3: two-way communication (new in 2021)', all3([lv3, tri(i.elevatorService)]), 'In buildings with elevator service, provide a two-way communication system where IBC 1009.8 requires it (that IBC test is not evaluated).');
   const ss = tri(i.substantialStructural);
-  l3('l3-lateral', '906.2', 'Level 3: lateral load-resisting system', all3([lv3, ss]), 'With a substantial structural alteration, the lateral system of the altered building is shown to satisfy IBC 1609 and 1613; reduced seismic forces are permitted. Exception 1 (Group R, five or fewer dwelling or sleeping units, conventional light-frame) was seen only in part; read the section.',
-    {exceptions: [{text: 'Exceptions to 906.2, read the section', state: 'REVIEW'}]});
+  const sdcV = i.sdc == null || i.sdc === '' ? null : String(i.sdc), sdcN = sdcV == null ? null : 'ABCDEF'.indexOf(sdcV);
+  const sdcGE = k => sdcN == null || sdcN < 0 ? null : sdcN >= 'ABCDEF'.indexOf(k);
+  const evalOk = tri(i.structEvalDemonstrates);
+  const lateralEx = any3([tri(i.groupRSmallLightFrame), tri(i.lowestStoryOnly)]);
+  const lat = all3([lv3, ss]);
+  l3('l3-lateral', '906.2', 'Level 3: lateral load-resisting system', lateralEx === true && lat === true ? false : lat, 'With a substantial structural alteration, the lateral system of the altered building is shown to satisfy IBC 1609 and 1613; reduced seismic forces are permitted. Exceptions: Group R with five or fewer dwelling or sleeping units used solely for residential purposes that are altered by conventional light-frame IBC methods or the IRC; or where the alteration involves only the lowest story, in which case only the lateral components in and below that story need comply.',
+    {exceptions: [ex('Group R, five or fewer units, conventional light-frame or IRC', tri(i.groupRSmallLightFrame)), ex('Only the lowest story altered (components in and below it comply)', tri(i.lowestStoryOnly))]});
+  if (lateralEx === true && lat === true) levelProvisions[levelProvisions.length - 1].status = 'EXEMPT';
+  const lx = (id, section, title, t, detail, extra = {}) => { const {exemptWhen, ...rest} = extra; let status = st(t); if (status === 'TRIGGERED' && exemptWhen === true) status = 'EXEMPT'; levelProvisions.push({id, section, title, status, detail, ...rest}); };
+  lx('l3-906-3', '906.3', 'Level 3: Seismic Design Category F', all3([lv3, sdcGE('F')]), 'In Seismic Design Category F, the structure of the altered building meets IBC Sections 1609 and 1613. Reduced seismic forces are permitted.');
+  lx('l3-906-4', '906.4', 'Level 3: anchorage for concrete and masonry buildings', all3([lv3, sdcGE('D'), tri(i.concreteMasonryFlexibleDiaphragm)]), 'In Seismic Design Category D, E or F with concrete or reinforced masonry walls and a flexible roof diaphragm, the work includes wall anchors at the roof line of all subject buildings and at the floor lines of unreinforced masonry buildings, unless an evaluation demonstrates that existing wall anchorage complies. Reduced seismic forces are permitted.', {exemptWhen: evalOk, exceptions: [ex('Evaluation demonstrates compliance of existing wall anchorage', evalOk)]});
+  lx('l3-906-5', '906.5', 'Level 3: anchorage for unreinforced masonry walls', all3([lv3, sdcGE('C'), tri(i.urmBearingWalls)]), 'In Seismic Design Category C, D, E or F with unreinforced masonry bearing walls, the work includes wall anchors at the roof line, unless an evaluation demonstrates that existing wall anchorage complies. Reduced seismic forces are permitted.', {exemptWhen: evalOk, exceptions: [ex('Evaluation demonstrates compliance of existing wall anchorage', evalOk)]});
+  lx('l3-906-6', '906.6', 'Level 3: bracing for unreinforced masonry parapets', all3([lv3, sdcGE('C'), tri(i.urmParapets)]), 'Unreinforced masonry parapets in buildings in Seismic Design Category C, D, E or F get bracing as needed to resist the reduced IBC-level seismic forces per Section 304.3, unless an evaluation demonstrates compliance. Reduced seismic forces are permitted.', {exemptWhen: evalOk, exceptions: [ex('Evaluation demonstrates compliance', evalOk)]});
+  lx('l3-906-7', '906.7', 'Level 3: anchorage of unreinforced masonry partitions', all3([lv3, sdcGE('C'), tri(i.urmPartitions)]), 'In Seismic Design Category C, D, E or F, unreinforced masonry partitions and nonstructural walls in the work area and next to egress paths from it are anchored, removed or altered to resist out-of-plane seismic forces, unless an evaluation demonstrates compliance. Reduced seismic forces are permitted.', {exemptWhen: evalOk, exceptions: [ex('Evaluation demonstrates compliance', evalOk)]});
+  lx('l3-907-1', '907.1', 'Level 3: energy conservation', lv3, 'Level 3 alterations do not require the entire building to comply with the IECC or IRC energy requirements. The alterations themselves conform to the IECC or IRC energy requirements as they relate to new construction only.');
   for (const p of provisions) if (p.forceStatus && coo.applies !== false) p.status = p.forceStatus;
   for (const p of provisions) {
     if (!(p.section.startsWith('1011') || p.id === 'routes') || coo.applies === false) continue;
