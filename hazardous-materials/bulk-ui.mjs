@@ -1,3 +1,4 @@
+import {clientCopy} from './client-copy.mjs';
 import {hardenOwnerWorkbook} from './owner-validation.mjs';
 import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs';
 import {loadWorkspace,persistWorkspace,storePdf,loadPdf,storePages,loadPages,storageEstimate} from './bulk-storage.mjs';
@@ -5,6 +6,7 @@ import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bul
 import {setExtractedPages} from './bulk-core.mjs';
 import {validate as validateAssessment} from './core.mjs';
 import {xlsxBytes} from './xlsx.mjs';
+import {clientCopy} from './client-copy.mjs';
 import {processAll} from './bulk-auto.mjs';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let w,storedRevision=null,saveChain=Promise.resolve(),busy=false,cancelled=false,sourcePage=0,productPage=0,inventoryPage=0,selectedSource='',segments=[],activeSourcePages=[],selectedProduct='',selected=new Set(),inventoryFile=null,inventoryRows=[],inventoryFingerprint='',inventoryName='',inventoryOverrides={},inventoryPreview=null,analysisPreview=null;
@@ -78,6 +80,7 @@ function drawInventoryPreview(){const p=inventoryPreview;if(!p)return;const bad=
  $('#inventory-preview').querySelectorAll('[data-inventory-match]').forEach(s=>s.onchange=()=>{inventoryOverrides[s.dataset.inventoryMatch]=s.value;rebuildInventoryPreview();});$('#preview-prev').onclick=()=>{previewPage--;drawInventoryPreview();};$('#preview-next').onclick=()=>{previewPage++;drawInventoryPreview();};$('#apply-inventory').onclick=guarded(async()=>{if(!$('#confirm-inventory').checked)throw Error('Review and confirm the inventory preview first.');w=applyInventory(w,p);await save();$('#inventory-preview').innerHTML='';$('#inventory-mapping').innerHTML='';inventoryPreview=null;render();message('Owner inventory saved with before/after history. Hazard analysis was preserved. Missing prior rows were retained.');});
 }
 $('#assessment-export').onclick=()=>download(JSON.stringify(assessmentFromWorkspace(w),null,2),'Bulk_SDS_Assessment.json','application/json');
+$('#client-copy').onclick=guarded(async()=>{const c=clientCopy(w);if(!c.included)throw Error('No product is ready for a client copy yet. Run Process everything first.');download(xlsxBytes(null,c.sheets),'Client_SDS_Summary.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');$('#client-held').innerHTML='<div class="editor"><h3>Client copy exported</h3><p><strong>'+c.included+'</strong> products are in the client file. <strong>'+c.held.length+'</strong> are held back for your review and are not in it'+(c.held.length?':':'.')+'</p>'+(c.held.length?table(['Product','Why held back'],c.held.map(h=>[esc(h.material),esc(h.why)])):'')+'</div>';});
 $('#assessment-excel').onclick=guarded(async()=>{const m=assessmentFromWorkspace(w);validateAssessment(m);download(xlsxBytes(m),'Bulk_SDS_Assessment.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');});
 $('#json-backup').onclick=()=>download(JSON.stringify(w,null,2),'Bulk_SDS_Workspace.json','application/json');
 $('#backup').onclick=guarded(async()=>{const size=w.sources.reduce((n,s)=>n+s.bytes,0);if(size>500*1024*1024)throw Error('This workspace contains more than 500 MiB of PDFs. Export workspace JSON and smaller selected AI batches with their originals; retain the original owner ZIPs separately. A single browser ZIP backup would require excessive memory.');await saveChain;download(await archiveWithPdfs(w,w,{loadPdf,loadPages,includeText:true}),'Bulk_SDS_Complete_Backup.zip','application/zip');message('Complete backup exported, including original source PDFs. Keep the owner’s original delivery as well.');});
