@@ -16,7 +16,7 @@
       <div>
         <p class="eyebrow">Fire Toolshed · Life safety</p>
         <h1>Occupant Load &amp; Egress Capacity</h1>
-        <p class="version" id="appVersion">Version 1.9.0</p>
+        <p class="version" id="appVersion">Version 1.10.0</p>
         <p class="lead" id="headerLead">
           Choose a code path, then calculate <strong>occupant load</strong>, <strong>egress capacity</strong>, and travel-distance checks.
         </p>
@@ -110,6 +110,10 @@
             <div class="field" id="floridaField" hidden>
               <label for="floridaOn"><input id="floridaOn" type="checkbox" checked /> Florida project: apply the Florida amendments</label>
               <span class="sub">Lists the Florida amendments that touch egress for the edition chosen.</span>
+            </div>
+            <div class="field" id="ufcField" hidden>
+              <label for="ufcOn"><input id="ufcOn" type="checkbox" /> DoD facility: add the UFC 3-600-01 Table 10-1 supplemental factors</label>
+              <span class="sub">UFC 3-600-01 section 10-3: occupant load follows NFPA 101 except the uses in Table 10-1, which use the UFC factors. The UFC also caps any space or facility at 1 person per 7 sq ft net or the egress capacity, whichever is less.</span>
             </div>
             <div class="field" id="voiceAlarmField">
               <label for="voiceAlarm">Emergency voice/alarm communication (IBC 907.5.2.2)</label>
@@ -285,7 +289,7 @@
   <script src="../shared/report-logo.js"></script>
   <script type="module" src="../shared/atrium-egress-bridge.mjs"></script>
   <script src="./assets/egress-rules.js?v=1.7.0"></script>
-  <script src="./assets/florida-edits.js?v=1.9.0"></script>
-  <script src="./assets/app.js?v=1.9.0"></script>
+  <script src="./assets/florida-edits.js?v=1.10.0"></script>
+  <script src="./assets/app.js?v=1.10.0"></script>
 <aside class="noprint" style="padding:12px 20px;text-align:center;font:14px system-ui"><a href="../peer-review/" target="_blank" rel="noopener">Use this result in a Peer Review Case ↗</a></aside></body>
 </html>

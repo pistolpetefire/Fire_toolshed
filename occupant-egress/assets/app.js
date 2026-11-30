@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.9.0";
+  var APP_VERSION = "1.10.0";
   var STORAGE_KEY = "occupantEgress.v1";
 
   /** Shared egress component types */
@@ -129,6 +129,29 @@
     { id: "storage_other", label: "Storage use: in occupancies other than storage and mercantile (500 gross)", factor: 500, basis: "gross" },
   ];
 
+  /** UFC 3-600-01 (Change 6, 2021) Table 10-1 Supplemental Occupant Load Factors. For DoD facilities these apply in place of
+   *  NFPA 101 for these uses. The 2026 UFS 3-600-01 (informational only) lists tornado shelters at 5 net; the UFC itself says 7 net. */
+  var UFC_LOAD_USES = [
+    { id: "ufc_waiting", label: "UFC: waiting spaces other than theaters/assembly where people enter when seats are not available (15 net)", factor: 15, basis: "net", ufc: true },
+    { id: "ufc_gallery", label: "UFC: exhibit galleries, museums (30 net)", factor: 30, basis: "net", ufc: true },
+    { id: "ufc_court", label: "UFC: courtrooms, hearing rooms, other than fixed seating (40 net)", factor: 40, basis: "net", ufc: true },
+    { id: "ufc_conference", label: "UFC: conference rooms with tables and chairs (15 net)", factor: 15, basis: "net", ufc: true },
+    { id: "ufc_shelter", label: "UFC: community shelters, shelter in place (20 net)", factor: 20, basis: "net", ufc: true },
+    { id: "ufc_tornado", label: "UFC: community shelters for tornado (7 net)", factor: 7, basis: "net", ufc: true },
+    { id: "ufc_tennis", label: "UFC: indoor tennis courts (50 gross)", factor: 50, basis: "gross", ufc: true },
+    { id: "ufc_squash", label: "UFC: squash, racquetball (4 per court: enter the count)", factor: 0, basis: "fixed", ufc: true },
+    { id: "ufc_locker", label: "UFC: locker rooms (50 gross, or the maximum anticipated number if higher)", factor: 50, basis: "gross", ufc: true },
+    { id: "ufc_bowling", label: "UFC: bowling centers (5 per lane plus 7 net for other areas: enter the count)", factor: 0, basis: "fixed", ufc: true },
+    { id: "ufc_dorm", label: "UFC: dormitories, bunks (50 gross)", factor: 50, basis: "gross", ufc: true },
+    { id: "ufc_mech", label: "UFC: mechanical, electrical, other equipment spaces (500 gross)", factor: 500, basis: "gross", ufc: true },
+    { id: "ufc_it", label: "UFC: IT equipment rooms, telecommunications rooms (300 gross)", factor: 300, basis: "gross", ufc: true },
+    { id: "ufc_mfg", label: "UFC: manufacturing areas (200 gross)", factor: 200, basis: "gross", ufc: true },
+    { id: "ufc_parking", label: "UFC: parking garages (200 gross)", factor: 200, basis: "gross", ufc: true },
+    { id: "ufc_telecom", label: "UFC: telecommunications buildings, standalone (500 gross)", factor: 500, basis: "gross", ufc: true },
+    { id: "ufc_hangar", label: "UFC: aircraft hangars, storage and servicing areas (500 gross)", factor: 500, basis: "gross", ufc: true },
+    { id: "ufc_magazine", label: "UFC: magazines and bunkers (maximum anticipated number of personnel: enter the count)", factor: 0, basis: "fixed", ufc: true },
+  ];
+
   /** Table 7.3.1.2 is the same in NFPA 101-2021 and -2024 (checked row by row on both). Rows from the earlier simplified
    *  list that map one-to-one keep their space; the others cannot be placed without a decision and are cleared. */
   var NFPA_USE_RENAME = { assembly_chairs: "assembly_concentrated", assembly_tables: "assembly_less", health_care: "hc_inpatient", mercantile_street: "mercantile_street" };
@@ -237,6 +260,7 @@
 
   function loadUses() {
     var p = currentPath();
+    if (p && p.id === "nfpa101" && state.ufc) return UFC_LOAD_USES.concat(p.loadUses);
     return p ? p.loadUses : IBC_LOAD_USES;
   }
 
@@ -271,6 +295,7 @@
       codePath: null,
       nfpaEdition: "",
       florida: true,
+      ufc: false,
       projectName: "",
       buildingArea: "",
       sprinklered: "yes",
@@ -359,6 +384,10 @@
 
   function spaceOl(sp) {
     var fixed = num(sp.fixedOl, 0);
+    if (sp.useId === "ufc_locker") {
+      var la = num(sp.areaSf, 0);
+      return round0(Math.max(fixed, la > 0 ? la / 50 : 0));
+    }
     if (fixed > 0) return round0(fixed);
     var use = loadFactor(sp.useId);
     if (!use.factor || use.basis === "fixed") return 0;
@@ -813,13 +842,21 @@
     var isN = !!(p && p.id === "nfpa101");
     if ($("editionField")) $("editionField").hidden = !isN;
     if ($("floridaField")) $("floridaField").hidden = !isN;
+    if ($("ufcField")) $("ufcField").hidden = !isN;
     if ($("editionSub") && isN) {
       var sugg = window.FloridaEdits ? window.FloridaEdits.suggestEdition(new Date()) : "2021";
       $("editionSub").textContent = (state.nfpaEdition ? "Chosen by you." : "Suggested from today's date (" + sugg + "). Change it to match the permit.") +
         " The NFPA 101 load factors and travel limits below are the app's simplified set, not yet checked against the " + nfpaEdition() + " text.";
     }
     var fl = floridaModel(m);
-    if ($("floridaBox")) $("floridaBox").innerHTML = floridaHtml(fl, false) + (state.useNotes && state.useNotes.length ? '<div class="callout warn"><strong>Uses changed with the Table 7.3.1.2 update:</strong><ul class="notes">' + state.useNotes.map(function (n) { return "<li>" + escapeHtml(n) + "</li>"; }).join("") + "</ul></div>" : "");
+    var ufcWarn = "";
+    if (state.ufc && p && p.id === "nfpa101") {
+      var over = state.spaces.filter(function (sp) { var ar = num(sp.areaSf, 0); return ar > 0 && spaceOl(sp) > ar / 7 + 1e-9; });
+      ufcWarn = '<div class="callout info"><strong>DoD facility (UFC 3-600-01 Table 10-1 factors in use).</strong> UFC 10-3 caps a space or facility at 1 person per 7 sq ft net or the egress capacity, whichever is less.' +
+        (over.length ? '<br><strong>Over the 1 per 7 sq ft cap:</strong> ' + over.map(function (sp) { return escapeHtml(sp.name || "A space") + " (" + spaceOl(sp) + " persons in " + sp.areaSf + " sq ft)"; }).join("; ") + ". Use the lower number or confirm the area is not net floor space." : "") +
+        "<br>Source: UFC 3-600-01 Change 6 (kept in the Toolshed code library). The 2026 UFS 3-600-01 is informational and lists tornado shelters at 5 net; the UFC says 7 net." + "</div>";
+    }
+    if ($("floridaBox")) $("floridaBox").innerHTML = ufcWarn + floridaHtml(fl, false) + (state.useNotes && state.useNotes.length ? '<div class="callout warn"><strong>Uses changed with the Table 7.3.1.2 update:</strong><ul class="notes">' + state.useNotes.map(function (n) { return "<li>" + escapeHtml(n) + "</li>"; }).join("") + "</ul></div>" : "");
 
     if ($("sprinklerHint") && p) {
       $("sprinklerHint").textContent = m.factors.label || p.widthNote(state.sprinklered === "yes");
@@ -1053,6 +1090,7 @@
     state.i3Condition = ($("i3Condition") && $("i3Condition").value) || "";
     if ($("nfpaEdition") && $("nfpaEdition").value) state.nfpaEdition = $("nfpaEdition").value;
     if ($("floridaOn")) state.florida = !!$("floridaOn").checked;
+    if ($("ufcOn")) state.ufc = !!$("ufcOn").checked;
   }
 
   function writeFormMeta() {
@@ -1067,6 +1105,7 @@
     if ($("deadEndActual")) $("deadEndActual").value = state.deadEndActual;
     if ($("nfpaEdition")) $("nfpaEdition").value = nfpaEdition();
     if ($("floridaOn")) $("floridaOn").checked = state.florida !== false;
+    if ($("ufcOn")) $("ufcOn").checked = !!state.ufc;
     if ($("i2Condition")) $("i2Condition").value = state.i2Condition || "";
     if ($("i2NonPatient")) $("i2NonPatient").checked = !!state.i2NonPatient;
     if ($("i3Condition")) $("i3Condition").value = state.i3Condition || "";
@@ -1286,7 +1325,7 @@
       });
     $("btnChangePath") && $("btnChangePath").addEventListener("click", changePath);
 
-    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual", "nfpaEdition", "floridaOn"].forEach(
+    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual", "nfpaEdition", "floridaOn", "ufcOn"].forEach(
       function (id) {
         var el = $(id);
         if (!el) return;
