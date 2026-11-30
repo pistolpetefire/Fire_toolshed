@@ -133,3 +133,33 @@ export function evaluate(input = {}) {
   return out;
 }
 export const EXAMPLE_INPUT = {edition: '2024', h1: false, h2: true, h3: false, h4: false, h5: false, sprinklered: true, occAE: false, occI134: false, occI2: false, occR: false, occF2S2U: false, occBFMS1: true, storage: true, rank34Transport: false, perimeterExteriorPct: 40, exLiquidOpen500: false, exLiquidClosed1000: false, exSprayBooth: false, setbackFt: 45, h2AreaSqft: 1500, explosiveMaterials: false, expl_maq: false, expl14c_tons: 0, ox4_maq: false, unstDet_maq: false, ox3_tons: 0, ox2_tons: 0, opDet_maq: false, opI_maq: false, opII_tons: 0, opIII_tons: 0, un3_tons: 0, un3_cf: 0, un2_tons: 0, un2_cf: 0, wr3_tons: 0, wr2_tons: 0, pyroGas_cf: 0, multipleHazards: false, waterReactives: false, floorMaterials: false, tanksInBuilding: false, lpg: false, dryCleaning: false, gasRooms: false, corrosiveToxicStorage: false, highlyToxicOpen: false};
+
+// Carry an H-Class Assigner result (schema fireToolshed.hClassAssignment.v1) into this tool so nothing is retyped.
+// Fills only what the assessment settles; everything else stays blank (unknown) for the user to answer.
+export function fromAssignment(r) {
+  const fields = {}, filled = [];
+  const set = (k, v, why) => { fields[k] = v; filled.push({k, why}); };
+  if (!r || r.schema !== 'fireToolshed.hClassAssignment.v1' || !Array.isArray(r.areas) || !r.summary) return {error: 'This is not an H-Class Assigner result file.', fields, filled};
+  const p = r.project || {}, complete = r.summary.unresolved === 0 && r.areas.length > 0;
+  if (EDITIONS.includes(String(p.edition))) set('edition', String(p.edition), 'edition in the assessment');
+  if (typeof p.sprinklered === 'boolean') set('sprinklered', p.sprinklered, 'sprinkler setting in the assessment (the MAQ increase condition)');
+  const got = new Set((r.summary.groupsTriggered || []).map(g => String(g).toUpperCase()));
+  for (const n of [1, 2, 3, 4, 5]) {
+    if (got.has('H-' + n)) set('h' + n, true, `Group H-${n} triggered`);
+    else if (complete) set('h' + n, false, `Group H-${n} not triggered, and every control area is fully answered`);
+  }
+  const trig = r.areas.filter(a => a.status === 'GROUP H TRIGGERED');
+  const stor = trig.some(a => (a.groups || []).some(g => g.modes && g.modes.storage && Number(g.modes.storage.qty) > 0));
+  if (stor) set('storage', true, 'a triggered control area has a storage quantity');
+  const rowState = prefix => {
+    const gs = r.areas.flatMap(a => (a.groups || []).filter(g => String(g.key).startsWith(prefix)));
+    if (gs.some(g => g.status === 'FAIL')) return true;
+    return complete && !gs.length ? false : null;
+  };
+  const ex = r.areas.flatMap(a => (a.groups || []).filter(g => /^exp-1\.[1-6]$/.test(g.key)));
+  const exT = ex.some(g => g.status === 'FAIL') ? true : complete && !ex.length ? false : null;
+  if (exT !== null) set('expl_maq', exT, exT ? 'an explosives row is over its maximum allowable quantity' : 'no explosives in the inventory');
+  const oxT = rowState('ox-4');
+  if (oxT !== null) set('ox4_maq', oxT, oxT ? 'a Class 4 oxidizer row is over its maximum allowable quantity' : 'no Class 4 oxidizers in the inventory');
+  return {fields, filled};
+}
