@@ -112,6 +112,33 @@
       "skill": "skills/sprinkler-alarm-triggers/SKILL.md"
     },
     {
+      "id": "fire-areas",
+      "name": "Fire Areas (IBC 901.7, 707.3.10)",
+      "description": "Decide which zones are really separate fire areas using Table 707.3.10 ratings (choose 2021 or 2024), add up the areas of zones that are not, and send the fire areas to the Trigger Finder for sprinkler and alarm triggers. Reads a room schedule with Occupancy and Fire Area columns. No AI required.",
+      "url": "./fire-areas/",
+      "task": "Calculate",
+      "disciplines": [
+        "Fire protection systems",
+        "Code analysis",
+        "Fire protection engineering"
+      ],
+      "keywords": [
+        "fire area",
+        "Table 707.3.10",
+        "IBC 901.7",
+        "sprinkler threshold",
+        "compartmentation",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/fire-areas/SKILL.md"
+    },
+    {
       "id": "iebc-change-of-occupancy",
       "name": "IEBC Work Classification & Change of Occupancy",
       "description": "Classify work as Level 1, 2 or 3, addition, repair or historic under the 2021 IEBC and screen a change of occupancy against Section 1011. No AI required.",

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fire Areas (IBC 901.7 and 707.3.10) | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="../fire-systems-triggers/style.css"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../fire-systems-triggers/">Trigger Finder</a><a href="../occupancy-separations/">Occupancy Separations</a><a href="../incidental-uses/">Incidental Uses</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Code analysis &middot; Fire protection systems &middot; IBC 901.7 and 707.3.10 (2021 or 2024)</span><h1>Fire Areas (2021 or 2024 IBC)</h1>
+<p>Sprinkler and alarm thresholds in Chapter 9 are measured per fire area, and a wall only makes a separate fire area if it has the Table 707.3.10 rating (4 hours for H-1 and H-2, 3 for F-1, H-3 and S-1, 2 for most others, 1 for U; the highest value applies where two occupancies meet). List your zones and the walls and floors between them. This works out which zones are really separate fire areas, their combined areas, and sends them to the Trigger Finder. Works with no AI and no network.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">2021 or 2024 IBC</span><span class="pill">Blank = unknown, never no</span></p></section>
+<div id="form"></div>
+<section class="panel"><h2>Result</h2>
+<div class="actions"><button id="load-example">Load example</button><label class="file">Import room schedule CSV (Occupancy and Fire Area columns)<input id="import-rooms" type="file" accept=".csv,text/csv"></label><label class="file">Import boundaries CSV (Zone A, Zone B, Rating)<input id="import-bounds" type="file" accept=".csv,text/csv"></label><label class="file">Open saved JSON<input id="import-saved" type="file" accept=".json"></label><button id="export-json">Export JSON</button><button id="print">Print</button><button id="clear">Clear</button></div>
+<div id="results" aria-live="polite"></div></section>
+<section class="panel"><h2>Table 707.3.10</h2><div id="table-707"></div></section>
+<section class="panel"><details><summary>How this works and what it does not do</summary><ul><li>Every call is three-valued: yes, no or unknown. A missing rating or group is never treated as "separate".</li><li>Rules were read from the definition of fire area (Section 202), Section 901.7 and Section 707.3.10 with Table 707.3.10 in the 2021 and 2024 IBC with commentary. The table is the same in both. Text on screen is a short paraphrase.</li><li>Two zones joined by a wall under the required rating are one fire area, and their areas add. Fire areas separated only by fire barriers or horizontal assemblies are still one building.</li><li>Not evaluated: wall construction, openings, building separation, and the system triggers themselves (use the Trigger Finder).</li></ul></details></section>
+</main></body></html>
