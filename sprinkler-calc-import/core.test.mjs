@@ -35,9 +35,9 @@ test('static pressure and K-factor / density lines are never taken as demand', (
 });
 
 test('two different totals is AMBIGUOUS, not a guess', () => {
-  const p = parse('Total flow 900 gpm\nTotal flow incl. hose 1150 gpm\nRequired pressure at source 80 psi');
+  const p = parse('Total flow incl. hose 1100 gpm\nSystem demand with hose 1150 gpm\nRequired pressure at source 80 psi');
   assert.equal(p.fields.flow.status, 'AMBIGUOUS');
-  assert.deepEqual(p.fields.flow.options.sort((a, b) => a - b), [900, 1150]);
+  assert.deepEqual(p.fields.flow.options.sort((a, b) => a - b), [1100, 1150]);
   assert.equal(resolve(p, { duration: 60 }).ready, false);
   assert.equal(resolve(p, { flow: 1150, duration: 60 }).ready, true);
 });
@@ -49,7 +49,7 @@ test('nothing recognizable is MISSING and blocks readiness', () => {
 
 test('metric units convert', () => {
   const p = parse('Total flow at source,3785.4,L/min\nRequired pressure at source,5,bar\nDuration,1.5,hours');
-  assert.equal(p.fields.flow.value, 1000); assert.equal(p.fields.pressure.value, 72.5); assert.equal(p.fields.duration.value, 90);
+  assert.equal(p.fields.flow.value, 1000); assert.equal(p.fields.pressure.value, 72.52); assert.equal(p.fields.duration.value, 90);
 });
 
 test('hose consistency check flags a sum that does not match', () => {
@@ -78,4 +78,55 @@ test('supply check: curve, elevation, margin, lead-in', () => {
   assert.equal(b.availablePsi, 47); assert.equal(b.usablePsi, 42.3); assert.equal(b.netAvailablePsi, 37.3);
   assert.equal(b.status, 'FAIL'); assert.equal(b.boostNeededPsi, 12.7);
   assert.equal(SC.check({ test: { staticPsi: 50, residualPsi: 50, flowGpm: 100 }, demandGpm: 1, demandPsi: 1 }).status, 'UNRESOLVED');
+});
+
+// Numbers and labels transcribed from a real Viking vCalc summary (pages 1-2 of a customer report).
+const VIKING = `Viking Hydraulic Calculation Report
+Hydraulic Calculation Summary Sheet
+vCalc Version:1.0.3989.0
+Occupancy classification: Storage
+Density: 0.4 gpm/ft²
+Area of application: 0 ft²
+Coverage per sprinkler: 100 ft²
+No. of sprinklers calculated: 12
+Hose streams: 500 gpm
+Type of system: WET
+Total System Volume: 9,432.13 gallons
+Supply 159.17 psi
+Supply w/ Hose 155.13 psi
+Total water required (including hose streams) 2485.15 gpm @ 128.96 psi
+Safety margin 30.21 psi Safety margin /w hose 26.17 psi
+Supply Analysis
+Supply: SRC1
+Static Pressure 167.00 psi
+Residual Pressure 155.00 psi
+Residual Flow 2,500.00 gpm
+Sprinkler Demand 1,985.15 gpm
+Fixed Flows 0 gpm
+System Demand 1985.15 gpm
+System Pressure 128.96 psi
+Supply Pressure Available 159.17 psi
+Safety Margin 30.21 psi
+Hose Allowance 500 gpm
+System Demand w/ Hose 2485.15 gpm
+System Pressure w/ Hose 128.96 psi
+Supply Pressure Available w/ Hose 155.13 psi
+Safety Margin w/ Hose 26.17 psi`;
+
+test('real Viking vCalc summary: demand with hose, flow test, and Viking\'s own safety margin reproduced', () => {
+  const p = parse(VIKING);
+  assert.equal(p.software, 'Viking vCalc');
+  assert.equal(p.fields.flow.status, 'FOUND'); assert.equal(p.fields.flow.value, 2485.15);
+  assert.equal(p.fields.pressure.status, 'FOUND'); assert.equal(p.fields.pressure.value, 128.96);
+  assert.equal(p.fields.hose.value, 500);
+  assert.equal(p.fields.duration.status, 'MISSING'); // the report has no duration
+  assert.equal(p.sprinklerOnlyGpm, 1985.15);
+  assert.deepEqual(p.test, { staticPsi: 167, residualPsi: 155, flowGpm: 2500 });
+  const r = resolve(p, { duration: 120 });
+  assert.equal(r.ready, true); assert.equal(r.checks.length, 0);
+  // our supply check against the same test equals Viking's printed margins (no margin %, no elevation)
+  const a = SC.check({ test: p.test, demandGpm: 1985.15, demandPsi: 128.96 });
+  assert.equal(a.curvePsi, 159.2); assert.equal(a.marginPsi, 30.2); // Viking prints 159.17 / 30.21
+  const b = SC.check({ test: p.test, demandGpm: 2485.15, demandPsi: 128.96 });
+  assert.equal(b.curvePsi, 155.1); assert.equal(b.marginPsi, 26.2);
 });

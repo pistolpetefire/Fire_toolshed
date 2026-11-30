@@ -18,3 +18,7 @@ Tool: `sprinkler-calc-import/` (browser app). Core: `sprinkler-calc-import/core.
 - Elevations come from the civil utility sheets; the estimator enters them. Quantity takeoff is out of scope.
 - Lead-in loss is not deducted unless entered; the result says so.
 - Tested on synthetic examples only. Real exports vary; fields the parser cannot read are asked for.
+
+## Agent path and PDFs with no text layer
+Some calc PDFs (Viking vCalc) use Type 3 fonts with no Unicode map: text extraction and copy/paste give garbage. Check with `pdffonts`. Then OCR the summary pages (`pdftoppm -r 200` then `tesseract --psm 6`) or read the page images, put the summary text in a file and run `node sprinkler-calc-import/run.mjs calc.txt '{"duration":120,"basis":{"marginPct":10,"testElevFt":..,"riserElevFt":..}}'`. Exit 0 = ready, 2 = needs input (see `problems`). Duration is not printed on the Viking summary; take it from the code table or the user.
+Verified: for the Viking sample, the curve reproduces Viking's printed supply pressures and safety margins (159.17 / 155.13 psi at 1,985 / 2,485 gpm on a 167/155 psi test at 2,500 gpm).

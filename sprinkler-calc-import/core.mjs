@@ -24,18 +24,21 @@ function toBase(value, unit) {
   if (u.startsWith('h')) return value * 60;
   return value; // gpm, minutes
 }
-const r1 = (n) => Math.round(n * 10) / 10;
+const r1 = (n) => Math.round(n * 100) / 100;
 
 // label tiers, strongest first
 const FLOW_TIERS = [
+  { id: 'with-hose', re: /(w\/ ?hose|with hose|incl.*hose|including hose|total water required)/i },
   { id: 'total', re: /(total|system|overall).*(flow|demand)|(flow|demand).*(incl|with).*hose|incl.*hose/i },
   { id: 'source', re: /(source|supply|base of (the )?riser|at (the )?riser|water ?supply)/i },
 ];
 const PRESSURE_TIERS = [
+  { id: 'with-hose', re: /(w\/ ?hose|with hose|incl.*hose|including hose|total water required)/i },
+  { id: 'system', re: /system pressure/i },
   { id: 'source', re: /(at|@|required at|req.* at).*(source|supply|base of (the )?riser|riser)|(source|supply|base of (the )?riser).*(pressure|required|psi)|pressure.*(source|base of (the )?riser)/i },
   { id: 'required', re: /(required|demand|total).*(pressure|psi)|pressure.*(required|demand)|^\W*(pressure|psi)\W*$/i },
 ];
-const PRESSURE_EXCLUDE = /(static|residual|available|test|hydrant|elevation|friction|loss|velocity|pump|city|node|remote|nozzle|head)/i;
+const PRESSURE_EXCLUDE = /(^supply|margin|static|residual|available|test|hydrant|elevation|friction|loss|velocity|pump|city|node|remote|nozzle|head)/i;
 const FLOW_EXCLUDE = /(available|test|hydrant|static|residual|k[- ]?factor|density|per)/i;
 const HOSE = /hose|outside/i;
 const SPR_ONLY = /(sprinkler|head|nozzle|remote|design area|sprinkler(s)? only)/i;
@@ -51,14 +54,18 @@ export function scan(text) {
     const line = raw.trim();
     if (!line) return;
     RE.lastIndex = 0;
-    let m;
+    let m; let prevEnd = -1; let prevLabel = '';
     while ((m = RE.exec(line))) {
       const v = Number(m[1].replace(/,/g, ''));
       if (!isFinite(v)) continue;
       const unit = m[2];
+      // "2485 gpm @ 128.96 psi": the second value shares the first one's label
+      const between = prevEnd >= 0 ? line.slice(prevEnd, m.index).trim() : null;
+      const label = between !== null && /^(@|at|,|;|\/|-)?$/i.test(between) && prevLabel ? prevLabel : (lineLabel(line, m.index) || line.replace(m[0], '').trim());
+      prevEnd = m.index + m[0].length; prevLabel = label;
       out.push({
         line: ln + 1, text: line.length > 160 ? line.slice(0, 160) + '…' : line,
-        label: lineLabel(line, m.index) || line.replace(m[0], '').trim(),
+        label,
         unit: unit.toLowerCase(), kind: kind(unit), raw: v, value: r1(toBase(v, unit)),
       });
     }
@@ -69,7 +76,7 @@ export function scan(text) {
 function distinct(c) { return [...new Set(c.map((x) => x.value))]; }
 
 function pick(cands, tiers, exclude) {
-  const usable = cands.filter((c) => !HOSE.test(c.label) || /total|incl/i.test(c.label));
+  const usable = cands.filter((c) => !HOSE.test(c.label) || /total|incl|w\/ ?hose|with hose/i.test(c.label));
   for (const t of tiers) {
     const hit = usable.filter((c) => t.re.test(c.label) && !exclude.test(c.label));
     if (hit.length) {
@@ -81,7 +88,7 @@ function pick(cands, tiers, exclude) {
 }
 
 const SOFTWARE = [
-  ['HASS', /\bhass\b|hydraulic analysis of sprinkler systems/i], ['AutoSPRINK', /autosprink/i],
+  ['Viking vCalc', /viking|vcalc/i], ['HASS', /\bhass\b|hydraulic analysis of sprinkler systems/i], ['AutoSPRINK', /autosprink/i],
   ['SprinkCAD', /sprinkcad/i], ['Elite / Sprinkler Pro', /elite|sprinklerpro|sprinkler pro/i],
   ['HydraCALC', /hydracalc/i], ['Wicks', /wicks/i],
 ];
@@ -91,7 +98,7 @@ export function parse(text) {
   const flows = all.filter((c) => c.kind === 'flow' && !FLOW_EXCLUDE.test(c.label));
   const press = all.filter((c) => c.kind === 'pressure');
   const times = all.filter((c) => c.kind === 'time' && DURATION.test(c.label));
-  const hoseC = all.filter((c) => c.kind === 'flow' && HOSE.test(c.label) && !/total/i.test(c.label));
+  const hoseC = all.filter((c) => c.kind === 'flow' && HOSE.test(c.label) && !/total|incl|w\/ ?hose|with hose|demand|required/i.test(c.label));
   const sprC = all.filter((c) => c.kind === 'flow' && SPR_ONLY.test(c.label) && !HOSE.test(c.label) && !FLOW_EXCLUDE.test(c.label));
 
   const flow = pick(flows, FLOW_TIERS, /^$/);
@@ -103,11 +110,14 @@ export function parse(text) {
     ? { status: distinct(times).length === 1 ? 'FOUND' : 'AMBIGUOUS', value: distinct(times).length === 1 ? distinct(times)[0] : null, candidates: times, options: distinct(times) }
     : { status: 'MISSING', value: null, candidates: [], options: [] };
 
+  const one = (re, k) => { const h = all.filter((c) => c.kind === k && re.test(c.label)); const d = distinct(h); return d.length === 1 ? d[0] : null; };
+  const test = { staticPsi: one(/^static pressure/i, 'pressure'), residualPsi: one(/^residual pressure/i, 'pressure'), flowGpm: one(/^residual flow/i, 'flow') };
+  const testFound = test.staticPsi > 0 && test.residualPsi >= 0 && test.flowGpm > 0 && test.residualPsi < test.staticPsi;
   const software = (SOFTWARE.find(([, re]) => re.test(text)) || [null])[0];
   const hazard = (String(text).match(/(light hazard|ordinary hazard(?: group)? ?[12]|extra hazard(?: group)? ?[12]|esfr|storage)/i) || [null])[0];
   const sprOnly = sprC.length && distinct(sprC).length === 1 ? distinct(sprC)[0] : null;
 
-  return { software, hazard, fields: { flow, pressure, hose, duration }, sprinklerOnlyGpm: sprOnly, seen: all.length };
+  return { software, hazard, fields: { flow, pressure, hose, duration }, sprinklerOnlyGpm: sprOnly, test: testFound ? test : null, seen: all.length };
 }
 
 /** Apply the user's clicks: choices = { flow, pressure, hose, duration } numbers. Returns final values and problems. */

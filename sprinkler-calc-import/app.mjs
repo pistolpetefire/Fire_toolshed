@@ -61,12 +61,16 @@ let current = null;
 function update() {
   if (!parsed) return;
   const r = resolve(parsed, choice);
-  const ft = flowTest();
+  const saved = flowTest();
+  const calcT = parsed.test ? { staticPsi: parsed.test.staticPsi, residualPsi: parsed.test.residualPsi, flowGpm: parsed.test.flowGpm, label: 'Flow test as entered in the calc report', source: 'Third-party calc report' } : null;
+  const ft = saved || calcT;
   const supply = r.ready ? SC.check({ test: ft, demandGpm: r.vals.flow, demandPsi: r.vals.pressure, testElevFt: numOrNull(basis.testElevFt), riserElevFt: numOrNull(basis.riserElevFt), marginPct: numOrNull(basis.marginPct), leadInLossPsi: numOrNull(basis.leadInLossPsi) }) : null;
   current = { r, ft, supply };
   let h = '';
   if (!r.ready) h += `<div class="big UNRESOLVED">Not ready: ${r.problems.map(esc).join(' ')}</div>`;
   r.checks.forEach((c) => { h += `<p class="note">⚠ ${esc(c)}</p>`; });
+  if (!saved && calcT) h += '<p class="note">⚠ No flow test is saved in the Toolshed. Using the test printed in the calc report (static ' + calcT.staticPsi + ' / residual ' + calcT.residualPsi + ' psi at ' + calcT.flowGpm + ' gpm). Capture the real Flow Test Report to replace it.</p>';
+  if (saved && calcT) { const d = (a, b) => Math.abs(a - b) > 0.01 * Math.max(a, b); if (d(saved.staticPsi, calcT.staticPsi) || d(saved.residualPsi, calcT.residualPsi) || d(saved.flowGpm, calcT.flowGpm)) h += '<p class="note">⚠ The saved flow test (' + saved.staticPsi + '/' + saved.residualPsi + ' psi at ' + saved.flowGpm + ' gpm) differs from the test in the calc report (' + calcT.staticPsi + '/' + calcT.residualPsi + ' at ' + calcT.flowGpm + '). The saved test is used. Make sure the calc was run on the same test.</p>'; }
   if (supply) {
     h += `<div class="big ${supply.status}">${supply.status === 'UNRESOLVED' ? 'Supply not checked' : 'Supply ' + supply.status}: ${esc(supply.message)}</div>`;
     if (supply.status !== 'UNRESOLVED') h += `<table><tr><td>Curve at ${Math.round(supply.demandGpm)} gpm</td><td>${supply.curvePsi} psi</td></tr><tr><td>Elevation</td><td>${supply.elevationApplied ? supply.elevationPsi + ' psi' : 'not applied'}</td></tr><tr><td>After ${supply.marginPct}% margin</td><td>${supply.usablePsi} psi</td></tr><tr><td>Lead-in loss</td><td>${supply.leadInLossPsi == null ? 'not deducted' : supply.leadInLossPsi + ' psi'}</td></tr><tr><td>Net available / demand</td><td>${supply.netAvailablePsi} / ${supply.demandPsi} psi</td></tr></table>`;
@@ -94,6 +98,7 @@ function read() {
 $('read').addEventListener('click', read);
 $('sample').addEventListener('click', () => { $('src').value = SAMPLE; read(); });
 $('file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; $('src').value = await f.text(); read(); });
+$('manual').addEventListener('click', () => { $('src').value = ''; read(); $('srcnote').textContent = 'Enter the four values from the calc summary sheet.'; });
 $('send').addEventListener('click', () => send(false));
 $('sendopen').addEventListener('click', () => send(true));
 $('send').disabled = $('sendopen').disabled = true;
