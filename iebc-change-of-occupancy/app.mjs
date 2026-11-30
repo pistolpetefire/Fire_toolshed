@@ -34,6 +34,8 @@ function render() {
   r.notes.forEach(n => out.append(el('p', {class: 'note'}, n)));
   out.append(el('h3', {}, 'Where to go (chapters)'));
   r.chapters.forEach(c => out.append(el('div', {class: 'ch-row'}, badge(c.status), `Chapter ${c.chapter}: ${c.title} (${c.section})`)));
+  out.append(el('h3', {}, 'Level 1 alteration provisions (Chapter 7, applies to every alteration level)'));
+  r.level1Provisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Level 2 alteration provisions (Chapter 8, partly loaded)'));
   r.level2Provisions.forEach(p => out.append(card(p)));
   out.append(el('h3', {}, 'Additions (Chapter 11)'));

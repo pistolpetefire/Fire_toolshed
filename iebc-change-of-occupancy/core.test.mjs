@@ -302,3 +302,41 @@ test('Section 1204 historic relief only when historic and change of occupancy', 
   assert.equal(r.historicProvisions[0].status, 'TRIGGERED');
   assert.equal(evaluate(EXAMPLE_INPUT).historicProvisions[0].status, 'NOT_TRIGGERED');
 });
+
+// ---- Chapter 7 and Chapter 9 Sections 901 to 904 ----
+const L1 = (r, id) => r.level1Provisions.find(p => p.id === id);
+const L3 = (r, id) => r.levelProvisions.find(p => p.id === id);
+const lvl3 = (o = {}) => ({edition: '2021', alteration: true, levelTwoWork: true, levelTwoOnlyNonfixed: false, addition: false, repair: false, historic: false, workAreaSf: 8000, buildingAreaSf: 12000, occGroup: 'B', ...o});
+test('Chapter 7 applies at every level; level 1 only does not trigger Chapter 8', () => {
+  const r1 = evaluate({edition: '2021', alteration: true, levelTwoWork: false, addition: false, repair: false, historic: false, workAreaSf: 100, buildingAreaSf: 12000});
+  assert.equal(L1(r1, 'l1-703-1').status, 'TRIGGERED');
+  assert.equal(L1(evaluate(lvl2()), 'l1-703-1').status, 'TRIGGERED');
+  assert.equal(L1(evaluate({edition: '2021', alteration: false}), 'l1-703-1').status, 'NOT_TRIGGERED');
+});
+test('702 window control devices: 36/24 in sill, 72 in drop, 75 ft exception', () => {
+  const w = o => L1(evaluate(lvl2({occGroup: 'R-2', windowSashReplaced: true, window4inSphere: true, windowGradeDropIn: 73, windowSillIn: 35, ...o})), 'l1-702-window-control').status;
+  assert.equal(w({}), 'TRIGGERED');
+  assert.equal(w({windowSillIn: 36}), 'NOT_TRIGGERED');
+  assert.equal(w({windowGradeDropIn: 72}), 'NOT_TRIGGERED');
+  assert.equal(w({windowOver75ft: true}), 'EXEMPT');
+  assert.equal(w({windowSashReplaced: false}), 'NOT_TRIGGERED');
+  assert.equal(w({occGroup: 'R-3', ircDwelling: true, windowSillIn: 24}), 'NOT_TRIGGERED');
+  assert.equal(w({occGroup: 'R-3', ircDwelling: true, windowSillIn: 23}), 'TRIGGERED');
+});
+test('Level 3 sections 901 to 904', () => {
+  assert.equal(L3(evaluate(lvl3()), 'l3-901-2').status, 'TRIGGERED');
+  assert.equal(L3(evaluate(lvl2()), 'l3-901-2').status, 'NOT_TRIGGERED');
+  const b = o => L3(evaluate(lvl3({occGroup: 'I-1', boilerRoom: true, ...o})), 'l3-902-2').status;
+  assert.equal(b({boilerSteamPsi: 16, boilerHotWaterPsi: 171, boilerBtuh: 400001, boilerRoomSprinklered: false}), 'TRIGGERED');
+  assert.equal(b({boilerSteamPsi: 15}), 'EXEMPT');
+  assert.equal(b({boilerBtuh: 400000}), 'EXEMPT');
+  assert.equal(L3(evaluate(lvl3({occGroup: 'B', boilerRoom: true})), 'l3-902-2').status, 'NOT_TRIGGERED');
+  const u = (g, n) => L3(evaluate(lvl3({occGroup: g, upholsteredAreaSf: n})), 'l3-904-1-3').status;
+  assert.equal(u('F-1', 2500), 'NOT_TRIGGERED'); assert.equal(u('F-1', 2501), 'TRIGGERED');
+  assert.equal(u('M', 5000), 'NOT_TRIGGERED'); assert.equal(u('M', 5001), 'TRIGGERED');
+  assert.equal(u('S-1', 2501), 'TRIGGERED');
+  assert.equal(L3(evaluate(lvl3({occGroup: 'B', ibcRequiresSprinklers: true, waterAdequate: true})), 'l3-904-1-4').status, 'TRIGGERED');
+  assert.equal(L3(evaluate(lvl3({occGroup: 'B', ibcRequiresSprinklers: true, waterAdequate: false})), 'l3-904-1-4').status, 'NOT_TRIGGERED');
+  assert.equal(L3(evaluate(lvl3({occGroup: 'E', classroomsUnder20000cf: true})), 'l3-903-4').status, 'TRIGGERED');
+  assert.equal(L3(evaluate(lvl3({ibcRequiresAlarm: true})), 'l3-904-2-1').status, 'TRIGGERED');
+});
