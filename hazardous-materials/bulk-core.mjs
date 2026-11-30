@@ -6,7 +6,7 @@ export const OWNER_COLUMNS = {
   inventoryId:'Inventory ID', materialId:'Material ID', product:'Product', manufacturer:'Manufacturer', productNumber:'Product number', sdsRevision:'SDS revision',
   onSite:'On site', building:'Building', room:'Room', controlArea:'Control area', process:'Process / use', quantityBasis:'Quantity basis',
   containerCount:'Container count', containerSize:'Container size', containerUnit:'Container unit', contentsBasis:'Contents basis', containerAllocation:'Container allocation',
-  storage:'Storage quantity', closedUse:'Closed-use quantity', openUse:'Open-use quantity', totalQuantity:'Owner total', unit:'Quantity unit', confirmedBy:'Confirmed by', confirmedAt:'Confirmation date', notes:'Notes'
+  storage:'Storage quantity', closedUse:'Closed-use quantity', openUse:'Open-use quantity', totalQuantity:'Owner total', unit:'Quantity unit', confirmedBy:'Confirmed by', confirmedAt:'Confirmation date', notes:'Notes', sourceFile:'Source file'
 };
 const copy = x => structuredClone(x);
 const text = x => String(x ?? '').trim();
@@ -83,20 +83,24 @@ export function extractIdentity(value) {
   const name=(after([/^(?:1\.1\.?\s*)?(?:Product (?:identifier|name)|Trade Name)\s*:?\s*(.*)$/i])||bareName()).replace(LABEL_STOP,'').replace(/\s{2,}/g,' ').trim();
   const {main:casMain,other:casOther}=compositionCas(value);
   return {name,
-    manufacturer:(after([/^(?:Company name|MANUFACTURER|Manufacturer\/Supplier)\s*:\s*(.*)$/i,/^Company name\s{1,}(.*)$/i,/^Company Identification\s*:?\s*(.*)$/i,/^Manufacturer(?:\/Supplier)?\s{2,}(.*)$/i])||inline(/\bCompany name\s*:?\s+(.+?)(?:\s{2,}|\s+(?:Product|Address|Telephone|Emergency)\b|$)/i)).replace(/\s+(?:Product (?:code|number|name|identifier)|Address|Telephone|Emergency)\b.*$/i,'').trim(),
+    manufacturer:(after([/^(?:Company name|MANUFACTURER|Supplier|Manufacturer\/Supplier)\s*:\s*(.*)$/i,/^Company name\s{1,}(.*)$/i,/^Company Identification\s*:?\s*(.*)$/i,/^Manufacturer(?:\/Supplier)?\s{2,}(.*)$/i])||inline(/\bCompany name\s*:?\s+(.+?)(?:\s{2,}|\s+(?:Product|Address|Telephone|Emergency)\b|$)/i)).replace(/\s+(?:Product (?:code|number|name|identifier)|Address|Telephone|Emergency)\b.*$/i,'').trim(),
     productNumber:after([/^(?:Product code|Product number(?:\(s\))?|Product No\.)\s*:?\s*(.*)$/i])||inline(/\bProduct (?:code|number(?:\(s\))?|No\.)\s*:?\s*([A-Za-z0-9][\w\-\/.]*)/i),
-    sdsRevision:after([/^(?:SDS )?Revision date\s*:?\s*(.*)$/i,/^SDS Date of Preparation\s*:?\s*(.*)$/i,/^Issue Date\s*:?\s*(.*)$/i]),
+    sdsRevision:after([/^(?:SDS )?Revision date\s*:?\s*(.*)$/i,/^SDS Date of Preparation\s*:?\s*(.*)$/i,/^Issue Date\s*:?\s*(.*)$/i,/^(?:Date of (?:issue|preparation|revision)|Revised|Date revised|Version date|Date issued|Effective date|Last revised)\s*:?\s*(.*)$/i]),
     physicalState:after([/^(?:General Physical Form|Physical state)(?:\s*:\s*|\s{2,})(.*)$/i]),
     cas:casMain.length?casMain.join('; ')+(casOther.length?' | outside Section 3: '+casOther.join('; '):''):casOther.join('; ')};
 }
 // Product name and maker from a file name such as "LOCTITE 495_Henkel Corporation.pdf" (also "#U00ae" escapes left by some zip tools).
 export function identityFromFileName(name) {
   const base=String(name||'').split(/[\\/]/).pop().replace(/\.pdf$/i,'').replace(/#U([0-9a-f]{4})/gi,(m,h)=>String.fromCharCode(parseInt(h,16)));
+  if(/^[0-9a-f]{32,}$/i.test(base))return {name:'',manufacturer:''};
   const i=base.lastIndexOf('_');
   return i>0?{name:base.slice(0,i).trim(),manufacturer:base.slice(i+1).trim()}:{name:base.trim(),manufacturer:''};
 }
 const SUSPECT_NAME=/^(?:revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
 const cleanName=n=>String(n||'').replace(/^Product (?:name|identifier)\s*:?\s*/i,'').replace(/\s+(?:IDH number|Reference number|Product (?:code|number)|Item number)\b.*$/i,'').replace(/\s{2,}/g,' ').trim();
+const cleanMaker=m=>String(m||'').replace(/^(?:supplier|manufacturer|company(?: name)?|company identification|distributor)\s*:?\s*/i,'').replace(/\s+(?:address|telephone|tel|phone|emergency|street|po box)\b.*$/i,'').replace(/\s{2,}/g,' ').trim().slice(0,70);
+const cleanPn=n=>{const v=String(n||'').replace(/^[A-Za-z ]{0,12}:\s*/,'').trim();if(!v||/^(?:none|n\/?a|not (?:applicable|available)|-+)\.?$/i.test(v))return '';const parts=v.split(/\s*[,;]\s*/).filter(Boolean);return (parts.length>3?parts.slice(0,3).join('; ')+'; ...':parts.join('; ')).slice(0,60);};
+const cleanRev=r=>{const v=String(r||'').replace(/\s+(?:date of issue|version|revision (?:number|no)|supersedes|print date)\b.*$/i,'').replace(/\s*\/\s*/g,'/').replace(/\s{2,}/g,' ').trim();return v.slice(0,30);};
 const SUSPECT_MAKER=/^(?:supplier|address|telephone|emergency|section|relevant|\d)/i;
 export function suggestSegments(source) {
   const starts=[1],firstName=n=>norm(extractIdentity(source.pages.slice(n-1,n+1).map(p=>p.text).join('\n')).name);
@@ -109,8 +113,8 @@ export function suggestSegments(source) {
     }
   }
   return starts.map((start,i)=>{const end=(starts[i+1]||source.pageCount+1)-1;const id={start,end,kind:'SDS',reason:'',...extractIdentity(source.pages.slice(start-1,end).map(p=>p.text).join('\n'))};
-    id.name=cleanName(id.name);
-    if(starts.length===1&&source.name){const f=identityFromFileName(source.name);if(SUSPECT_NAME.test(id.name)||id.name.length<3)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
+    id.name=cleanName(id.name);id.manufacturer=cleanMaker(id.manufacturer);id.productNumber=cleanPn(id.productNumber);id.sdsRevision=cleanRev(id.sdsRevision);
+    if(starts.length===1&&source.name){const f=identityFromFileName(source.name);if((SUSPECT_NAME.test(id.name)||id.name.length<3||/^[0-9a-f]{32,}$/i.test(id.name))&&f.name)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
     return id;});
 }
 export function confirmSegments(w,sourceId,segments) {
@@ -174,8 +178,8 @@ export function numberOrUnknown(v,label) {if(v===null||v===undefined||text(v)===
 export function convertQuantity(value,unit) {const info=UNITS[norm(unit)];if(!info)fail('Unknown unit "'+text(unit)+'". Use gal, L, mL, qt, pt, fl oz, lb, kg, g, oz or each. Mass/volume conversion requires density and is not inferred.');return {value:value===null?null:value*info[1],unit:{volume:'gal',mass:'lb',count:'each'}[info[0]],dimension:info[0]};}
 export function ownerRows(w) {
   const rows=[];for(const p of w.products){const inv=w.inventory.filter(r=>r.materialId===p.id);for(const r of inv.length?inv:[{id:'INV-'+p.id+'-01',materialId:p.id}]){
-    const o={};for(const k of Object.keys(OWNER_COLUMNS))o[k]='';Object.assign(o,{inventoryId:r.id,materialId:p.id,product:p.name,manufacturer:p.manufacturer,productNumber:p.productNumber,sdsRevision:p.sdsRevision});
-    for(const k of Object.keys(OWNER_COLUMNS))if(!['inventoryId','materialId','product','manufacturer','productNumber','sdsRevision'].includes(k)&&r[k]!==undefined)o[k]=r[k];rows.push(o);
+    const o={};for(const k of Object.keys(OWNER_COLUMNS))o[k]='';Object.assign(o,{inventoryId:r.id,materialId:p.id,product:p.name,manufacturer:p.manufacturer,productNumber:p.productNumber,sdsRevision:p.sdsRevision,sourceFile:(w.sources.find(x=>x.id===p.sourceId)||{}).name||''});
+    for(const k of Object.keys(OWNER_COLUMNS))if(!['inventoryId','materialId','product','manufacturer','productNumber','sdsRevision','sourceFile'].includes(k)&&r[k]!==undefined)o[k]=r[k];rows.push(o);
   }}return rows;
 }
 function matchProduct(w,row) {

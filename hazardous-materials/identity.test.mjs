@@ -44,3 +44,10 @@ test('CAS numbers come from Section 3 only and must pass the check digit', () =>
   assert.deepEqual(compositionCas('no section three here 67-56-1'), {main: [], other: ['67-56-1']});
   assert.equal(extractIdentity(text).cas, '7732-18-5 | outside Section 3: 67-56-1; 7647-01-0');
 });
+
+test('identity cleanup: labels stripped, long lists trimmed, revision cut, hash file names ignored', async () => {
+  const {identityFromFileName} = await import('./bulk-core.mjs');
+  assert.deepEqual(identityFromFileName('a'.repeat(64)+'.pdf'), {name:'', manufacturer:''});
+  const out = split(['SECTION 1: IDENTIFICATION\nProduct name: Foo\nSupplier:   ACME CORP\nProduct code: 1, 2, 3, 4, 5\nRevision date: 04/03/2014   Date of issue: 04/03/2014   Version: 1.0\nSECTION 2: HAZARDS IDENTIFICATION\nx'])[0];
+  assert.equal(out.manufacturer, 'ACME CORP'); assert.equal(out.sdsRevision, '04/03/2014'); assert.ok(out.productNumber.endsWith('...'));
+});
