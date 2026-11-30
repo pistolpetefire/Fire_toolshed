@@ -3,6 +3,12 @@
 // Every hazard it writes cites the SDS section and page it came from. A reviewer still validates the result.
 import {validCas} from './cas.mjs';
 
+// Some PDFs (monospace, or text drawn one word at a time) come out of the reader with every word gap three spaces wide.
+// When wide gaps outnumber single spaces, the wide gaps are word gaps, so collapse them. Genuine two-column layouts keep theirs.
+export function despace(value) {
+  const t=String(value??''),wide=(t.match(/ {3,}/g)||[]).length,single=(t.match(/(?<! ) (?! )/g)||[]).length;
+  return wide>single?t.replace(/[ \t]{2,}/g,' '):t;
+}
 const clean = s => String(s ?? '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
 const TITLES = {
   1: /identif|product and company/i, 2: /hazard/i, 3: /composition|ingredient/i, 4: /first.?aid/i, 5: /fire.?fight/i,
@@ -134,7 +140,8 @@ export function components(text) {
 function cat(text, re) { const m = String(text).match(re); return m ? m[1] : ''; }
 
 /** Read one SDS. `pages` is [{number,text}] for that SDS. */
-export function readSds(pages, opts = {}) {
+export function readSds(pages0, opts = {}) {
+  const pages = pages0.map(p => ({...p, text: despace(p.text)}));
   const S = splitSections(pages);
   const s2 = S[2]?.text ?? '', s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = S[9]?.text ?? '', s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
   const questions = [];
