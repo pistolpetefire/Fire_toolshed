@@ -114,7 +114,7 @@ export function suggestSegments(source) {
   }
   return starts.map((start,i)=>{const end=(starts[i+1]||source.pageCount+1)-1;const id={start,end,kind:'SDS',reason:'',...extractIdentity(source.pages.slice(start-1,end).map(p=>p.text).join('\n'))};
     id.name=cleanName(id.name);id.manufacturer=cleanMaker(id.manufacturer);id.productNumber=cleanPn(id.productNumber);id.sdsRevision=cleanRev(id.sdsRevision);
-    if(starts.length===1&&source.name){const f=identityFromFileName(source.name);if((SUSPECT_NAME.test(id.name)||id.name.length<3||/^[0-9a-f]{32,}$/i.test(id.name))&&f.name)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
+    if(starts.length===1&&source.name){const f=identityFromFileName(source.name);const nk=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,'');if(f.name&&id.name&&nk(f.name).startsWith(nk(id.name))&&nk(f.name).length>nk(id.name).length)id.name=f.name;if((SUSPECT_NAME.test(id.name)||id.name.length<3||/^[0-9a-f]{32,}$/i.test(id.name))&&f.name)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
     return id;});
 }
 export function confirmSegments(w,sourceId,segments) {
