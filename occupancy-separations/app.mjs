@@ -3,8 +3,8 @@ import {parseRoomSchedule} from '../incidental-uses/core.mjs';
 const $ = id => document.getElementById(id);
 const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a)) x === 'class' ? e.className = v : e.setAttribute(x, v); for (const c of k) e.append(c); return e; };
 let state = {};
-const cls = {APPLIES: 's-trig', DOES_NOT_APPLY: 's-ok', UNRESOLVED: 's-unres', EXEMPT: 's-exempt'};
-const lab = {APPLIES: 'Applies', DOES_NOT_APPLY: 'Does not apply', UNRESOLVED: 'Needs facts', EXEMPT: 'Exempt'};
+const cls = {APPLIES: 's-trig', DOES_NOT_APPLY: 's-ok', UNRESOLVED: 's-unres', EXEMPT: 's-exempt', OPTION: 's-ok'};
+const lab = {APPLIES: 'Applies', DOES_NOT_APPLY: 'Does not apply', UNRESOLVED: 'Needs facts', EXEMPT: 'Exempt', OPTION: 'Option'};
 function field(f) {
   const id = 'f-' + f.k; const wrap = el('label', {}, f.label); let inp;
   if (f.t === 'tri') { inp = el('select', {id}, ...[['', 'Unknown'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => el('option', {value: v}, t))); inp.value = state[f.k] === true ? 'yes' : state[f.k] === false ? 'no' : ''; }
@@ -30,7 +30,7 @@ function render() {
   const r = evaluate({...state}), out = $('results'); out.textContent = '';
   if (r.errors.length) { r.errors.forEach(e => out.append(el('p', {class: 'err'}, e))); return; }
   if (r.message) out.append(el('div', {class: 'warn'}, r.message));
-  else out.append(el('div', {class: 'warn'}, `${r.summary.applies} apply, ${r.summary.unresolved} need facts, ${r.summary.doesNotApply} do not apply. ${r.caveat}`));
+  else out.append(el('div', {class: 'warn'}, `${r.summary.applies} required, ${r.summary.options} options, ${r.summary.unresolved} need facts, ${r.summary.doesNotApply} do not apply. ${r.caveat}`));
   r.provisions.forEach(p => out.append(card(p)));
   const d = el('details', {}, el('summary', {}, 'Not evaluated')); const u = el('ul'); r.notEvaluated.forEach(n => u.append(el('li', {}, n))); d.append(u); out.append(d);
 }

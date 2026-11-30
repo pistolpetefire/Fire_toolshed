@@ -24,7 +24,7 @@ test('not permitted cells: I-2 with B not sprinklered, R with I-1 not sprinklere
   assert.equal(pair(evaluate(base(['I-2', 'B'], {sprinklered: false})), 'I-2', 'B').required, 'NP');
   assert.equal(pair(evaluate(base(['R', 'I-1'], {sprinklered: false})), 'R', 'I-1').required, 'NP');
   assert.equal(pair(evaluate(base(['H-1', 'B'])), 'H-1', 'B').required, 'NP');
-  assert.ok(P(evaluate(base(['I-2', 'B'], {sprinklered: false})), 'sep-508-4').finding.includes('Not permitted'));
+  assert.ok(P(evaluate(base(['I-2', 'B'], {sprinklered: false})), 'sep-508-4').finding.includes('not permitted'));
 });
 test('sprinkler answer unknown: pair result unknown, never guessed', () => { const r = evaluate(base(['A', 'B'], {sprinklered: null})); assert.equal(pair(r, 'A', 'B').required, null); assert.equal(P(r, 'sep-508-4').status, 'UNRESOLVED'); });
 test('H-3 with H-4 is a different classification: table value stands (1 hour S, not permitted NS)', () => {
@@ -50,3 +50,20 @@ test('occupancy text from a room schedule maps to groups', () => {
   assert.deepEqual(g.area, {B: 150, A: 20}); assert.deepEqual(g.unmatched, ['d']);
 });
 test('every group maps to a table row', () => { for (const [g, tg] of GROUPS) assert.ok(TABLE_508_4[tg], g); });
+
+test('default is no separation: B with A and S-1 forces nothing; separated option is only an option', () => {
+  const r = evaluate(base(['B', 'A', 'S-1']));
+  assert.equal(P(r, 'sep-required').status, 'DOES_NOT_APPLY'); assert.ok(P(r, 'sep-required').detail.startsWith('No.'));
+  assert.equal(P(r, 'sep-508-3').status, 'OPTION'); assert.equal(P(r, 'sep-508-4').status, 'OPTION'); assert.equal(r.provisions[0].id, 'sep-required'); assert.equal(r.provisions.at(-2).id, 'sep-508-4');
+});
+test('forced separations: Group H-2 to H-5 and H-1; dwelling units flagged to Section 420', () => {
+  assert.equal(P(evaluate(base(['B', 'H-3'])), 'sep-required').status, 'APPLIES');
+  assert.ok(P(evaluate(base(['B', 'H-3'])), 'sep-required').finding.includes('B / H-3'));
+  assert.equal(P(evaluate(base(['B', 'H-1'])), 'sep-required').status, 'APPLIES');
+  assert.equal(P(evaluate(base(['B', 'R'])), 'sep-required').status, 'APPLIES');
+  assert.ok(P(evaluate(base(['B', 'R'])), 'sep-required').finding.includes('Section 420'));
+});
+test('a not-permitted pair is only a finding under the separated option, never a violation of the default path', () => {
+  const r = evaluate(base(['I-2', 'B'], {sprinklered: false})); assert.equal(P(r, 'sep-required').status, 'DOES_NOT_APPLY');
+  assert.ok(P(r, 'sep-508-4').finding.includes('If you choose the separated option'));
+});
