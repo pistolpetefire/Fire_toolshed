@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.14.0";
+  var APP_VERSION = "1.15.0";
   var STORAGE_KEY = "occupantEgress.v1";
 
   /** Shared egress component types */
@@ -139,9 +139,9 @@
     { id: "ufc_shelter", label: "UFC: community shelters, shelter in place (20 net)", factor: 20, basis: "net", ufc: true },
     { id: "ufc_tornado", label: "UFC: community shelters for tornado (7 net)", factor: 7, basis: "net", ufc: true },
     { id: "ufc_tennis", label: "UFC: indoor tennis courts (50 gross)", factor: 50, basis: "gross", ufc: true },
-    { id: "ufc_squash", label: "UFC: squash, racquetball (4 per court: enter the count)", factor: 0, basis: "fixed", ufc: true },
+    { id: "ufc_squash", label: "UFC: squash, racquetball (4 per court: enter the number of courts)", factor: 0, basis: "fixed", ufc: true, perUnit: 4, unitLabel: "courts" },
     { id: "ufc_locker", label: "UFC: locker rooms (50 gross, or the maximum anticipated number if higher)", factor: 50, basis: "gross", ufc: true },
-    { id: "ufc_bowling", label: "UFC: bowling centers (5 per lane plus 7 net for other areas: enter the count)", factor: 0, basis: "fixed", ufc: true },
+    { id: "ufc_bowling", label: "UFC: bowling centers (5 per lane plus 7 net for other areas: enter the lanes, and the other areas in the area column)", factor: 7, basis: "net", ufc: true, perUnit: 5, unitLabel: "lanes" },
     { id: "ufc_dorm", label: "UFC: dormitories, bunks (50 gross)", factor: 50, basis: "gross", ufc: true },
     { id: "ufc_mech", label: "UFC: mechanical, electrical, other equipment spaces (500 gross)", factor: 500, basis: "gross", ufc: true },
     { id: "ufc_it", label: "UFC: IT equipment rooms, telecommunications rooms (300 gross)", factor: 300, basis: "gross", ufc: true },
@@ -410,8 +410,12 @@
       var la = num(sp.areaSf, 0);
       return round0(Math.max(fixed, la > 0 ? la / 50 : 0));
     }
-    if (fixed > 0) return round0(fixed);
     var use = loadFactor(sp.useId);
+    if (use && use.perUnit && num(sp.units, 0) > 0) {
+      var ar = num(sp.areaSf, 0);
+      return round0(num(sp.units, 0) * use.perUnit + (use.factor && ar > 0 ? ar / use.factor : 0));
+    }
+    if (fixed > 0) return round0(fixed);
     if (!use.factor || use.basis === "fixed") return 0;
     var area = num(sp.areaSf, 0);
     if (area <= 0) return 0;
@@ -548,9 +552,13 @@
           '<td class="num"><input class="num-in" data-f="areaSf" type="number" min="0" step="1" value="' +
           (sp.areaSf != null ? sp.areaSf : "") +
           '" /></td>' +
-          '<td class="num"><input class="num-in" data-f="fixedOl" type="number" min="0" step="1" value="' +
-          (sp.fixedOl != null ? sp.fixedOl : "") +
-          '" placeholder="—" /></td>' +
+          (function () {
+            var u = loadFactor(sp.useId);
+            if (u && u.perUnit) {
+              return '<td class="num"><input class="num-in" data-f="units" type="number" min="0" step="1" value="' + (sp.units != null ? sp.units : "") + '" placeholder="' + u.unitLabel + '" title="Number of ' + u.unitLabel + '" /></td>';
+            }
+            return '<td class="num"><input class="num-in" data-f="fixedOl" type="number" min="0" step="1" value="' + (sp.fixedOl != null ? sp.fixedOl : "") + '" placeholder="—" /></td>';
+          })() +
           '<td class="num"><strong>' +
           ol +
           "</strong></td>" +
@@ -1132,6 +1140,8 @@
     if (useId) sp.useId = useId.value;
     if (area) sp.areaSf = area.value === "" ? "" : num(area.value, 0);
     if (fixed) sp.fixedOl = fixed.value === "" ? "" : fixed.value;
+    var units = tr.querySelector('[data-f="units"]');
+    if (units) sp.units = units.value === "" ? "" : units.value;
   }
 
   function readEgressRow(tr) {
@@ -1212,7 +1222,7 @@
           "</td><td style='text-align:right'>" +
           (sp.areaSf !== "" ? sp.areaSf : "—") +
           "</td><td style='text-align:right'>" +
-          (sp.fixedOl !== "" ? sp.fixedOl : "—") +
+          (sp.use && sp.use.perUnit ? (num(sp.units, 0) > 0 ? sp.units + " " + sp.use.unitLabel : "—") : sp.fixedOl !== "" ? sp.fixedOl : "—") +
           "</td><td style='text-align:right'>" +
           sp.ol +
           "</td></tr>"
