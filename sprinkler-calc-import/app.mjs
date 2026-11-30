@@ -94,7 +94,11 @@ function send(open) {
 function read() {
   parsed = parse($('src').value);
   Object.keys(choice).forEach((k) => delete choice[k]);
-  $('srcnote').textContent = parsed.seen ? `Found ${parsed.seen} numbers with units.` : 'No numbers with units found. Paste the summary page text.';
+  const t = $('src').value;
+  const garbled = t.length > 60 && !parsed.seen && !/[a-z]{4,}/i.test(t.replace(/[^\x20-\x7e]/g, ''));
+  $('srcnote').textContent = parsed.seen ? `Found ${parsed.seen} numbers with units.` : garbled
+    ? 'That text is unreadable. The PDF has no text layer. This happens when a vCalc report has been run through Bluebeam (Brewery / optimize) or printed as images. Paste from the original vCalc PDF instead.'
+    : 'No numbers with units found. Paste the summary page text.';
   drawFound();
 }
 $('read').addEventListener('click', read);
