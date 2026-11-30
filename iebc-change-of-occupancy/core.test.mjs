@@ -383,3 +383,17 @@ test('substantial structural alteration: 30 percent of floor and roof area over 
   assert.equal(S({substantialStructural: true}), 'TRIGGERED');
   assert.ok(evaluate(lvl3({gravityAlteredAreaSf: 20000, totalFloorRoofAreaSf: 10000})).errors.length);
 });
+
+test('Chapter 12: 1201.4 flood exception, 1205.1 structural exception, 1206.1 relocation, 1204.7 to 1204.14', () => {
+  const base = {historic: true, floodSubstantial: true, historicRelocated: true};
+  let r = evaluate({...base, historicStaysHistoric: false});
+  const f = id => r.historicFireProvisions.find(p => p.id === id);
+  assert.equal(f('hf-1201-4').status, 'TRIGGERED');
+  assert.equal(f('hf-1206-1').status, 'TRIGGERED');
+  r = evaluate({...base, historicStaysHistoric: true});
+  assert.equal(f('hf-1201-4').status, 'EXEMPT');
+  r = evaluate({historic: false, floodSubstantial: true});
+  assert.notEqual(f('hf-1201-4').status, 'TRIGGERED');
+  assert.ok(r.historicProvisions.some(p => p.id === 'hi-1204-14'));
+  assert.ok(f('hf-1205-1'));
+});
