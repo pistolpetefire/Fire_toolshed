@@ -279,6 +279,7 @@ export function evaluate(input = {}) {
   l2('l2-807-1', '807.1', 'Level 2: ventilation of reconfigured spaces', all3([l2plus, tri(i.reconfiguredSpaces)]), 'Reconfigured spaces intended for occupancy and spaces converted to habitable or occupiable space in the work area get natural or mechanical ventilation per the IMC. Exception: existing mechanical ventilation systems follow 807.2.');
   l2('l2-807-2', '807.2', 'Level 2: altered mechanical ventilation', all3([l2plus, tri(i.mechVentAltered)]), 'Altered, reconfigured or extended existing mechanical ventilation provides at least 5 cfm per person of outdoor air and at least 15 cfm per person of ventilation air, or the amount from the ASHRAE 62.1 Indoor Air Quality Procedure.');
   l2('l2-807-3', '807.3', 'Level 2: local exhaust for new contaminant sources', all3([l2plus, tri(i.newContaminantDevices)]), 'New devices, equipment or operations that give off particulates, odors, fumes, vapor, combustion products, gases or pathogens in amounts that harm health or cause discomfort get local exhaust.');
+  l2('l2-808-1', '808.1', 'Level 2: medical gas systems in health care facilities', all3([l2plus, tri(i.medicalGasAdded)]), 'In Group I-2 facilities, ambulatory care facilities and outpatient clinics, any added portion of an existing medical gas system meets the installation and equipment requirements of NFPA 99.');
 
   // Chapter 11 (Additions) and Section 1204 (Historic buildings, change of occupancy), from an owner-validated summary
   const additionProvisions = [];

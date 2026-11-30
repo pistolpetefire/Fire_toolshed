@@ -444,3 +444,10 @@ test('802.2.1 from ICC screenshots: Group H, R-1 alternative, open communicating
   assert.equal(g({occGroup: 'B', openingStories: 6, openingMainFloorMezzanine: true}), 'EXEMPT');
   assert.equal(g({occGroup: 'F-1', openingStories: 6, fSpecialPurposeStair: true}), 'EXEMPT');
 });
+
+test('808.1 medical gas: triggers only for an added portion at Level 2', () => {
+  const m = o => L2(evaluate(lvl2(o)), 'l2-808-1').status;
+  assert.equal(m({medicalGasAdded: true}), 'TRIGGERED');
+  assert.equal(m({medicalGasAdded: false}), 'NOT_TRIGGERED');
+  assert.equal(m({}), 'UNRESOLVED');
+});
