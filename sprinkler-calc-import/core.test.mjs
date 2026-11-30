@@ -140,3 +140,16 @@ test('supply check warns when the flow test pressure drop is under 10%', () => {
   assert.equal(r.testDropPct, 7.2); assert.ok(r.notes.some((n) => /unreliable/.test(n)));
   assert.ok(!SC.check({ test: { staticPsi: 80, residualPsi: 60, flowGpm: 1000 }, demandGpm: 1000, demandPsi: 50 }).notes.some((n) => /unreliable/.test(n)));
 });
+
+import { readFileSync as _rf } from 'node:fs';
+import { htmlToText as _h2t } from './core.mjs';
+test('real Viking vCalc HTML export (Keystone ESFR) reads with no clicks', () => {
+  const t = _h2t(_rf(new URL('./fixtures/viking-vcalc-keystone-esfr.html', import.meta.url), 'utf8'));
+  const p = parse(t);
+  assert.equal(p.software, 'Viking vCalc');
+  assert.equal(p.fields.flow.value, 2485.15);
+  assert.equal(p.fields.pressure.value, 128.96);
+  assert.equal(p.fields.hose.value, 500);
+  assert.deepEqual(p.test, { staticPsi: 167, residualPsi: 155, flowGpm: 2500 });
+  assert.equal(p.project.name, 'KEYSTONE');
+});

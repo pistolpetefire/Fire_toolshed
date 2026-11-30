@@ -73,6 +73,20 @@ export function scan(text) {
   return out;
 }
 
+/** Plain text from an HTML report (Viking vCalc exports one). Each table row becomes one line, cells joined by " | ".
+ *  Works without a DOM and with unclosed <tr>/<td> tags. Scripts and styles are dropped. */
+export function htmlToText(html) {
+  let s = String(html || '');
+  s = s.replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+  s = s.replace(/<!--[\s\S]*?-->/g, ' ');
+  s = s.replace(/<\/(td|th)\s*>/gi, ' | ').replace(/<(td|th)\b[^>]*>/gi, ' ');
+  s = s.replace(/<\/?(tr|table|thead|tbody|p|div|br|h[1-6]|li|ul|ol|dt|dd|section)\b[^>]*>/gi, '\n');
+  s = s.replace(/<[^>]+>/g, '');
+  const ent = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&sup2;': '²' };
+  s = s.replace(/&(nbsp|amp|lt|gt|quot|#39|sup2);/g, (m) => ent[m]);
+  return s.split(/\r?\n/).map((l) => l.replace(/[ \t]+/g, ' ').replace(/^( ?\| ?)+/, '').replace(/( ?\| ?)+$/, '').trim()).filter(Boolean).join('\n');
+}
+
 function distinct(c) { return [...new Set(c.map((x) => x.value))]; }
 
 function pick(cands, tiers, exclude) {
