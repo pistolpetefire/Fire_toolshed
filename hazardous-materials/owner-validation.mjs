@@ -45,6 +45,42 @@ export function hardenOwnerSheetXml(xml, keys) {
   return out.slice(0,at)+dv+out.slice(at);
 }
 
+
+// Cells the owner may type in. Everything else (IDs, product identity, source file, headers) is locked.
+export const INPUT_KEYS=['onSite','building','room','controlArea','process','quantityBasis','containerCount','containerSize','containerUnit','contentsBasis','containerAllocation','storage','closedUse','openUse','totalQuantity','unit','confirmedBy','confirmedAt','notes'];
+const SPARE_ROWS=500; // fully unlocked rows under the list, for pasting a copied product row as an additional location
+
+export function protectSheetXml(xml, keys, unlockedStyle) {
+  if(xml.includes('<sheetProtection'))return xml;
+  const input=new Set(INPUT_KEYS.map(k=>colLetter(keys.indexOf(k))));
+  let out=xml;
+  // existing cells in input columns (below the header) become unlocked
+  out=out.replace(/<c r="([A-Z]+)(\d+)"([^>]*?)(\/?)>/g,(m,c,r,attrs,close)=>{
+    if(Number(r)<2||!input.has(c))return m;
+    return `<c r="${c}${r}"${attrs.replace(/\ss="\d+"/,'')} s="${unlockedStyle}"${close}>`;
+  });
+  // empty input cells: column default style
+  const cols=[...input].sort((a,b)=>a.length-b.length||a.localeCompare(b)).map(c=>{let n=0;for(const ch of c)n=n*26+ch.charCodeAt(0)-64;return `<col min="${n}" max="${n}" width="22" style="${unlockedStyle}" customWidth="1"/>`;}).join('');
+  if(/<cols>/.test(out))out=out.replace(/<cols>[\s\S]*?<\/cols>/,'<cols>'+keys.map((k,i)=>`<col min="${i+1}" max="${i+1}" width="${['inventoryId','materialId'].includes(k)?43:['product','notes'].includes(k)?38:22}" customWidth="1"${INPUT_KEYS.includes(k)?` style="${unlockedStyle}"`:''}/>`).join('')+'</cols>');
+  else out=out.replace(/<sheetData/,'<cols>'+keys.map((k,i)=>`<col min="${i+1}" max="${i+1}" width="${['inventoryId','materialId'].includes(k)?43:['product','notes'].includes(k)?38:22}" customWidth="1"${INPUT_KEYS.includes(k)?` style="${unlockedStyle}"`:''}/>`).join('')+'</cols><sheetData');
+  // spare unlocked rows
+  const rows=[...out.matchAll(/<row r="(\d+)"/g)].map(m=>Number(m[1]));const last=Math.max(1,...rows);
+  const spare=Array.from({length:SPARE_ROWS},(_,i)=>`<row r="${last+1+i}" s="${unlockedStyle}" customFormat="1"/>`).join('');
+  out=out.replace('</sheetData>',spare+'</sheetData>');
+  // sheet is protected without a password; row/column sizing, filtering and sorting stay available
+  const prot='<sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0" autoFilter="0" sort="0"/>';
+  const anchors=['<autoFilter','<mergeCells','<dataValidations','<pageMargins','</worksheet>'];
+  const at=anchors.map(a=>out.indexOf(a)).filter(i=>i>=0).sort((a,b)=>a-b)[0];
+  return out.slice(0,at)+prot+out.slice(at);
+}
+export function addUnlockedStyle(stylesXml) {
+  const m=/<cellXfs count="(\d+)">/.exec(stylesXml);
+  if(!m)return null;
+  const n=Number(m[1]);
+  const xf='<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyProtection="1"><protection locked="0"/></xf>';
+  return {xml:stylesXml.replace(m[0],`<cellXfs count="${n+1}">`).replace('</cellXfs>',xf+'</cellXfs>'),index:n};
+}
+
 export function hardenOwnerWorkbook(bytes, fflate, sheetName='Owner inventory') {
   const files=fflate.unzipSync(new Uint8Array(bytes));
   const wb=fflate.strFromU8(files['xl/workbook.xml']),rels=fflate.strFromU8(files['xl/_rels/workbook.xml.rels']);
@@ -53,6 +89,9 @@ export function hardenOwnerWorkbook(bytes, fflate, sheetName='Owner inventory') 
   const t=target&&(target[1]||target[2]);if(!t)return bytes; // never fail the export over a cosmetic step
   const path=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.?\//,'');
   if(!files[path])return bytes;
-  files[path]=fflate.strToU8(hardenOwnerSheetXml(fflate.strFromU8(files[path]),Object.keys(OWNER_COLUMNS)));
+  let sheet=hardenOwnerSheetXml(fflate.strFromU8(files[path]),Object.keys(OWNER_COLUMNS));
+  const st=files['xl/styles.xml']&&addUnlockedStyle(fflate.strFromU8(files['xl/styles.xml']));
+  if(st){files['xl/styles.xml']=fflate.strToU8(st.xml);sheet=protectSheetXml(sheet,Object.keys(OWNER_COLUMNS),st.index);}
+  files[path]=fflate.strToU8(sheet);
   return fflate.zipSync(files);
 }

@@ -3,11 +3,20 @@
 const fileName = n => String(n || '').replace(/#U([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)));
 const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 
+const NOT_MAQ = ['No applicable code hazard identified', 'Other health hazard'];
+/** 'no' only when the SDS was read cleanly and every hazard found is one the MAQ tables do not cover. Anything unread stays 'unknown' (kept on the owner list). */
+export function maqConcern(p) {
+  if (!p.hazards?.length || p.questions?.length || p.readingStatus === 'Needs OCR') return 'unknown';
+  return p.hazards.some(h => !NOT_MAQ.includes(h.type)) ? 'yes' : 'no';
+}
+
 export function clientCopy(w) {
   const reviewer = clean(w.project.reviewer);
   if (!reviewer) throw Error('Enter the reviewer name in Project and code basis first. The client copy states who reviewed it.');
   const included = [], held = [];
+  let notMaq = 0;
   for (const p of w.products) {
+    if (maqConcern(p) === 'no') { notMaq++; continue; }
     const why = !clean(p.name) ? 'no product name' : p.readingStatus === 'Needs OCR' ? 'needs OCR' : !p.hazards.length ? 'hazards not read'
       : p.questions?.length ? p.questions[0] : p.hazards.some(h => h.category === 'Unassigned' || !h.type) ? 'unassigned hazard' : '';
     (why ? held : included).push(why ? {material: p.name || '(unnamed)', why} : p);
@@ -30,5 +39,5 @@ export function clientCopy(w) {
     {name: 'SDS Summary', rows, headerRows: [4], titleRows: [1], sectionRows: [], merges: ['A1:H1', 'A2:H2', 'A3:H3'], freeze: 'B5', widths: [34, 26, 16, 16, 16, 44, 44, 44]},
     {name: 'Information needed', rows: need, headerRows: [1], titleRows: [1], sectionRows: [], merges: ['A1:A1'], freeze: 'A2', widths: [120]},
   ];
-  return {sheets, included: included.length, held};
+  return {sheets, included: included.length, held, notMaq};
 }
