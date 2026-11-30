@@ -76,6 +76,16 @@
       "source": "Supplied by the owner (Florida Division of State Fire Marshal publication)",
       "note": "Strikethrough and underline marks are formatting only: extracted text cannot tell deletions from additions. Read the page images before using any edit.",
       "sha256": "3b439edbd070cc3f8bf2a76184af4ec5d12c2442839d281711ac49fb216f445f"
+    },
+    {
+      "id": "FFPC_9th_NFPA1_FL_edits",
+      "title": "Florida Fire Prevention Code 9th Edition: Florida-specific amendments to NFPA 1, eff. 12/31/2026",
+      "publisher": "Florida State Fire Marshal",
+      "pages": 29,
+      "file": "florida/FFPC_9th_NFPA1_FL_edits.pdf",
+      "source": "Supplied by the owner (Florida Division of State Fire Marshal publication)",
+      "note": "Strikethrough and underline marks are formatting only: extracted text cannot tell deletions from additions. Read the page images before using any edit.",
+      "sha256": "e33849eea10dd29ebef5f164af8e260b5b6ed0e877aecfc5cc9b19964ded004b"
     }
   ]
 }
