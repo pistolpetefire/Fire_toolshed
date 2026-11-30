@@ -143,10 +143,6 @@
       "name": "DoD Fire Alarm and CO Detection (UFC 3-600-01)",
       "description": "For DoD projects: what UFC 3-600-01 Sections 9-18 and 9-19 require of the fire alarm system and carbon monoxide detection. Not the IFC. No AI required.",
       "url": "./dod-fire-alarm/",
-      "id": "fire-alarm-features",
-      "name": "Fire Alarm System Features",
-      "description": "Once a fire alarm system is required, list what the 2024 IFC Section 907 asks of it: fire safety function detectors, manual boxes, audible and visible notification, voice systems, zoning, monitoring, testing. No AI required.",
-      "url": "./fire-alarm-features/",
       "task": "Calculate",
       "disciplines": [
         "Fire alarm & notification",
@@ -159,6 +155,27 @@
         "carbon monoxide",
         "manual pull station",
         "mass notification",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/dod-fire-alarm/SKILL.md"
+    },
+    {
+      "id": "fire-alarm-features",
+      "name": "Fire Alarm System Features",
+      "description": "Once a fire alarm system is required, list what the 2024 IFC Section 907 asks of it: fire safety function detectors, manual boxes, audible and visible notification, voice systems, zoning, monitoring, testing. No AI required.",
+      "url": "./fire-alarm-features/",
+      "task": "Calculate",
+      "disciplines": [
+        "Fire alarm & notification",
+        "Fire protection engineering"
+      ],
+      "keywords": [
         "fire alarm",
         "IFC 907",
         "notification",
@@ -174,7 +191,6 @@
         "instructions": null
       },
       "aiDependency": "none",
-      "skill": "skills/dod-fire-alarm/SKILL.md"
       "skill": "skills/fire-alarm-features/SKILL.md"
     },
     {
