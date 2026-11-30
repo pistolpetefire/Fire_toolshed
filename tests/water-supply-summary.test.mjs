@@ -132,3 +132,27 @@ test('summary v1.0.0: the page, help, and version tag ship together', () => {
   assert.match(js, /helpTitle/)
   assert.match(js, /btnPrint/)
 })
+
+test('summary supply check: PASS/FAIL from flow test, elevation, margin, and pump curve', () => {
+  const storage = memory({
+    'fireToolshed.flowTestHandoff.v1': JSON.stringify({ staticPressure: 68, residualPressure: 52, flowAtResidual: 1200 }),
+    'fireToolshed.supplyBasis.v1': JSON.stringify({ testElevFt: 100, riserElevFt: 100, marginPct: 10, leadInLossPsi: '' }),
+    'fireToolshed.sprinklerHandoff.v1': JSON.stringify({ flowGpm: 970, pressurePsi: 71.3, durationMin: 90 }),
+    'firePumpSizer.v1': JSON.stringify({ ratedGPM: '1000', ratedPSI: '60', churnPSIIn: '75' }),
+  })
+  const m = S.load(storage)
+  assert.equal(m.supply.sprinkler.status, 'FAIL')
+  assert.equal(m.supply.pump.status, 'PASS') // ~59 psi pump + ~51 psi supply vs 71.3
+  assert.ok(m.supply.pump.dischargePsi > 71.3)
+  assert.equal(S.pumpNetAt({ ratedGPM: 1000, ratedPSI: 60, churnPSIIn: 75 }, 1500), 39)
+  assert.equal(S.pumpNetAt({ ratedGPM: 1000, ratedPSI: 60 }, 1600), null)
+  const rows = S.audit(m)
+  assert.ok(rows.some((r) => r.step === 'Supply check' && r.label.startsWith('Sprinkler') && r.state === 'missing'))
+  assert.match(S.buildHtml(m, ''), /Supply check/)
+})
+
+test('summary supply check: no saved flow test is unresolved, not a pass', () => {
+  const m = S.load(memory({ 'fireToolshed.sprinklerHandoff.v1': JSON.stringify({ flowGpm: 500, pressurePsi: 60, durationMin: 60 }) }))
+  assert.equal(m.supply.sprinkler, null)
+  assert.match(m.supply.reason, /flow test/)
+})

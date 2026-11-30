@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprinkler Calc Import | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="../fire-systems-triggers/style.css"><link rel="stylesheet" href="style.css">
+<script src="../shared/supply-check.js"></script>
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../water-supply/">Water Supply</a><a href="../fire-pump-sizer/">Fire Pump Sizer</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Water supply &middot; Bridge from your hydraulic calc software</span><h1>Sprinkler Calc Import</h1>
+<p>Run the sprinkler calc in your own software (HASS, AutoSPRINK, SprinkCAD or similar). Paste its summary here. This tool reads the flow and pressure at the source, checks them against the saved hydrant flow test with elevation and a margin, and hands the result to the Fire Pump Sizer, Tank Sizer, Service Line Sizer, Hydrant Loop Sizer and Water Supply Summary. No retyping.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">Every value shows its source line</span><span class="pill">Never guesses between two numbers</span></p></section>
+<section class="panel"><h2>1. Paste the calc summary</h2>
+<textarea id="src" rows="10" placeholder="Paste the text of the calc summary page (copy from the PDF), or choose a .txt or .csv export."></textarea>
+<div class="actions"><button id="read" class="primary">Read it</button><label class="file">Choose a .txt or .csv export<input id="file" type="file" accept=".txt,.csv,text/plain,text/csv"></label><button id="sample">Load a synthetic example</button></div>
+<p class="note" id="srcnote"></p></section>
+<section class="panel"><h2>2. Check what it found</h2><div id="found"><p class="note">Nothing read yet.</p></div></section>
+<section class="panel"><h2>3. Supply basis</h2><div id="basis"></div></section>
+<section class="panel"><h2>4. Result and send</h2><div id="result"></div>
+<div class="actions"><button id="send" class="primary">Send to the water chain</button><button id="sendopen">Send and open Pump Sizer</button></div><p class="note" id="sendnote"></p></section>
+<section class="panel"><details><summary>How this works and what it does not do</summary><ul>
+<li>Reads labeled lines such as "Total flow at source 970 gpm". A value is accepted only when one number matches; two different numbers means you click the right one. The line it came from is always shown.</li>
+<li>Pressure is the <strong>required pressure at the source or base of the riser</strong>, not the hydrant residual. Static and available lines are ignored.</li>
+<li>The hydrant curve is the NFPA 291 N^1.85 method. Elevation adds or removes 0.433 psi per foot between the test hydrant and the riser base. Enter both from the civil utility sheets. The margin is a project policy (default 10%), not a code number.</li>
+<li>Lead-in friction loss is not deducted unless you enter it (Service Line Sizer gives it). The result says so when it is blank.</li>
+<li>Written and tested against synthetic examples. The label wording of each software differs; if a field comes up missing, the page asks for it instead of guessing. Send a real export so it can be tested against it.</li>
+<li>Not a hydraulic calculation. The calc stays in your software; this checks and hands off its result.</li></ul></details></section>
+</main></body></html>

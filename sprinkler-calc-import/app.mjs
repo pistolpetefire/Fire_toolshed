@@ -1,0 +1,100 @@
+import { parse, resolve, buildHandoff } from './core.mjs';
+const SC = window.SupplyCheck;
+const K = { spr: 'fireToolshed.sprinklerHandoff.v1', flow: 'fireToolshed.flowTestHandoff.v1', proj: 'fireToolshed.project.v1', basis: 'fireToolshed.supplyBasis.v1' };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const get = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const SAMPLE = `SYNTHETIC EXAMPLE - not from any real product
+Hydraulic Calculation Summary
+Hazard: Ordinary Hazard Group 2
+Density 0.20 gpm/ft2 over 1,500 ft2
+Sprinkler flow 720.4 gpm
+Hose allowance 250 gpm
+Total flow at source 970.4 gpm
+Required pressure at source 71.3 psi
+Static pressure at source 68.0 psi
+Duration 90 minutes`;
+const LABEL = { flow: 'Flow at source (gpm, incl. hose)', pressure: 'Pressure at source (psi)', hose: 'Hose allowance (gpm)', duration: 'Duration (min)' };
+let parsed = null; const choice = {};
+const basis = Object.assign({ testElevFt: '', riserElevFt: '', marginPct: 10, leadInLossPsi: '' }, get(K.basis) || {});
+const numOrNull = (v) => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
+
+function drawFound() {
+  if (!parsed) return;
+  const f = parsed.fields;
+  $('found').innerHTML = (parsed.software ? `<p class="note">Looks like ${esc(parsed.software)} output.</p>` : '') +
+    Object.keys(LABEL).map((k) => {
+      const x = f[k];
+      let body = '';
+      if (x.status === 'FOUND') body = `<code>line ${x.candidates[0].line}: ${esc(x.candidates[0].text)}</code>`;
+      else if (x.status === 'AMBIGUOUS') body = x.candidates.map((c, i) => `<label class="opt"><input type="radio" name="c-${k}" value="${c.value}" ${choice[k] === c.value ? 'checked' : ''}> ${c.value} <code>line ${c.line}: ${esc(c.text)}</code></label>`).join('');
+      else if (k === 'duration') body = `<select data-k="${k}"><option value="">choose</option>${[30, 45, 60, 90, 120, 180].map((m) => `<option ${choice[k] === m ? 'selected' : ''}>${m}</option>`).join('')}</select> <span class="note">not found in the text</span>`;
+      else body = `<input type="number" step="any" data-k="${k}" value="${choice[k] ?? ''}"> <span class="note">not found in the text</span>`;
+      const shown = x.status === 'FOUND' ? x.value : (choice[k] ?? '');
+      return `<div class="row"><b>${LABEL[k]}</b><span class="${x.status}">${x.status}${shown !== '' ? ' ' + shown : ''}</span><div>${body}</div></div>`;
+    }).join('');
+  $('found').querySelectorAll('input[type=radio]').forEach((r) => r.addEventListener('change', () => { choice[r.name.slice(2)] = Number(r.value); update(); }));
+  $('found').querySelectorAll('[data-k]').forEach((e) => e.addEventListener('input', () => { choice[e.dataset.k] = numOrNull(e.value); update(false); }));
+  update();
+}
+
+function drawBasis() {
+  const ft = get(K.flow);
+  const t = ft ? `Flow test saved: static ${ft.staticPressure ?? ft.staticPsi} / residual ${ft.residualPressure ?? ft.residualPsi} psi at ${ft.flowAtResidual ?? ft.flowGpm} gpm${ft.label ? ' (' + esc(ft.label) + ')' : ''}.` : 'No flow test saved. Open Flow Test Report and capture it, then come back.';
+  $('basis').innerHTML = `<p class="note">${t}</p><div class="grid">
+  <label>Test hydrant elevation (ft)<input id="b-te" type="number" step="any" value="${basis.testElevFt}"></label>
+  <label>Riser base elevation (ft)<input id="b-re" type="number" step="any" value="${basis.riserElevFt}"></label>
+  <label>Supply margin (%)<input id="b-m" type="number" step="any" value="${basis.marginPct}"></label>
+  <label>Lead-in friction loss (psi, optional)<input id="b-l" type="number" step="any" value="${basis.leadInLossPsi}"></label></div>
+  <p class="note">Elevations come from the civil utility sheets, same datum for both. Margin is a project policy.</p>`;
+  [['b-te', 'testElevFt'], ['b-re', 'riserElevFt'], ['b-m', 'marginPct'], ['b-l', 'leadInLossPsi']].forEach(([id, k]) => $(id).addEventListener('input', () => { basis[k] = $(id).value; put(K.basis, basis); update(false); }));
+}
+
+function flowTest() {
+  const f = get(K.flow); if (!f) return null;
+  const t = { staticPsi: Number(f.staticPressure ?? f.staticPsi), residualPsi: Number(f.residualPressure ?? f.residualPsi), flowGpm: Number(f.flowAtResidual ?? f.flowGpm) };
+  return SC.testOk(t) ? Object.assign(t, { label: f.label || '', source: 'Flow Test Report capture' }) : null;
+}
+
+let current = null;
+function update() {
+  if (!parsed) return;
+  const r = resolve(parsed, choice);
+  const ft = flowTest();
+  const supply = r.ready ? SC.check({ test: ft, demandGpm: r.vals.flow, demandPsi: r.vals.pressure, testElevFt: numOrNull(basis.testElevFt), riserElevFt: numOrNull(basis.riserElevFt), marginPct: numOrNull(basis.marginPct), leadInLossPsi: numOrNull(basis.leadInLossPsi) }) : null;
+  current = { r, ft, supply };
+  let h = '';
+  if (!r.ready) h += `<div class="big UNRESOLVED">Not ready: ${r.problems.map(esc).join(' ')}</div>`;
+  r.checks.forEach((c) => { h += `<p class="note">⚠ ${esc(c)}</p>`; });
+  if (supply) {
+    h += `<div class="big ${supply.status}">${supply.status === 'UNRESOLVED' ? 'Supply not checked' : 'Supply ' + supply.status}: ${esc(supply.message)}</div>`;
+    if (supply.status !== 'UNRESOLVED') h += `<table><tr><td>Curve at ${Math.round(supply.demandGpm)} gpm</td><td>${supply.curvePsi} psi</td></tr><tr><td>Elevation</td><td>${supply.elevationApplied ? supply.elevationPsi + ' psi' : 'not applied'}</td></tr><tr><td>After ${supply.marginPct}% margin</td><td>${supply.usablePsi} psi</td></tr><tr><td>Lead-in loss</td><td>${supply.leadInLossPsi == null ? 'not deducted' : supply.leadInLossPsi + ' psi'}</td></tr><tr><td>Net available / demand</td><td>${supply.netAvailablePsi} / ${supply.demandPsi} psi</td></tr></table>`;
+    supply.notes.forEach((n) => { h += `<p class="note">⚠ ${esc(n)}</p>`; });
+  } else if (r.ready) h += '<p class="note">Supply not checked: no valid flow test saved. The demand can still be sent.</p>';
+  $('result').innerHTML = h;
+  $('send').disabled = $('sendopen').disabled = !r.ready;
+}
+
+function send(open) {
+  if (!current || !current.r.ready) return;
+  const proj = get(K.proj) || {};
+  const payload = buildHandoff({ vals: current.r.vals, parsed, project: proj, supply: current.supply && current.supply.status !== 'UNRESOLVED' ? current.supply : null, flowTest: current.ft });
+  if (!put(K.spr, payload)) { $('sendnote').textContent = 'Could not save in this browser (storage blocked).'; return; }
+  $('sendnote').textContent = `Sent: ${Math.round(payload.flowGpm)} gpm at ${payload.pressurePsi} psi for ${payload.durationMin} min. Pump, Tank, Service Line, Loop and Summary now read it.`;
+  if (open) location.href = '../fire-pump-sizer/';
+}
+
+function read() {
+  parsed = parse($('src').value);
+  Object.keys(choice).forEach((k) => delete choice[k]);
+  $('srcnote').textContent = parsed.seen ? `Found ${parsed.seen} numbers with units.` : 'No numbers with units found. Paste the summary page text.';
+  drawFound();
+}
+$('read').addEventListener('click', read);
+$('sample').addEventListener('click', () => { $('src').value = SAMPLE; read(); });
+$('file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; $('src').value = await f.text(); read(); });
+$('send').addEventListener('click', () => send(false));
+$('sendopen').addEventListener('click', () => send(true));
+$('send').disabled = $('sendopen').disabled = true;
+drawBasis();

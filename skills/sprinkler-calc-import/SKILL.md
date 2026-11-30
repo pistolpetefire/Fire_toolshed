@@ -1,0 +1,20 @@
+---
+name: sprinkler-calc-import
+description: Bring a third-party sprinkler hydraulic calc (HASS, AutoSPRINK and similar) summary into the water chain, check it against the hydrant flow test with elevation and a margin, and hand it to the pump, tank, lead-in and loop tools.
+---
+
+# Sprinkler calc import
+
+Tool: `sprinkler-calc-import/` (browser app). Core: `sprinkler-calc-import/core.mjs` (`parse`, `resolve`, `buildHandoff`) and `shared/supply-check.js` (`check`).
+
+## Flow
+1. Paste the calc summary text (or a .txt/.csv export). `parse(text)` finds flow, pressure, hose and duration by label, with the source line for each.
+2. A value is FOUND only if exactly one number matches the strongest label. Two different numbers is AMBIGUOUS (the user chooses). None is MISSING (the user enters it). Never guess.
+3. Pressure is the required pressure at the source or base of the riser. Static, residual and available lines are ignored.
+4. `SupplyCheck.check` runs the hydrant curve P = Ps - (Ps - Pr)(Q/Qt)^1.85, adds 0.433 psi per foot of hydrant elevation above the riser base, applies a margin percent (policy, default 10) and an optional lead-in loss, and returns PASS, FAIL or UNRESOLVED with every assumption listed.
+5. `buildHandoff` writes `fireToolshed.sprinklerHandoff.v1` in the shape the estimator writes. Supply basis (elevations, margin, lead-in loss) is saved in `fireToolshed.supplyBasis.v1`.
+
+## Rules
+- Elevations come from the civil utility sheets; the estimator enters them. Quantity takeoff is out of scope.
+- Lead-in loss is not deducted unless entered; the result says so.
+- Tested on synthetic examples only. Real exports vary; fields the parser cannot read are asked for.

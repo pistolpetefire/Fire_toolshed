@@ -28,6 +28,7 @@
     pumpHandoff: "fireToolshed.pumpHandoff.v1",
     tankState: "fireTankSizer.v1",
     tankHandoff: "fireToolshed.tankHandoff.v1",
+    supplyBasis: "fireToolshed.supplyBasis.v1",
   };
 
   var BASIS = {
@@ -412,7 +413,11 @@
     gov.fireFlowResidualPsi = fireflow ? (Number.isFinite(num(fireflow.residualPsi)) ? num(fireflow.residualPsi) : 20) : null;
     var engine = extras.engine || (typeof window !== "undefined" ? window.HLSEngine : null);
     var tanks = extras.tanks || (typeof window !== "undefined" ? window.TankOptions : null);
+    var basisSaved = readJson(storage, KEYS.supplyBasis);
+    var SCk = extras.supply || (typeof window !== "undefined" ? window.SupplyCheck : null) || tryRequireSupply();
+    var supply = supplyChecks(flowH, basisSaved, sprinkler, fireflow, pumpS, gov, discharge, SCk);
     return {
+      supply: supply,
       version: VERSION,
       pathMode: (storage && storage.getItem && storage.getItem(KEYS.pathMode)) || "",
       cover: {
@@ -442,6 +447,62 @@
     };
   }
 
+  function tryRequireSupply() {
+    try { return typeof require === "function" ? require("../../shared/supply-check.js") : null; } catch (e) { return null; }
+  }
+
+  /** Net pump pressure at a flow from the three rated points (churn, rated, 150% at 65%). */
+  function pumpNetAt(pump, q) {
+    var rq = num(pump && pump.ratedGPM), rp = num(pump && pump.ratedPSI);
+    if (!(rq > 0) || !(rp > 0)) return null;
+    var churn = num(pump.churnPSIIn);
+    if (!(churn > 0)) churn = rp * 1.4;
+    if (q <= rq) return churn + (rp - churn) * (q / rq);
+    if (q <= rq * 1.5) return rp + (rp * 0.65 - rp) * ((q - rq) / (rq * 0.5));
+    return null;
+  }
+
+  /** Supply and pump checks. Pass/fail only when every input it needs is saved; otherwise UNRESOLVED with the reason. */
+  function supplyChecks(flowH, basis, sprinkler, fireflow, pump, gov, discharge, SC) {
+    var out = { sprinkler: null, fireflow: null, pump: null, basis: basis || {} };
+    if (!SC) return out;
+    var test = flowH ? { staticPsi: num(flowH.staticPressure), residualPsi: num(flowH.residualPressure), flowGpm: num(flowH.flowAtResidual) } : null;
+    if (!test || !SC.testOk(test)) {
+      out.reason = "No valid hydrant flow test is saved.";
+      return out;
+    }
+    var b = basis || {};
+    function val(v) { var n = num(v); return v === "" || v == null ? null : n; }
+    var common = { test: test, testElevFt: val(b.testElevFt), riserElevFt: val(b.riserElevFt), marginPct: val(b.marginPct), leadInLossPsi: val(b.leadInLossPsi) };
+    if (sprinkler && num(sprinkler.flowGpm) > 0 && num(sprinkler.pressurePsi) > 0) {
+      out.sprinkler = SC.check(Object.assign({}, common, { demandGpm: num(sprinkler.flowGpm), demandPsi: num(sprinkler.pressurePsi) }));
+    }
+    if (fireflow && num(fireflow.flowGpm) > 0) {
+      var res = Number.isFinite(num(fireflow.residualPsi)) ? num(fireflow.residualPsi) : 20;
+      out.fireflow = SC.check({ test: test, demandGpm: num(fireflow.flowGpm), demandPsi: res, marginPct: val(b.marginPct) });
+    }
+    var q = gov && gov.flowGpm, d = discharge && discharge.psi;
+    var net = pump && q > 0 ? pumpNetAt(pump, q) : null;
+    if (pump && num(pump.ratedGPM) > 0 && q > 0 && d > 0) {
+      if (net == null) {
+        out.pump = { status: "FAIL", message: "Governing flow " + q + " gpm is beyond 150% of the pump rated flow (" + Math.round(num(pump.ratedGPM) * 1.5) + " gpm).", notes: [] };
+      } else {
+        var sup = SC.check(Object.assign({}, common, { demandGpm: q, demandPsi: 1 }));
+        var suction = sup.status === "UNRESOLVED" ? null : Math.max(0, sup.netAvailablePsi);
+        if (suction == null) out.pump = { status: "UNRESOLVED", message: "Suction pressure could not be found from the flow test.", notes: [] };
+        else {
+          var total = net + suction, m = round1(total - d);
+          out.pump = {
+            status: m >= 0 ? "PASS" : "FAIL", netPumpPsi: round1(net), suctionPsi: round1(suction), dischargePsi: round1(total), demandPsi: d, marginPsi: m, flowGpm: q,
+            message: "At " + q + " gpm the pump adds " + round1(net) + " psi to " + round1(suction) + " psi of supply, giving " + round1(total) + " psi against " + d + " psi required (" + (m >= 0 ? "+" : "") + m + " psi).",
+            notes: sup.notes,
+          };
+        }
+      }
+    }
+    return out;
+  }
+
   function audit(model) {
     var rows = [];
     function add(step, label, ok, detail) {
@@ -461,6 +522,10 @@
     add("Tank", "Saved project", !!model.tankState, "");
     add("Tank", "Volume", !!(model.tankMath && model.tankMath.requiredShellGal), model.tankMath ? String(model.tankMath.requiredShellGal) : "");
     add("Tank", "Selection and pad", !!(model.tankPick && model.tankPick.diaFt), model.tankPick ? model.tankPick.source : "");
+    var sp = model.supply || {};
+    add("Supply check", "Sprinkler demand vs hydrant test", !!(sp.sprinkler && sp.sprinkler.status === "PASS"), sp.sprinkler ? sp.sprinkler.status + ": " + sp.sprinkler.message : (sp.reason || "not run"));
+    add("Supply check", "Elevation entered", !!(sp.sprinkler && sp.sprinkler.elevationApplied), "");
+    add("Supply check", "Pump plus supply covers discharge demand", !!(sp.pump && sp.pump.status === "PASS"), sp.pump ? sp.pump.message : "no pump rating or demand");
     return rows;
   }
 
@@ -543,6 +608,25 @@
     "@media print{body{background:#fff}.no-print{display:none!important}.sheet{border:0;padding:0;margin:0 0 0.6rem}svg,table,.glance div{overflow:visible}svg{max-width:100%;height:auto}}",
   ].join("");
 
+  function supplySection(model) {
+    var sp = model.supply || {};
+    function row(label, r) {
+      if (!r) return "";
+      return "<tr><td>" + esc(label) + "</td><td><strong>" + esc(r.status) + "</strong></td><td>" + esc(r.message || "") + "</td></tr>";
+    }
+    var rows = row("Sprinkler demand at the base of the riser vs the hydrant test (N^1.85, elevation, margin)", sp.sprinkler) +
+      row("Fire flow vs the hydrant test at its residual", sp.fireflow) +
+      row("Pump plus supply at the governing flow vs discharge demand", sp.pump);
+    var notes = [];
+    if (sp.sprinkler) (sp.sprinkler.notes || []).forEach(function (n) { notes.push(n); });
+    if (sp.pump) (sp.pump.notes || []).forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); });
+    return "<section class=\"sheet\"><h2>Supply check</h2>" +
+      (rows ? "<table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>" + rows + "</tbody></table>"
+            : "<p class=\"flag\">" + esc(sp.reason || "Not run: needs a saved flow test and a sprinkler demand.") + "</p>") +
+      notes.map(function (n) { return "<p class=\"flag\">" + esc(n) + "</p>"; }).join("") +
+      "<p class=\"meta\">Elevations and margin come from Sprinkler Calc Import. The margin is a project policy, not a code figure.</p></section>";
+  }
+
   function buildHtml(model, logoHtml) {
     var g = model.governing;
     var auditRows = audit(model);
@@ -607,6 +691,7 @@
       ". Discharge pressure is " + (g.dischargeSource || "not taken from the hydrant residual") + ".</p></section>" +
       "<section class=\"sheet\"><h2>How we got here</h2><table><thead><tr><th>Step</th><th>Code basis and edition</th><th>Input</th><th>Result</th></tr></thead><tbody>" +
       traceRows + "</tbody></table></section>" +
+      supplySection(model) +
       "<section class=\"sheet\"><h2>Demands</h2>" + barSvg(g) +
       "<p>Sprinkler " + (g.sprinklerGpm != null ? g.sprinklerGpm + " gpm @ " + (g.sprinklerPsi != null ? g.sprinklerPsi + " psi discharge" : "pressure not saved") : "not captured") +
       ". Fire flow " + (g.fireFlowGpm != null ? g.fireFlowGpm + " gpm @ " + (g.fireFlowResidualPsi || 20) + " psi hydrant residual" : "not captured") +
@@ -634,6 +719,8 @@
     governing: governing,
     tankMath: tankMath,
     audit: audit,
+    pumpNetAt: pumpNetAt,
+    supplyChecks: supplyChecks,
     trace: trace,
     load: load,
     buildHtml: buildHtml,

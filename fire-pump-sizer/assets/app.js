@@ -13,7 +13,7 @@
   const PUMP_HANDOFF_KEY = 'fireToolshed.pumpHandoff.v1';
   const APP_VERSION = '2.8.0';
   /** Current service worker cache name; keep in step with CACHE in sw.js. */
-  const SW_CACHE = 'fire-pump-sizer-v12';
+  const SW_CACHE = 'fire-pump-sizer-v13';
   /** NFPA 291 / water-supply curve exponent (matches Flow Test + Sprinkler apps) */
   const SUPPLY_EXPONENT = 1.85;
 
