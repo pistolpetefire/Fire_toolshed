@@ -1,4 +1,5 @@
 import { parse, resolve, buildHandoff } from './core.mjs';
+import { extractPdfText } from './pdf.mjs';
 const SC = window.SupplyCheck;
 const K = { spr: 'fireToolshed.sprinklerHandoff.v1', flow: 'fireToolshed.flowTestHandoff.v1', proj: 'fireToolshed.project.v1', basis: 'fireToolshed.supplyBasis.v1' };
 const $ = (id) => document.getElementById(id);
@@ -94,12 +95,27 @@ function send(open) {
 function read() {
   parsed = parse($('src').value);
   Object.keys(choice).forEach((k) => delete choice[k]);
-  $('srcnote').textContent = parsed.seen ? `Found ${parsed.seen} numbers with units.` : 'No numbers with units found. Paste the summary page text.';
+  const t = $('src').value;
+  const garbled = t.length > 60 && !parsed.seen && !/[a-z]{4,}/i.test(t.replace(/[^\x20-\x7e]/g, ''));
+  $('srcnote').textContent = parsed.seen ? `Found ${parsed.seen} numbers with units.` : garbled
+    ? 'That text is unreadable. The PDF has no text layer. This happens when a vCalc report has been run through Bluebeam (Brewery / optimize) or printed as images. Paste from the original vCalc PDF instead.'
+    : 'No numbers with units found. Paste the summary page text.';
   drawFound();
 }
 $('read').addEventListener('click', read);
 $('sample').addEventListener('click', () => { $('src').value = SAMPLE; read(); });
-$('file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; $('src').value = await f.text(); read(); });
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const buf = await f.arrayBuffer();
+  const isPdf = /\.pdf$/i.test(f.name) || String.fromCharCode(...new Uint8Array(buf.slice(0, 5))) === '%PDF-';
+  if (!isPdf) { $('src').value = new TextDecoder().decode(buf); read(); return; }
+  $('srcnote').textContent = 'Reading the PDF…';
+  let r; try { r = await extractPdfText(buf); } catch (err) { r = { text: '', hasTextLayer: false, problems: ['The PDF could not be read: ' + err.message] }; }
+  $('src').value = r.text; read();
+  const found = parsed && parsed.fields && (parsed.fields.flow.status !== 'MISSING' || parsed.fields.pressure.status !== 'MISSING');
+  const probs = (r.problems || []).join(' ');
+  $('srcnote').textContent = (found ? 'Read ' + r.pages + ' page(s) from ' + f.name + '. ' : '') + (found ? probs : (probs || 'No calc values were found in this PDF.') + ' If this report was run through Bluebeam or printed as images, use the original vCalc PDF; otherwise use the manual entry button.');
+});
 $('manual').addEventListener('click', () => { $('src').value = ''; read(); $('srcnote').textContent = 'Enter the four values from the calc summary sheet.'; });
 $('send').addEventListener('click', () => send(false));
 $('sendopen').addEventListener('click', () => send(true));

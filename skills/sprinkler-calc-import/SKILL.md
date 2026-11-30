@@ -22,3 +22,8 @@ Tool: `sprinkler-calc-import/` (browser app). Core: `sprinkler-calc-import/core.
 ## Agent path and PDFs with no text layer
 Some calc PDFs (Viking vCalc) use Type 3 fonts with no Unicode map: text extraction and copy/paste give garbage. Check with `pdffonts`. Then OCR the summary pages (`pdftoppm -r 200` then `tesseract --psm 6`) or read the page images, put the summary text in a file and run `node sprinkler-calc-import/run.mjs calc.txt '{"duration":120,"basis":{"marginPct":10,"testElevFt":..,"riserElevFt":..}}'`. Exit 0 = ready, 2 = needs input (see `problems`). Duration is not printed on the Viking summary; take it from the code table or the user.
 Verified: for the Viking sample, the curve reproduces Viking's printed supply pressures and safety margins (159.17 / 155.13 psi at 1,985 / 2,485 gpm on a 167/155 psi test at 2,500 gpm).
+
+Cause seen in practice: the sample Viking vCalc PDF had Producer "Bluebeam Brewery 5.0" (Ghostscript pdfwrite) and Type 3 fonts, so the text layer was destroyed after vCalc produced it. The original vCalc PDF should have real text; prefer it. Bluebeam-processed copies need OCR.
+
+## PDF import
+`sprinkler-calc-import/pdf.mjs` (`extractPdfText`) reads real text layers in the browser or Node: Flate, ASCII85/Hex, object streams, simple fonts and Type0 fonts with ToUnicode. It reports `blind` pages (Type 3 or CID fonts with no text mapping) instead of guessing. Tested on PDFs from Chromium, reportlab, qpdf (object streams) and LibreOffice, plus a hand-built Type 3 PDF. Not yet tested on an original vCalc PDF.
