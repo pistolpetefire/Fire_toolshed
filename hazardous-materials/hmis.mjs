@@ -1,4 +1,4 @@
-import {issues} from './core.mjs?v=20261130h';
+import {issues} from './core.mjs?v=20261130i';
 
 export const QUANTITIES=['storage','closedUse','openUse','totalQuantity'];
 export const TOPICS=['Scope and operations','Inventory and hazard classifications','Control area / occupancy and MAQ evaluation','Containers and liquid transfer','Incompatible materials and separation','Spill control and secondary containment','Ventilation','Signage and identification','Fire protection and alarms','Egress and other safeguards'];
