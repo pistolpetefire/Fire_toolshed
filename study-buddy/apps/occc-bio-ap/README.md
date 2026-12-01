@@ -13,6 +13,7 @@ Class app inside **Study Buddy**. Aligned to Robyn Senter’s official Fall 2026
 
 - Official 10-unit path: lesson → practice → quiz → review (from stated objectives)
 - Exam 2 official Unit Two study guide (Ch 3–4), fluids/meiosis LOs, histology lecture + epithelial lab
+- Exam 5 / final: Unit Five study guide (33 prompts, Ch 15 & 11) with model answers, lecture notes, flashcards, practice quiz, and a comprehensive Units 1–10 deck (`/quizzes/exam/5?mode=comprehensive`)
 - Syllabus page (grading, policies, instructor, exam blocks)
 - Body systems + interactive diagrams (skeletal, muscular, cardiovascular)
 - Flashcards with SRS + custom cards
@@ -43,3 +44,4 @@ Open the hub, then click **Anatomy Hub**, or go straight to
 | Body system | `src/data/systems.ts` + `structures.ts` |
 | Flashcards | `src/data/flashcards.ts` |
 | Quiz items | `src/data/quizQuestions.ts` |
+| Exam 5 study guide, notes, flashcards, practice items | `src/data/exam5StudyGuide.ts` |

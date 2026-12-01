@@ -108,6 +108,16 @@ export function Quizzes() {
                     Nervous system study guide + lecture notes <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 )}
+                {block.id === 5 && (
+                  <Link to={p('/quizzes/exam/5/guide')} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-brand-600 dark:text-slate-300">
+                    Unit Five study guide (33) + lecture notes <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
+                {block.id === 5 && (
+                  <Link to={p('/quizzes/exam/5?mode=comprehensive')} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-brand-600 dark:text-slate-300">
+                    Comprehensive final deck (Units 1–10) <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
                 {block.id === 3 && (
                   <Link
                     to={p('/quizzes/exam/3/guide')}

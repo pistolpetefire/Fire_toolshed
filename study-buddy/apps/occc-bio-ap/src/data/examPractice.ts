@@ -9,6 +9,7 @@ import {
   exam2StudyGuideQuestions,
 } from './exam2StudyGuide';
 import { exam4StudyGuideQuestions } from './exam4StudyGuide';
+import { exam5StudyGuideQuestions } from './exam5StudyGuide';
 import { boneLabQuestions } from './boneLabExam';
 import { EXAM2_QUIZ_PLATE_IDS } from '../components/diagrams/exam2Diagrams';
 
@@ -98,10 +99,45 @@ export function getExamPracticeDeck(blockId: 1 | 2 | 3 | 4 | 5): QuizQuestion[] 
     const unique = [...new Map([...guide, ...rest].map(q => [q.id, q])).values()];
     return shuffle(unique.slice(0, 60));
   }
-  const concept = shuffle(rawMc.filter((q) => q.kind !== 'vocab')).map(unitToMc);
-  const rest = shuffle([...concept, ...hubMc, ...diagrams]);
-  const pool = [...vocab, ...rest];
-  return shuffle(pool.slice(0, Math.min(60, Math.max(50, pool.length))));
+  // Exam 5: every Unit Five study-guide question first, then the rest of Units 9–10.
+  const guideIds = new Set(exam5StudyGuideQuestions.map((q) => q.id));
+  const guide = exam5StudyGuideQuestions.map(unitToMc);
+  const rest = shuffle([
+    ...rawMc.filter((q) => !guideIds.has(q.id)).map(unitToMc),
+    ...hubMc,
+    ...diagrams,
+  ]);
+  const unique = [...new Map([...guide, ...rest].map((q) => [q.id, q])).values()];
+  return shuffle(unique.slice(0, 60));
+}
+
+/**
+ * Comprehensive final deck: the last lecture exam also covers the semester.
+ * About 40% from Units 9–10 (guide questions first) and the rest spread evenly across Units 1–8.
+ * Bone-lab identification items and spelling-only vocab items are left out of the spread.
+ */
+export function getComprehensiveDeck(total = 60): MCQuestion[] {
+  const isLabOrVocab = (q: UnitQuestion) => q.id.startsWith('bl-') || q.kind === 'vocab';
+  const finalUnits = getUnitsForExam(5);
+  const finalPool = shuffle([
+    ...exam5StudyGuideQuestions,
+    ...finalUnits.flatMap((u) => getQuestionsForUnit(u.id)).filter((q) => !isLabOrVocab(q)),
+  ]);
+  const finalUnique = [...new Map(finalPool.map((q) => [q.id, q])).values()];
+  const guideFirst = [
+    ...shuffle(finalUnique.filter((q) => q.id.startsWith('e5-'))),
+    ...shuffle(finalUnique.filter((q) => !q.id.startsWith('e5-'))),
+  ];
+  const finalCount = Math.round(total * 0.4);
+  const picked = guideFirst.slice(0, finalCount);
+  const earlier = (['unit-1', 'unit-2', 'unit-3', 'unit-4', 'unit-5', 'unit-6', 'unit-7', 'unit-8'] as UnitId[]).map(
+    (id) => shuffle(getQuestionsForUnit(id).filter((q) => !isLabOrVocab(q)))
+  );
+  const perUnit = Math.ceil((total - picked.length) / earlier.length);
+  const spread = earlier.flatMap((qs) => qs.slice(0, perUnit));
+  const seen = new Set(picked.map((q) => q.id));
+  const rest = shuffle(spread).filter((q) => !seen.has(q.id)).slice(0, total - picked.length);
+  return shuffle([...picked, ...rest]).map(unitToMc);
 }
 
 export function examBlockLabel(blockId: 1 | 2 | 3 | 4 | 5): string {

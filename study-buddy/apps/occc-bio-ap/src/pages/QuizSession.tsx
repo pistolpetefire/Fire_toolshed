@@ -18,6 +18,7 @@ import {
   getDiagramQuestionsForUnit,
   getExamBlock,
   getExamPracticeDeck,
+  getComprehensiveDeck,
 } from '../data/examPractice';
 import { useProgressContext } from '../context/ProgressContext';
 import { addQuizAttempt } from '../lib/progress';
@@ -60,8 +61,10 @@ function buildDeck(
   type: QuizType,
   systemFilter: SystemId | 'all',
   unitFilter: string | null,
-  examBlock?: 1 | 2 | 3 | 4 | 5
+  examBlock?: 1 | 2 | 3 | 4 | 5,
+  comprehensive = false
 ): QuizQuestion[] {
+  if (examBlock === 5 && comprehensive) return getComprehensiveDeck();
   if (examBlock) return getExamPracticeDeck(examBlock);
   if (type === 'exam-prep') return [];
   if (type === 'diagram-labeling' && unitFilter) {
@@ -88,6 +91,7 @@ function QuizRunner({
   const [searchParams, setSearchParams] = useSearchParams();
   const systemParam = searchParams.get('system');
   const unitFilter = searchParams.get('unit');
+  const comprehensive = examBlock === 5 && searchParams.get('mode') === 'comprehensive';
   const systemFilter: SystemId | 'all' =
     systemParam && bodySystems.some((s) => s.id === systemParam)
       ? (systemParam as SystemId)
@@ -95,10 +99,10 @@ function QuizRunner({
 
   const [sessionKey, setSessionKey] = useState(0);
   const questions = useMemo(
-    () => buildDeck(type, systemFilter, unitFilter, examBlock),
+    () => buildDeck(type, systemFilter, unitFilter, examBlock, comprehensive),
     // sessionKey forces a new shuffle on retry
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [type, systemFilter, unitFilter, examBlock, sessionKey]
+    [type, systemFilter, unitFilter, examBlock, comprehensive, sessionKey]
   );
 
   const [qi, setQi] = useState(0);
@@ -275,7 +279,9 @@ function QuizRunner({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-display text-xl font-bold capitalize sm:text-2xl">
             {examBlock
-              ? examBlockLabel(examBlock)
+              ? comprehensive
+                ? 'Final exam — comprehensive (Units 1–10)'
+                : examBlockLabel(examBlock)
               : unitFilter
                 ? `${getUnitById(unitFilter)?.shortTitle ?? unitFilter} diagrams`
                 : type.replace('-', ' ')}
@@ -316,6 +322,24 @@ function QuizRunner({
                   <Link to={p('/quizzes/exam/3/bone-lab')} className="text-brand-600 hover:underline">
                     bone lab list
                   </Link>
+                </>
+              ) : null}
+              {examBlock === 5 ? (
+                <>
+                  {' · '}
+                  <Link to={p('/quizzes/exam/5/guide')} className="text-brand-600 hover:underline">
+                    Unit Five study guide
+                  </Link>
+                  {' · '}
+                  {comprehensive ? (
+                    <Link to={p('/quizzes/exam/5')} className="text-brand-600 hover:underline">
+                      Units 9–10 only
+                    </Link>
+                  ) : (
+                    <Link to={p('/quizzes/exam/5?mode=comprehensive')} className="text-brand-600 hover:underline">
+                      comprehensive deck
+                    </Link>
+                  )}
                 </>
               ) : null}
             </span>

@@ -61,7 +61,7 @@ export const EXAM_BLOCKS: {
     id: 5,
     title: 'Exam 5 (also comprehensive)',
     unitIds: ['unit-9', 'unit-10'],
-    note: 'ANS, eye, ear + muscle physiology. Last lecture exam also covers the semester.',
+    note: 'Unit Five study guide (33 prompts, Ch 15 & 11), ANS, eye, ear + muscle physiology. Last lecture exam also covers the semester.',
   },
 ];
 
