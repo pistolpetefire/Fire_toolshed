@@ -1,6 +1,6 @@
 // Pure workspace operations. Source documents, product analysis and located
 // inventory have independent identities; an SDS is never a quantity statement.
-import {validateSources} from './databases.mjs';
+import {validateSources} from './databases.mjs?v=20261130e';
 export const WORKSPACE_SCHEMA = 'fireToolshed.sdsWorkspace.v1';
 export const OWNER_COLUMNS = {
   inventoryId:'Inventory ID', materialId:'Material ID', product:'Product', manufacturer:'Manufacturer', productNumber:'Product number', sdsRevision:'SDS revision',
@@ -50,9 +50,9 @@ export function setExtractedPages(w,sourceId,pages) {
   s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60}));s.pageCount=pages.length;
   s.status=s.pages.some(p=>p.needsOcr)?'Needs OCR / range review':'Review page ranges';s.error='';touch(w,'Source text extracted',sourceId);
 }
-import {despace} from './sds-reader.mjs';
-import {validCas} from './cas.mjs';
-import {semanticChecks} from './semantic.mjs';
+import {despace} from './sds-reader.mjs?v=20261130e';
+import {validCas} from './cas.mjs?v=20261130e';
+import {semanticChecks} from './semantic.mjs?v=20261130e';
 export {validCas};
 const SECTION1=/^\s*(?:SECTION\s+)?1[\s.:\-]+(?:IDENTIFICATION|PRODUCT AND COMPANY)/im;
 const LABEL_STOP=/\s+(?:Product (?:code|number(?:\(s\))?|No\.|name|identifier)|Company (?:name|Identification)|Manufacturer\/Supplier|Recommended use|Product Use|Synonyms)\b.*$/i;

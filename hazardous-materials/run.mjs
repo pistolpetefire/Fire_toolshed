@@ -1,9 +1,9 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,join,basename} from 'node:path';
 import {createHash} from 'node:crypto';
-import {fresh,material,validate,invalidate,workbookRows} from './core.mjs';
-import {xlsxBytes} from './xlsx.mjs';
-import {notesText} from './hmis.mjs';
+import {fresh,material,validate,invalidate,workbookRows} from './core.mjs?v=20261130e';
+import {xlsxBytes} from './xlsx.mjs?v=20261130e';
+import {notesText} from './hmis.mjs?v=20261130e';
 import {exportName} from '../shared/export-name.mjs';
 const [command,input,...rest]=process.argv.slice(2);
 try{
