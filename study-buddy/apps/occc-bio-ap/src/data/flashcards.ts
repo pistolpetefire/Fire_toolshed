@@ -2,6 +2,7 @@ import type { Flashcard } from '../types';
 import { labTermFlashcards } from './exam1LabTerms';
 import { boneLabFlashcards } from './boneLabExam';
 import { exam4StudyGuideFlashcards } from './exam4StudyGuide';
+import { exam5StudyGuideFlashcards } from './exam5StudyGuide';
 import { exam3StudyGuideFlashcards } from './exam3StudyGuide';
 
 /**
@@ -1542,6 +1543,7 @@ export const builtInFlashcards: Flashcard[] = [
   ...boneLabFlashcards,
   ...exam3StudyGuideFlashcards,
     ...exam4StudyGuideFlashcards,
+    ...exam5StudyGuideFlashcards,
 ];
 
 export function getFlashcardsBySystem(systemId: string): Flashcard[] {

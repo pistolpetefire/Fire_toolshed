@@ -157,6 +157,24 @@ export function Dashboard() {
         </div>
       </section>
 
+      <section className="card border-brand-200 p-5 dark:border-brand-800">
+        <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Exam 5 focus · final exam</p>
+        <h2 className="mt-1 font-display text-lg font-semibold">ANS &amp; muscle study guide (Ch 15 &amp; 11)</h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Units 9–10: the 33-prompt Unit Five guide with answers, lecture notes, and 33 new flashcards. The last
+          lecture exam is also comprehensive, so there is a mixed deck covering Units 1–10.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to={p('/quizzes/exam/5/guide')} className="btn-primary text-sm">Open Exam 5 study guide</Link>
+          <Link to={p('/quizzes/exam/5?mode=comprehensive')} className="btn-primary text-sm">Comprehensive final deck</Link>
+          <Link to={p('/quizzes/exam/5')} className="btn-secondary text-sm">Exam 5 practice</Link>
+          <Link to={p('/flashcards?unit=unit-9')} className="btn-secondary text-sm">ANS flashcards</Link>
+          <Link to={p('/flashcards?unit=unit-10')} className="btn-secondary text-sm">Muscle flashcards</Link>
+          <Link to={p('/units/unit-9?mode=quiz')} className="btn-ghost text-sm">Unit 9 quiz</Link>
+          <Link to={p('/units/unit-10?mode=quiz')} className="btn-ghost text-sm">Unit 10 quiz</Link>
+        </div>
+      </section>
+
       {/* Progress + quick start */}
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="card p-5 lg:col-span-1">

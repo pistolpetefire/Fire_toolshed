@@ -13,6 +13,7 @@ import { QuizSession, ExamPrep } from './pages/QuizSession';
 import { Exam1Guide } from './pages/Exam1Guide';
 import { Exam2Guide } from './pages/Exam2Guide';
 import { Exam4Guide } from './pages/Exam4Guide';
+import { Exam5Guide } from './pages/Exam5Guide';
 import { Exam3Guide } from './pages/Exam3Guide';
 import { BoneLabGuide } from './pages/BoneLabGuide';
 import { BoneLabCards } from './pages/BoneLabCards';
@@ -46,6 +47,7 @@ export default function OcccBioApApp() {
           <Route path="quizzes/exam/2/guide" element={<Exam2Guide />} />
           <Route path="quizzes/exam/3/guide" element={<Exam3Guide />} />
           <Route path="quizzes/exam/4/guide" element={<Exam4Guide />} />
+          <Route path="quizzes/exam/5/guide" element={<Exam5Guide />} />
           <Route path="quizzes/exam/3/bone-lab" element={<BoneLabGuide />} />
           <Route path="quizzes/exam/3/bone-lab/cards" element={<BoneLabCards />} />
           <Route path="quizzes/exam/2/cell-leaders" element={<FillLeadersQuiz />} />
