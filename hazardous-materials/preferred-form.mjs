@@ -1,6 +1,6 @@
-import {validate,workbookRows,issues} from './core.mjs?v=20261130e';
-import {databaseText,databaseStatus} from './databases.mjs?v=20261130e';
-import {matchHazard,evaluateGroup} from './maq-bridge.mjs?v=20261130e';
+import {validate,workbookRows,issues} from './core.mjs?v=20261130f';
+import {databaseText,databaseStatus} from './databases.mjs?v=20261130f';
+import {matchHazard,evaluateGroup} from './maq-bridge.mjs?v=20261130f';
 const classification=h=>[h.type,h.classification].filter(Boolean).join(' \u2014 ')||'UNCLASSIFIED';
 const qty=(rows,key)=>rows.some(r=>r[key]===null)?null:rows.reduce((n,r)=>n+r[key],0);
 export function preferredSheets(m){validate(m);const basis=m.project.basis+' '+(m.project.edition||'(edition unresolved)'),groups=new Map();
