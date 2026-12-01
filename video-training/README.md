@@ -1,10 +1,10 @@
 # Video Training
 
-The current hazmat walkthrough is `Fire_Toolshed_Hazmat_Training.mp4` (9:46), captured November 20, 2026. It replaces the previous bulk SDS video.
+The current hazmat walkthrough is `Fire_Toolshed_Hazmat_Training.mp4` (14:28), rebuilt from fresh captures on November 30, 2026 using build 20261130i. It replaces the previous bulk SDS video.
 
 `index.html#bulk-sds` embeds the MP4 with its preview image and English WebVTT captions. The chaptered transcript is linked beside the download.
 
-The video follows the Simple instructions, Detailed bulk guide, and HMIS guide. Simplified training PDFs, illustrative owner quantities, and deliberately unresolved sample JSON demonstrate the live app controls. No completed engineering classification or reviewed issue is represented.
+The video follows the Simple instructions, Detailed bulk guide, and HMIS guide. The repaired reset was verified with all six counters at zero. Two sequential training ZIPs automatically accumulated two materials; both client exports and the returned owner quantities were verified. The tutorial covers every owner input, the internal assessment, optional AI batches, and HMIS/Revit handoff. Fictional training PDFs and deliberately unresolved database verification demonstrate the live app controls. No completed engineering classification or reviewed issue is represented.
 
 ## Water supply walkthrough
 
