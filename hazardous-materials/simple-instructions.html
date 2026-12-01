@@ -35,10 +35,11 @@
 <div class="quick">
 <strong>Quick path (most projects)</strong>
 <ol>
-<li>Upload the SDS PDFs (or a ZIP) in the Bulk workspace. The app confirms every clean single-SDS file and reads each SDS by fixed rules, with no AI: components, CAS, concentration, pH, state, flash point, hazard statements, storage and transport notes, and a code hazard class with the SDS page it came from.</li>
-<li>Read the “Processing result” list. It names every file or material the rules could not settle (combined PDFs, scans that need OCR, missing flash points). Fix only those.</li>
-<li>Download the owner workbook, send it for quantities, then import the returned file.</li>
-<li>Export the assessment Excel and review MAQ results. Finish HMIS notes if needed.</li>
+<li>Starting a new project? Press <strong>Start over (clear this workspace)</strong> on the Bulk page (click twice to confirm). Download a backup first if you need the old run.</li>
+<li>Upload the SDS PDFs or ZIPs. You can load several ZIPs one after another into the same workspace; let each finish before the next. The app confirms every clean single-SDS file and reads each SDS by fixed rules, with no AI.</li>
+<li>Read the “Processing result” list. It names every file or material the rules could not settle (combined PDFs, scans that need OCR, missing sections). Fix only those. Anything unsettled is held out of the client copy.</li>
+<li>Type the reviewer name in the box next to <strong>Export client copy</strong> and click it. Send the client the <strong>Client SDS Summary</strong> together with the <strong>owner workbook</strong> (Download owner workbook). Only products that could affect maximum allowable quantities are listed.</li>
+<li>The client fills in only the unlocked cells of the owner workbook and returns it. Use <strong>Load returned Excel / CSV</strong>, then export the internal assessment Excel and review MAQ results. Finish HMIS notes if needed.</li>
 </ol>
 </div>
 
@@ -86,7 +87,7 @@
 <ul>
 <li>Click <strong>Download owner workbook</strong>.</li>
 <li>Send the workbook to the person who knows the site quantities.</li>
-<li>They fill in storage, closed-use, and open-use amounts, locations, and on-site status. They keep the prefilled IDs. They leave unknowns blank and enter 0 only when they are sure the amount is zero.</li>
+<li>They fill in storage, closed-use, and open-use amounts, locations, and on-site status. The sheet is locked: only the entry cells can be edited, and for another location they paste a copied product row into the open rows below the list. They leave unknowns blank and enter 0 only when they are sure the amount is zero.</li>
 <li>When the file comes back, use <strong>Load returned Excel / CSV</strong>, review the preview, and apply the import.</li>
 </ul>
 <p class="note">This step is separate from classification. Do it after the hazards are finished.</p>

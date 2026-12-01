@@ -1,8 +1,8 @@
 // Reuse of online database research across materials that share a CAS number.
 // These are REFERENCE records only. A record found for another material does not establish this material's identity,
 // concentration or classification (ingredient data cannot confirm a mixture), so each use must still be re-recorded and justified.
-import {casTokens,validCas} from './cas.mjs?v=20261130g';
-import {sourceComplete} from './databases.mjs?v=20261130g';
+import {casTokens,validCas} from './cas.mjs?v=20261130h';
+import {sourceComplete} from './databases.mjs?v=20261130h';
 
 export function casReference(products, material, {limit=40}={}) {
   const wanted=casTokens(material.cas).filter(validCas);

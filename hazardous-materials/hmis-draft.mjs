@@ -4,7 +4,7 @@
 import {rowsFromAssessor, inputFromRows, assess} from '../h-class-assigner/core.mjs';
 import {evaluate as evalH, fromAssignment} from '../h-occupancy-requirements/core.mjs';
 import {evaluate as evalIfc} from '../ifc-hazmat-storage/core.mjs';
-import {TOPICS} from './hmis.mjs?v=20261130g';
+import {TOPICS} from './hmis.mjs?v=20261130h';
 const PLACE = '[Complete or explain why not applicable.]';
 const q = (v, u) => v == null ? 'UNKNOWN' : `${v} ${u || ''}`.trim();
 export function editionOf(project) { const m = String(project.edition || '').match(/\b(2021|2024)\b/); return m ? m[1] : null; }

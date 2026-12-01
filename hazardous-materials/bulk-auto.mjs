@@ -1,7 +1,7 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261130g';
-import {readSds} from './sds-reader.mjs?v=20261130g';
+import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261130h';
+import {readSds} from './sds-reader.mjs?v=20261130h';
 
 const copy = x => structuredClone(x);
 
