@@ -1,6 +1,6 @@
 // Deterministic consistency checks on a material's classification record. They never change data and never block review:
 // each returns a plain-language warning for the reviewer. Code boundaries mentioned here are screening prompts; the reviewer verifies them against the adopted edition.
-import {validCas,casTokens} from './cas.mjs?v=20261130e';
+import {validCas,casTokens} from './cas.mjs?v=20261130f';
 
 const lc=s=>String(s??'').toLowerCase();
 const STATE_WORDS={liquid:/liquid/,solid:/solid|powder|dust|crystal|granul|pellet|flake/,gas:/\bgas|vapou?r|aerosol/};

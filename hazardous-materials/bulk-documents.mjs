@@ -1,10 +1,10 @@
-import {casReference} from './cas-cache.mjs?v=20261130e';
-import {Unzip,UnzipInflate,zipSync,strToU8} from './vendor/fflate.mjs?v=20261130e';
-import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261130e';
+import {casReference} from './cas-cache.mjs?v=20261130f';
+import {Unzip,UnzipInflate,zipSync,strToU8} from './vendor/fflate.mjs?v=20261130f';
+import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261130f';
 export const MAX_PDF_BYTES=100*1024*1024;
 export const MAX_ZIP_EXPANSION=1024*1024*1024;
 let pdfLibrary;
-async function pdfjs(){if(!pdfLibrary){pdfLibrary=await import('./vendor/pdf.min.mjs?v=20261130e');pdfLibrary.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;}return pdfLibrary;}
+async function pdfjs(){if(!pdfLibrary){pdfLibrary=await import('./vendor/pdf.min.mjs?v=20261130f');pdfLibrary.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;}return pdfLibrary;}
 export async function fingerprint(bytes){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 function pageLines(items){const lines=[];let current='',lastY=null;for(const item of items){if(!('str' in item))continue;const y=item.transform?.[5]??lastY;if(lastY!==null&&Math.abs(y-lastY)>3&&current){lines.push(current.trim());current='';}current+=item.str+(item.hasEOL?'\n':' ');lastY=y;}if(current)lines.push(current.trim());return lines.join('\n');}
 export async function readPdf(blob,onProgress=()=>{},cancel=()=>false){
@@ -63,4 +63,4 @@ Analysis is possible before owner quantities are supplied. This batch does not e
 `);
   return zipSync(entries,{level:0});
 }
-export function readArchive(bytes){return import('./vendor/fflate.mjs?v=20261130e').then(({unzipSync})=>{let total=0;return unzipSync(bytes,{filter:f=>{total+=f.originalSize;if(total>MAX_ZIP_EXPANSION)throw Error('Backup expands beyond 1 GiB. Use a smaller package.');return true;}});});}
+export function readArchive(bytes){return import('./vendor/fflate.mjs?v=20261130f').then(({unzipSync})=>{let total=0;return unzipSync(bytes,{filter:f=>{total+=f.originalSize;if(total>MAX_ZIP_EXPANSION)throw Error('Backup expands beyond 1 GiB. Use a smaller package.');return true;}});});}
