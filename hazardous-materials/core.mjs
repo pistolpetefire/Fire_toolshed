@@ -1,6 +1,6 @@
-import {databaseStatus,databaseText,validateSources} from './databases.mjs?v=20261130h';
-import {normalizeHmis} from './hmis.mjs?v=20261130h';
-import {semanticChecks} from './semantic.mjs?v=20261130h';
+import {databaseStatus,databaseText,validateSources} from './databases.mjs?v=20261130i';
+import {normalizeHmis} from './hmis.mjs?v=20261130i';
+import {semanticChecks} from './semantic.mjs?v=20261130i';
 export const SCHEMA='fireToolshed.hazardousMaterials.v1';
 export const BASES=['IBC Chapter 3','NFPA 400'];
 export function fresh(){return {schema:SCHEMA,project:{name:'',number:'',basis:BASES[0],edition:'',reviewer:'',jurisdiction:'',occupancy:'',stories:'',sprinkler:'',floor:'',controlAreaNotes:''},documents:[],materials:[]};}
