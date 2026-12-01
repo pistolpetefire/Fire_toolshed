@@ -1,6 +1,6 @@
 // Adds dropdowns, number/date checks and a frozen header to the owner workbook that SheetJS (community build) writes.
 // The workbook content is unchanged; this only adds <dataValidations> and a <pane> to the "Owner inventory" sheet XML.
-import {OWNER_COLUMNS} from './bulk-core.mjs';
+import {OWNER_COLUMNS} from './bulk-core.mjs?v=20261130e';
 
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const colLetter=n=>{let s='';do{s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)-1;}while(n>=0);return s;};
