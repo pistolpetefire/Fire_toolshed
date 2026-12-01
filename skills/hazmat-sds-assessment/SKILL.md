@@ -14,6 +14,8 @@ Screening support only. The fire protection engineer of record and the AHJ decid
 | Register PDFs/ZIPs, fingerprints, duplicate detection | No | Browser app (bulk.html) or `node hazardous-materials/run.mjs prepare` |
 | Split combined PDFs into materials, confirm page ranges | No | Human confirms every range; text rules pre-fill identity fields |
 | Owner inventory workbook (export, fill, import, preview) | No | Browser app; quantities are owner-entered |
+| Client SDS summary (client-facing, MAQ-relevant products only, no internal status wording) | No | Browser app: **Export client copy**; needs a reviewer name; products with open reading questions are held back |
+| Owner workbook protection | No | Sheet is locked except entry cells; non-MAQ products are left off |
 | Read SDS sections and propose hazards with evidence | Optional | Built in: the app's **Process everything** step (`hazardous-materials/sds-reader.mjs`) reads Sections 2, 3, 7, 9, 10 and 14 by fixed rules and writes hazards with page evidence; the flash point and boiling point set the IFC liquid class. Unreadable, combined or ambiguous files are listed for a person or an AI batch. |
 | Online database checks (PubChem, NIOSH, CAMEO) | Optional | Reviewer records the same fields by hand |
 | Structure check, Excel/JSON export | No | `run.mjs check`, `run.mjs export` |
