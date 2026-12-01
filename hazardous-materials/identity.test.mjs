@@ -51,3 +51,9 @@ test('identity cleanup: labels stripped, long lists trimmed, revision cut, hash 
   const out = split(['SECTION 1: IDENTIFICATION\nProduct name: Foo\nSupplier:   ACME CORP\nProduct code: 1, 2, 3, 4, 5\nRevision date: 04/03/2014   Date of issue: 04/03/2014   Version: 1.0\nSECTION 2: HAZARDS IDENTIFICATION\nx'])[0];
   assert.equal(out.manufacturer, 'ACME CORP'); assert.equal(out.sdsRevision, '04/03/2014'); assert.ok(out.productNumber.endsWith('...'));
 });
+
+test('revision and manufacturer cleanup: label and bullet stripped, text without a digit dropped', () => {
+  const out = split(['SECTION 1: IDENTIFICATION\nProduct name: Foo\nManufacturer: • Special Metals\nSECTION 2: HAZARDS IDENTIFICATION\nRevision date: /Date of revision : 10/5/2024\nx'])[0];
+  assert.equal(out.manufacturer, 'Special Metals');
+  assert.ok(!/revision/i.test(out.sdsRevision));
+});
