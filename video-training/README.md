@@ -8,4 +8,4 @@ The video follows the Simple instructions, Detailed bulk guide, and HMIS guide. 
 
 ## Water supply walkthrough
 
-`Fire_Toolshed_Water_Supply_Training.mp4` (10:33) follows Flow Test → Fire Flow → Sprinkler → Pump → Tank using actual app screenshots captured November 23, 2026. `index.html#water-supply` embeds it with the preview, English WebVTT captions, and chaptered transcript. The published file includes pronunciation corrections, a five-percent slower pace, precise pointer highlights, and continuous narration volume leveling. Values are training assumptions, not final project criteria.
+`Fire_Toolshed_Water_Supply_Training.mp4` (11:47) follows the live water workflow from Flow Test Report to Complete Water Supply Summary. The updated narration separates each letter of P.S.I. and is leveled throughout. The training page links the preview, English captions, chaptered transcript, and PDF input field guide. All project numbers are fictional and are not project design criteria.
