@@ -1,7 +1,8 @@
-import { parse, resolve, buildHandoff, htmlToText } from './core.mjs';
+import { parse, resolve, buildHandoff, htmlToText, mergeCalcs, chainHandoff } from './core.mjs';
 import { extractPdfText } from './pdf.mjs';
 const SC = window.SupplyCheck;
-const K = { spr: 'fireToolshed.sprinklerHandoff.v1', flow: 'fireToolshed.flowTestHandoff.v1', proj: 'fireToolshed.project.v1', basis: 'fireToolshed.supplyBasis.v1' };
+const K = { spr: 'fireToolshed.sprinklerHandoff.v1', flow: 'fireToolshed.flowTestHandoff.v1', proj: 'fireToolshed.project.v1', basis: 'fireToolshed.supplyBasis.v1', calcs: 'fireToolshed.calcImports.v1' };
+let fileName = '';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const get = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
@@ -87,8 +88,11 @@ function send(open) {
   const proj = get(K.proj) || {};
   if (parsed.project && parsed.project.name && !proj.projectName) { proj.projectName = parsed.project.name; if (parsed.project.location && !proj.facility) proj.facility = parsed.project.location; put(K.proj, proj); }
   const payload = buildHandoff({ vals: current.r.vals, parsed, project: proj, supply: current.supply && current.supply.status !== 'UNRESOLVED' ? current.supply : null, flowTest: current.ft });
-  if (!put(K.spr, payload)) { $('sendnote').textContent = 'Could not save in this browser (storage blocked).'; return; }
-  $('sendnote').textContent = `Sent: ${Math.round(payload.flowGpm)} gpm at ${payload.pressurePsi} psi for ${payload.durationMin} min. Pump, Tank, Service Line, Loop and Summary now read it.`;
+  const list = mergeCalcs(get(K.calcs), payload, fileName);
+  const chain = chainHandoff(list);
+  if (!put(K.calcs, list) || !put(K.spr, chain)) { $('sendnote').textContent = 'Could not save in this browser (storage blocked).'; return; }
+  const ctl = chain.calcs.find((c) => c.controlling);
+  $('sendnote').textContent = `Sent: ${Math.round(payload.flowGpm)} gpm at ${payload.pressurePsi} psi for ${payload.durationMin} min${payload.areaName ? ' (' + payload.areaName + ')' : ''}. ` + (list.length > 1 ? `${list.length} calcs are kept; the chain uses the controlling one (${ctl.areaName || ctl.fileName || 'calc'}: ${Math.round(ctl.flowGpm)} gpm at ${ctl.pressurePsi} psi). ` : '') + 'Pump, Tank, Service Line, Loop and Summary now read it.';
   if (open) location.href = '../fire-pump-sizer/';
 }
 
@@ -106,6 +110,7 @@ $('read').addEventListener('click', read);
 $('sample').addEventListener('click', () => { $('src').value = SAMPLE; read(); });
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
+  fileName = f.name;
   const buf = await f.arrayBuffer();
   const isPdf = /\.pdf$/i.test(f.name) || String.fromCharCode(...new Uint8Array(buf.slice(0, 5))) === '%PDF-';
   if (!isPdf) {
@@ -123,6 +128,7 @@ $('file').addEventListener('change', async (e) => {
   $('srcnote').textContent = (found ? 'Read ' + r.pages + ' page(s) from ' + f.name + '. ' : '') + (found ? probs : (probs || 'No calc values were found in this PDF.') + ' If this report was run through Bluebeam or printed as images, use the original vCalc PDF; otherwise use the manual entry button.');
 });
 $('manual').addEventListener('click', () => { $('src').value = ''; read(); $('srcnote').textContent = 'Enter the four values from the calc summary sheet.'; });
+$('clearcalcs').addEventListener('click', () => { try { localStorage.removeItem(K.calcs); localStorage.removeItem(K.spr); } catch {} $('sendnote').textContent = 'Removed every imported calc and the sprinkler demand the chain was reading.'; });
 $('send').addEventListener('click', () => send(false));
 $('sendopen').addEventListener('click', () => send(true));
 $('send').disabled = $('sendopen').disabled = true;
