@@ -128,12 +128,13 @@ export function parse(text) {
   const test = { staticPsi: one(/^static pressure/i, 'pressure'), residualPsi: one(/^residual pressure/i, 'pressure'), flowGpm: one(/^residual flow/i, 'flow') };
   const testFound = test.staticPsi > 0 && test.residualPsi >= 0 && test.flowGpm > 0 && test.residualPsi < test.staticPsi;
   const grab = (re) => { const m = String(text).match(re); return m ? m[1].trim() : ''; };
+  const area = { name: grab(/^\s*remote area name\s*:\s*(\S.*)$/im), drawing: grab(/^\s*drawing no\.?\s*:\s*(\S.*)$/im) };
   const project = { name: grab(/^\s*project name\s*:\s*(\S.*)$/im), location: grab(/^\s*location\s*:\s*(\S.*)$/im), date: grab(/^\s*date\s*:\s*(\d.*)$/im) };
   const software = (SOFTWARE.find(([, re]) => re.test(text)) || [null])[0];
   const hazard = (String(text).match(/(light hazard|ordinary hazard(?: group)? ?[12]|extra hazard(?: group)? ?[12]|esfr|storage)/i) || [null])[0];
   const sprOnly = sprC.length && distinct(sprC).length === 1 ? distinct(sprC)[0] : null;
 
-  return { software, hazard, fields: { flow, pressure, hose, duration }, sprinklerOnlyGpm: sprOnly, test: testFound ? test : null, project, seen: all.length };
+  return { software, hazard, fields: { flow, pressure, hose, duration }, sprinklerOnlyGpm: sprOnly, test: testFound ? test : null, project, area, seen: all.length };
 }
 
 /** Apply the user's clicks: choices = { flow, pressure, hose, duration } numbers. Returns final values and problems. */
@@ -171,7 +172,9 @@ export function buildHandoff({ vals, parsed, project = {}, supply = null, flowTe
     framework: 'third-party',
     frameworkLabel: `Third-party hydraulic calc${parsed && parsed.software ? ' (' + parsed.software + ')' : ''}`,
     systemType: basis.systemType || '',
-    presetName: parsed && parsed.hazard ? parsed.hazard : 'Third-party calc',
+    presetName: parsed && parsed.area && parsed.area.name ? parsed.area.name : (parsed && parsed.hazard ? parsed.hazard : 'Third-party calc'),
+    areaName: parsed && parsed.area ? parsed.area.name : '',
+    drawingNo: parsed && parsed.area ? parsed.area.drawing : '',
     flowGpm: vals.flow,
     pressurePsi: vals.pressure,
     durationMin: vals.duration,
@@ -200,4 +203,37 @@ export function buildHandoff({ vals, parsed, project = {}, supply = null, flowTe
       leadInLossPsi: supply.leadInLossPsi,
     } : null,
   };
+}
+
+/** Several calcs can be imported (different remote areas, files, or file types). Each is kept by area name and drawing number;
+ *  re-importing the same area replaces it. The chain reads one controlling calc plus the list. */
+export function calcKey(payload, fileName = '') {
+  const a = String(payload.areaName || '').trim().toLowerCase();
+  const d = String(payload.drawingNo || '').trim().toLowerCase();
+  return a || d ? a + '|' + d : 'file|' + String(fileName).toLowerCase();
+}
+
+export function mergeCalcs(list, payload, fileName = '') {
+  const id = calcKey(payload, fileName);
+  const entry = { id, fileName, importedAt: payload.capturedAt, payload };
+  const rest = (Array.isArray(list) ? list : []).filter((e) => e && e.id !== id);
+  return rest.concat(entry);
+}
+
+/** Controlling calc: the smallest supply margin when every calc has a supply check, otherwise the greatest flow. */
+export function pickControlling(list) {
+  const items = (list || []).filter((e) => e && e.payload && e.payload.flowGpm > 0);
+  if (!items.length) return null;
+  const m = (e) => (e.payload.supplyAssessment && Number.isFinite(e.payload.supplyAssessment.marginPsi) ? e.payload.supplyAssessment.marginPsi : null);
+  const allChecked = items.every((e) => m(e) != null);
+  const key = allChecked ? (e) => m(e) : (e) => -e.payload.flowGpm;
+  return items.reduce((a, b) => (key(b) < key(a) ? b : a));
+}
+
+export function chainHandoff(list) {
+  const c = pickControlling(list);
+  if (!c) return null;
+  const calcs = list.map((e) => ({ id: e.id, areaName: e.payload.areaName, drawingNo: e.payload.drawingNo, fileName: e.fileName, flowGpm: e.payload.flowGpm, pressurePsi: e.payload.pressurePsi, durationMin: e.payload.durationMin, hoseGpm: e.payload.hoseGpm, supplyStatus: e.payload.supplyAssessment ? e.payload.supplyAssessment.status : null, supplyMarginPsi: e.payload.supplyAssessment ? e.payload.supplyAssessment.marginPsi : null, netBoostPsi: e.payload.supplyAssessment ? e.payload.supplyAssessment.netBoostPsi : null, controlling: e.id === c.id }));
+  const maxGal = Math.max(...list.map((e) => Math.round(e.payload.flowGpm * e.payload.durationMin)));
+  return Object.assign({}, c.payload, { calcs, controllingId: c.id, tankGalPrelim: maxGal });
 }

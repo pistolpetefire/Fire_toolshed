@@ -195,7 +195,7 @@
   const defaultState = () => ({
     projectName: "",
     preparedBy: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
     facility: "",
     notes: "",
     mode: "simple", // simple | criteria | storage

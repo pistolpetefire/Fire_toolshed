@@ -92,6 +92,7 @@
     if (fw === "fm") return "FM Global Data Sheets (confirm the data sheet used)";
     if (fw === "afsundown") return "Air Force sustainable design criteria (confirm the edition)";
     if (state && state.mode === "storage") return "NFPA 13 storage comparison in the Sprinkler System Estimator";
+    if (handoff && handoff.source === "third-party-calc") return (handoff.frameworkLabel || "Third-party hydraulic calc") + " (design basis per the calc)";
     if (fw === "nfpa13" || handoff) return "NFPA 13";
     return "Not yet run";
   }
@@ -105,7 +106,7 @@
     var source = "";
     if (spr > 0) {
       psi = spr;
-      source = "Sprinkler System Estimator capture";
+      source = sprinkler.source === "third-party-calc" ? (sprinkler.frameworkLabel || "Third-party hydraulic calc") + " via Sprinkler Calc Import" : "Sprinkler System Estimator capture";
       if (Number.isFinite(user) && user > 0 && !near(user, spr)) {
         if (Number.isFinite(ffRes) && near(user, ffRes)) {
           notes.push("The pump form pressure matches the fire-flow hydrant residual and is not used as discharge.");
@@ -220,9 +221,16 @@
         style: handoff.tank.style,
         pad: handoff.pad || null,
         id: handoff.tank.id,
+        count: Math.max(1, Math.round(num(handoff.numTanks)) || 1),
       };
     }
     if (!state) return null;
+    var one = tankSelectionOne(state, TankOptions);
+    if (one) one.count = Math.max(1, Math.round(num(state.numTanks)) || 1);
+    return one;
+  }
+
+  function tankSelectionOne(state, TankOptions) {
     if (state.useCustom && num(state.customDiaFt) > 0 && num(state.customHtFt) > 0 && TankOptions) {
       return padOn({
         source: "Custom dimensions on Fire Tank Sizer",
@@ -362,7 +370,7 @@
     var body = ['<rect width="100%" height="100%" fill="#fff"/>', '<text x="16" y="22" font-size="14" font-weight="700" fill="#1e3a8a">Demand comparison — greater of, not the sum</text>'];
     rows.forEach(function (r, i) {
       var y = 48 + i * 48;
-      var bw = Math.max(2, (r.v / max) * 460);
+      var bw = Math.max(2, (r.v / max) * 400);
       body.push('<text x="16" y="' + (y + 16) + '" font-size="13" fill="#0f172a">' + esc(r.name) + "</text>");
       body.push('<rect x="210" y="' + y + '" width="' + bw.toFixed(1) + '" height="26" fill="' + (i === 2 ? "#1e3a8a" : "#60a5fa") + '"/>');
       body.push('<text x="' + (218 + bw).toFixed(1) + '" y="' + (y + 18) + '" font-size="13" fill="#0f172a">' + (r.v ? round0(r.v).toLocaleString() + " gpm" : "not saved") + "</text>");
@@ -470,11 +478,18 @@
     var out = { sprinkler: null, fireflow: null, pump: null, basis: basis || {} };
     if (!SC) return out;
     var test = flowH ? { staticPsi: num(flowH.staticPressure), residualPsi: num(flowH.residualPressure), flowGpm: num(flowH.flowAtResidual) } : null;
+    out.testSource = "Flow Test Report";
+    if ((!test || !SC.testOk(test)) && sprinkler && sprinkler.flowTest) {
+      var ct = { staticPsi: num(sprinkler.flowTest.staticPsi), residualPsi: num(sprinkler.flowTest.residualPsi), flowGpm: num(sprinkler.flowTest.flowGpm) };
+      if (SC.testOk(ct)) { test = ct; out.testSource = "flow test printed in the imported calc report (capture the Flow Test Report to replace it)"; }
+    }
     if (!test || !SC.testOk(test)) {
       out.reason = "No valid hydrant flow test is saved.";
       return out;
     }
     var b = basis || {};
+    var sa = sprinkler && sprinkler.supplyAssessment;
+    if (sa && (b.marginPct === "" || b.marginPct == null) && sa.marginPct != null) b = Object.assign({}, b, { marginPct: sa.marginPct });
     function val(v) { var n = num(v); return v === "" || v == null ? null : n; }
     var sl = svc && num(svc.lossExElevationPsi) >= 0 && svc.lossExElevationPsi !== null && svc.lossExElevationPsi !== undefined ? svc : null;
     var loss = val(b.leadInLossPsi);
@@ -592,7 +607,7 @@
         step: "Fire Tank Sizer",
         basis: "NFPA 22-2023" + (model.tankState && model.tankState.nfpaEdition ? " · NFPA 1 edition " + model.tankState.nfpaEdition + " (" + nfpa1Cite(model.tankState.nfpaEdition) + ")" : ""),
         input: model.tankMath ? (model.tankMath.flowGpm + " gpm × " + model.tankMath.durationMin + " min, safety " + model.tankMath.safetyPct + "%, unusable " + model.tankMath.unusablePct + "%") : "No saved project",
-        result: model.tankMath && model.tankMath.requiredShellGal ? (model.tankMath.baseGal.toLocaleString() + " gal base · shell " + model.tankMath.requiredShellGal.toLocaleString() + " gal" + (model.tankPick && model.tankPick.diaFt ? " · ⌀ " + model.tankPick.diaFt + " ft × " + model.tankPick.htFt + " ft · pad ⌀ " + (model.tankPick.pad ? model.tankPick.pad.padDiaFt : "—") + " ft" : "")) : "Not yet run",
+        result: model.tankMath && model.tankMath.requiredShellGal ? (model.tankMath.baseGal.toLocaleString() + " gal base · shell " + model.tankMath.requiredShellGal.toLocaleString() + " gal" + (model.tankPick && model.tankPick.diaFt ? " · " + (model.tankPick.count > 1 ? model.tankPick.count + " × " : "") + "⌀ " + model.tankPick.diaFt + " ft × " + model.tankPick.htFt + " ft" + (model.tankPick.count > 1 ? " (" + round0(model.tankPick.gal * model.tankPick.count).toLocaleString() + " gal total)" : "") + " · pad ⌀ " + (model.tankPick.pad ? model.tankPick.pad.padDiaFt : "—") + " ft" + (model.tankPick.count > 1 ? " per tank" : "") : "")) : "Not yet run",
       },
     ];
   }
@@ -641,7 +656,17 @@
       (rows ? "<table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>" + rows + "</tbody></table>"
             : "<p class=\"flag\">" + esc(sp.reason || "Not run: needs a saved flow test and a sprinkler demand.") + "</p>") +
       notes.map(function (n) { return "<p class=\"flag\">" + esc(n) + "</p>"; }).join("") +
-      (sp.leadInLossSource ? "<p class=\"meta\">Lead-in loss deducted: " + esc(sp.leadInLossSource) + ".</p>" : "") + "<p class=\"meta\">Elevations and margin come from Sprinkler Calc Import. The margin is a project policy, not a code figure.</p></section>";
+      (sp.testSource ? "<p class=\"meta\">Flow test used: " + esc(sp.testSource) + ".</p>" : "") + (sp.leadInLossSource ? "<p class=\"meta\">Lead-in loss deducted: " + esc(sp.leadInLossSource) + ".</p>" : "") + "<p class=\"meta\">Elevations and margin come from Sprinkler Calc Import. The margin is a project policy, not a code figure.</p></section>";
+  }
+
+  function calcsSection(model) {
+    var calcs = model.sprinkler && Array.isArray(model.sprinkler.calcs) ? model.sprinkler.calcs : [];
+    if (calcs.length < 2) return "";
+    var rows = calcs.map(function (c) {
+      var st = c.supplyStatus === "adequate" ? "Supply covers it" : c.supplyStatus === "pump_required" ? "Short " + round1(Math.abs(num(c.supplyMarginPsi))) + " psi, pump or larger main needed" : "Not checked";
+      return "<tr><td>" + esc(c.areaName || c.fileName || "Calc") + (c.drawingNo ? " (dwg " + esc(c.drawingNo) + ")" : "") + "</td><td>" + round0(num(c.flowGpm)) + " gpm @ " + round1(num(c.pressurePsi)) + " psi</td><td>" + round0(num(c.durationMin)) + " min</td><td>" + esc(st) + "</td><td>" + (c.controlling ? "Controls the chain" : "") + "</td></tr>";
+    }).join("");
+    return "<section class=\"sheet\"><h2>Imported hydraulic calcs</h2><table><thead><tr><th>Remote area</th><th>Demand at the source (incl. hose)</th><th>Duration</th><th>Against the hydrant test</th><th></th></tr></thead><tbody>" + rows + "</tbody></table><p class=\"meta\">Each calc is checked on its own. The calc with the smallest supply margin controls pump and loop; the tank is sized from the largest flow × duration of the calcs imported.</p></section>";
   }
 
   function buildHtml(model, logoHtml) {
@@ -650,19 +675,19 @@
     var bad = auditRows.filter(function (r) { return r.state !== "ok"; });
     var pump = model.pumpState || {};
     var demandFlow = num(pump.systemFlow) > 0 ? round0(num(pump.systemFlow)) : g.flowGpm;
-    var coverDate = model.cover.date || new Date().toISOString().slice(0, 10);
+    var coverDate = model.cover.date || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     var glance = [
       ["Governing flow", g.flowGpm != null ? g.flowGpm.toLocaleString() + " gpm" : "Not run"],
       ["Discharge demand", g.dischargePsi != null ? g.dischargePsi + " psi" : "Not entered"],
       ["Pump rating", (model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "Not required (supply covers demand)" : num(pump.ratedGPM) > 0 ? round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi" : "Not run"],
       ["Tank shell", model.tankMath && model.tankMath.requiredShellGal ? model.tankMath.requiredShellGal.toLocaleString() + " gal" : "Not run"],
-      ["Main", model.loopReport.resultSize ? model.loopReport.resultSize + " in." : (model.loopReport.loopSize ? model.loopReport.loopSize + " in. saved" : "Not run")],
+      ["Main", model.loopReport.resultSize ? model.loopReport.resultSize + " in." : (model.loopReport.loopSize ? "Not run (saved inputs only)" : "Not run")],
     ];
     var traceRows = trace(model).map(function (r) {
       return "<tr><td>" + esc(r.step) + "</td><td>" + esc(r.basis) + "</td><td>" + esc(r.input) + "</td><td>" + esc(r.result) + "</td></tr>";
     }).join("");
     var checkRows = auditRows.map(function (r) {
-      return "<tr class=\"" + (r.state === "ok" ? "" : "flag") + "\"><td>" + esc(r.step) + "</td><td>" + esc(r.label) + "</td><td>" + (r.state === "ok" ? "Entered" : "Missing or not yet run") + "</td><td>" + esc(r.detail) + "</td></tr>";
+      return "<tr class=\"" + (r.state === "ok" ? "" : "flag") + "\"><td>" + esc(r.step) + "</td><td>" + esc(r.label) + "</td><td>" + (r.state === "ok" ? "Entered" : /^FAIL/.test(r.detail) ? "Check failed" : "Missing or not yet run") + "</td><td>" + esc(r.detail) + "</td></tr>";
     }).join("");
     var vel = (model.loopReport.velocities || []).map(function (v) { return "<li>" + esc(v) + "</li>"; }).join("");
     var diagram = model.loopReport.diagram || "<p class=\"flag\">No site map or loop schematic is available. Attachments are not saved, and the loop has not produced a diagram.</p>";
@@ -674,8 +699,8 @@
     }
     var pick = model.tankPick;
     var pickLine = pick && pick.diaFt
-      ? "Selected " + esc(pick.style || "tank") + " ⌀ " + pick.diaFt + " ft × " + pick.htFt + " ft, " + round0(pick.gal).toLocaleString() + " gal (" + esc(pick.source) + ")." +
-        (pick.pad ? " Pad ⌀ " + pick.pad.padDiaFt + " ft, " + pick.pad.beyondFt + " ft beyond the shell, " + pick.pad.thicknessIn + " in. thick, about " + pick.pad.padCuYd + " cu yd." : "")
+      ? "Selected " + (pick.count > 1 ? pick.count + " × " : "") + esc(pick.style || "tank") + " ⌀ " + pick.diaFt + " ft × " + pick.htFt + " ft, " + round0(pick.gal).toLocaleString() + " gal" + (pick.count > 1 ? " each (" + round0(pick.gal * pick.count).toLocaleString() + " gal total)" : "") + " (" + esc(pick.source) + ")." +
+        (pick.pad ? " Pad ⌀ " + pick.pad.padDiaFt + " ft" + (pick.count > 1 ? " per tank" : "") + ", " + pick.pad.beyondFt + " ft beyond the shell, " + pick.pad.thicknessIn + " in. thick, about " + pick.pad.padCuYd + " cu yd" + (pick.count > 1 ? " per tank (" + round1(pick.pad.padCuYd * pick.count) + " cu yd total)" : "") + "." : "")
       : "Tank selection and pad are not saved. Choose a tank on Fire Tank Sizer and save the handoff.";
 
     return (
@@ -713,7 +738,7 @@
       "<p>Sprinkler " + (g.sprinklerGpm != null ? g.sprinklerGpm + " gpm @ " + (g.sprinklerPsi != null ? g.sprinklerPsi + " psi discharge" : "pressure not saved") : "not captured") +
       ". Fire flow " + (g.fireFlowGpm != null ? g.fireFlowGpm + " gpm @ " + (g.fireFlowResidualPsi || 20) + " psi hydrant residual" : "not captured") +
       ". Pump discharge demand " + (g.dischargePsi != null ? g.dischargePsi + " psi" : "not shown") + ".</p></section>" +
-      "<section class=\"sheet\"><h2>Pump rating and test points</h2>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "<p class=\"meta\">Not required by the supply check, so no pump curve is drawn. An optional pump would be sized on Fire Pump Sizer.</p>" : curveSvg(pump, demandFlow, g.dischargePsi)) +
+      calcsSection(model) + "<section class=\"sheet\"><h2>Pump rating and test points</h2>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "<p class=\"meta\">Not required by the supply check, so no pump curve is drawn. An optional pump would be sized on Fire Pump Sizer.</p>" : curveSvg(pump, demandFlow, g.dischargePsi)) +
       "<p>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "Optional pump rating saved on Fire Pump Sizer (not used): " : "") + (num(pump.ratedGPM) > 0 ? ("Rated " + round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi. Churn " + (num(pump.churnPSIIn) > 0 ? round1(num(pump.churnPSIIn)) + " psi entered" : round1(num(pump.ratedPSI) * 1.4) + " psi at the NFPA 20-2022 §6.2 limit") + ". 100% is the rating. 150% flow is " + round0(num(pump.ratedGPM) * 1.5) + " gpm at " + round1(num(pump.ratedPSI) * 0.65) + " psi.") : "Pump rating has not been saved.") + "</p>" +
       (model.discharge.notes || []).map(function (n) { return "<p class=\"flag\">" + esc(n) + "</p>"; }).join("") +
       "</section>" +

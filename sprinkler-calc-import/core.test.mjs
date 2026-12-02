@@ -153,3 +153,39 @@ test('real Viking vCalc HTML export (Keystone ESFR) reads with no clicks', () =>
   assert.deepEqual(p.test, { staticPsi: 167, residualPsi: 155, flowGpm: 2500 });
   assert.equal(p.project.name, 'KEYSTONE');
 });
+
+// Several calcs and file types: the ESFR warehouse (PDF text) and the 85 ft tower (HTML report) are both kept.
+import { mergeCalcs, pickControlling, chainHandoff } from './core.mjs'
+const _SC = createRequire(import.meta.url)('../shared/supply-check.js')
+const _asStep = (parsed, dur) => {
+  const r = resolve(parsed, { duration: dur })
+  const supply = _SC.check({ test: parsed.test, demandGpm: r.vals.flow, demandPsi: r.vals.pressure, marginPct: 10 })
+  return buildHandoff({ vals: r.vals, parsed, supply, flowTest: parsed.test })
+}
+
+test('tower HTML report: reads flow, pressure, hose, flow test, and the remote area name', () => {
+  const p = parse(_h2t(_rf(new URL('./fixtures/viking-vcalc-keystone-85ft-tower.html', import.meta.url), 'utf8')))
+  assert.equal(p.fields.flow.value, 2664.54)
+  assert.equal(p.fields.pressure.value, 146.52)
+  assert.equal(p.fields.hose.value, 500)
+  assert.deepEqual(p.test, { staticPsi: 167, residualPsi: 155, flowGpm: 2500 })
+  assert.equal(p.area.name, 'OH2 TALL CEILING')
+  assert.equal(p.project.name, 'KEYSTONE')
+})
+
+test('two calcs are both kept and the one with the smaller supply margin controls the chain', () => {
+  const tower = parse(_h2t(_rf(new URL('./fixtures/viking-vcalc-keystone-85ft-tower.html', import.meta.url), 'utf8')))
+  const esfr = parse(_h2t(_rf(new URL('./fixtures/viking-vcalc-keystone-esfr.html', import.meta.url), 'utf8')))
+  let list = mergeCalcs([], _asStep(esfr, 120), 'esfr.html')
+  list = mergeCalcs(list, _asStep(tower, 120), 'tower.html')
+  assert.equal(list.length, 2)
+  const c = pickControlling(list)
+  assert.equal(c.payload.areaName, 'OH2 TALL CEILING')
+  const h = chainHandoff(list)
+  assert.equal(h.calcs.length, 2)
+  assert.equal(h.calcs.filter((x) => x.controlling).length, 1)
+  assert.equal(h.supplyAssessment.status, 'pump_required')
+  assert.ok(h.tankGalPrelim >= Math.round(2664.54 * 120))
+  // re-importing the same remote area replaces it instead of adding a third entry
+  assert.equal(mergeCalcs(list, _asStep(tower, 90), 'tower2.html').length, 2)
+})

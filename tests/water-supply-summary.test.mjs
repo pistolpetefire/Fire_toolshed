@@ -183,3 +183,46 @@ test('summary: lead-in loss from the saved Service Line Sizer result is deducted
   assert.match(S.buildHtml(withSl, ''), /Lead-in 12 in\./)
   assert.match(S.buildHtml(withSl, ''), /Service Line Sizer \(lead-in and riser friction/)
 })
+
+const KEYSTONE_SPR = {
+  source: 'third-party-calc', frameworkLabel: 'Third-party hydraulic calc (Viking vCalc)', flowGpm: 2485.15, pressurePsi: 128.96, durationMin: 120,
+  flowTest: { staticPsi: 167, residualPsi: 155, flowGpm: 2500 }, supplyAssessment: { marginPct: 10 },
+}
+
+test('summary: a vCalc import carries its own flow test, margin, and source label into the supply check', () => {
+  const m = S.load(memory({ 'fireToolshed.sprinklerHandoff.v1': JSON.stringify(KEYSTONE_SPR) }))
+  assert.equal(m.supply.sprinkler.status, 'PASS')
+  assert.equal(m.supply.sprinkler.marginPct, 10)
+  assert.match(m.supply.testSource, /imported calc report/)
+  assert.match(m.discharge.source, /Viking vCalc.*Sprinkler Calc Import/)
+  assert.doesNotMatch(m.discharge.source, /Sprinkler System Estimator/)
+  assert.match(m.sprinklerBasis, /Viking vCalc/)
+  assert.doesNotMatch(m.sprinklerBasis, /^NFPA 13$/)
+})
+
+test('summary: a saved Flow Test Report still wins over the test printed in the calc', () => {
+  const m = S.load(memory({
+    'fireToolshed.sprinklerHandoff.v1': JSON.stringify(KEYSTONE_SPR),
+    'fireToolshed.flowTestHandoff.v1': JSON.stringify({ staticPressure: 80, residualPressure: 60, flowAtResidual: 2500 }),
+  }))
+  assert.equal(m.supply.testSource, 'Flow Test Report')
+  assert.equal(m.supply.sprinkler.testStatic ?? 80, 80)
+})
+
+test('summary: two tanks are stated as a count with the total gallons, and the pad is per tank', () => {
+  const m = S.load(memory({
+    'fireToolshed.tankHandoff.v1': JSON.stringify({ flowGpm: 2485, durationMin: 120, baseGal: 298218, requiredShellGal: 329609, safetyPct: 5,
+      tank: { id: 'pf-107', gal: 167513, diaFt: 36, htFt: 22, style: 'bolted-reservoir' }, pad: { beyondFt: 2, thicknessIn: 12, padDiaFt: 40, padCuYd: 46.5 }, numTanks: 2 }),
+  }))
+  assert.equal(m.tankPick.count, 2)
+  const html = S.buildHtml(m, '')
+  assert.match(html, /2 × bolted-reservoir/)
+  assert.match(html, /335,026 gal total/)
+  assert.match(html, /per tank/)
+})
+
+test('summary: a saved loop with no result reads as not run, never as a size', () => {
+  const m = S.load(memory({ 'hydrantLoopSizer.v1': JSON.stringify({ basis: 'dod', edition: 'c6', loopSize: 12, supplySize: 12 }) }), { engine: E })
+  assert.match(S.buildHtml(m, ''), /Not run \(saved inputs only\)/)
+  assert.doesNotMatch(S.buildHtml(m, ''), /12 in\. saved/)
+})
