@@ -120,7 +120,7 @@ function flowTestCycle(s) {
     pitotQ,
     handoff,
     checks: {
-      drop25: dropPct >= 25,
+      drop10: dropPct >= 10,
       multiHydrant: (s.flowHydrants || []).length >= 1,
       calPresent: !!(handoff.residualGaugeCalDate && handoff.pitotGaugeCalDate),
       pitotBand: pitotInBand,

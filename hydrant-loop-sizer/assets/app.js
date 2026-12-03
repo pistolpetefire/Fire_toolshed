@@ -365,7 +365,7 @@
     var i = res.input, armNote = armSummary(res, u);
     function row(k, v) { return "<dt>" + k + "</dt><dd>" + v + "</dd>"; }
     return '<dl class="kv">' + row("Code basis", esc(BASIS_NAME[i.basis]) + ", " + esc(editionName(i))) + row("Static / residual / test flow", E.fmtU(u, "press", i.ps) + " / " + E.fmtU(u, "press", i.pr) + " / " + E.fmtU(u, "flow", i.qf)) +
-      row("Elevations (test hydrant / connection / loop hydrants)", E.fmtU(u, "elev", i.testElev) + " / " + E.fmtU(u, "elev", i.connElev) + " / " + E.fmtU(u, "elev", i.hydElev)) + row("Minimum residual", E.fmtU(u, "press", i.minResidual)) + row("Test-drop warning threshold", E.fmtNum(i.dropMin, i.dropMin % 1 ? 1 : 0) + "% of static (default 10%, this tool's spec; Flow Test Report uses 25%)") +
+      row("Elevations (test hydrant / connection / loop hydrants)", E.fmtU(u, "elev", i.testElev) + " / " + E.fmtU(u, "elev", i.connElev) + " / " + E.fmtU(u, "elev", i.hydElev)) + row("Minimum residual", E.fmtU(u, "press", i.minResidual)) + row("Test-drop warning threshold", E.fmtNum(i.dropMin, i.dropMin % 1 ? 1 : 0) + "% of static (default 10%, this tool's spec; Flow Test Report uses 10%)") +
       row("Required fire flow", E.fmtU(u, "flow", st.qreq > 0 ? st.qreq : res.q)) + row("Hydrants flowing", i.nHyd + " × " + E.fmtU(u, "flow", i.qh)) +
       row("Loop", E.fmtU(u, "len", i.loopLen) + " ring, " + i.sources + " connection" + (i.sources > 1 ? "s (opposite points)" : "") + ", hydrants " + (i.placement === "even" ? "evenly spaced" : "at the farthest point")) +
       row("Pipe", esc(res.material.name) + ", C = " + res.material.c) + row("Hydrant arms", armNote) + row("Velocity limit", E.fmtU(u, "vel", i.maxVel)) +
@@ -537,7 +537,7 @@
     $("mQr").textContent = E.fmtU(u, "flow", res.supply.qr20);
     $("mDemand").textContent = E.fmtU(u, "flow", res.q);
     $("mDropPct").textContent = res.supply.dropPct.toFixed(1) + "%";
-    $("mDropNote").textContent = "Warns under " + E.fmtNum(res.input.dropMin, res.input.dropMin % 1 ? 1 : 0) + "% (Flow Test Report: 25%)";
+    $("mDropNote").textContent = "Warns under " + E.fmtNum(res.input.dropMin, res.input.dropMin % 1 ? 1 : 0) + "% (Flow Test Report: 10%)";
     $("mSmallest").textContent = res.smallest != null ? sizeLbl(u, res.smallest) : "None";
     $("mWork").textContent = E.fmtU(u, "press", res.pressure.maxWork);
     banner.hidden = false; banner.className = "banner " + (res.pass ? "pass" : "fail");
