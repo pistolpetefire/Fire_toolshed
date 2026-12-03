@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="utf-8" /><script src="../shared/print-clean.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#276c78" />
   <meta name="description" content="Hydrant flow test report — pitot GPM, N^1.85 supply curve, capture for Sprinkler System Estimator. Step 1 of Fire Toolshed water supply path." />
@@ -655,8 +655,8 @@ footer a { color: var(--teal); font-weight: 700; }
         <p class="eyebrow">Fire Toolshed</p>
         <h1>Flow Test Report</h1>
         <p class="version" id="appVersion">Version 2.4.4</p>
-        <p class="version" id="codeEdition">Code basis: <strong>NFPA 291-2022</strong> (recommended practice, not code-referenced) · hydrant flow testing</p>
-        <p class="print-edition" id="printCodeEdition">Code basis: NFPA 291-2022 (recommended practice, not code-referenced)</p>
+        <p class="version no-print" id="codeEdition">Code basis: <strong>NFPA 291-2022</strong> (recommended practice, not code-referenced) · hydrant flow testing</p>
+        <p class="print-edition" id="printCodeEdition">Code basis: NFPA 291</p>
         <p class="hint" style="margin-top:0.5rem;max-width:36rem">
           Hydrant flow test per <strong>NFPA 291</strong> — pitot GPM, gauge calibration, static/residual, N<sup>1.85</sup> supply curve.
           System demand is calculated in the <strong>Sprinkler System Estimator</strong>.
@@ -3168,7 +3168,7 @@ footer a { color: var(--teal); font-weight: 700; }
       "<h1>Hydrant Flow Test Report</h1>" +
       "<p class='muted'>Flow Test Report v" +
       APP_VERSION +
-      " · Code basis: NFPA 291-2022 (recommended practice, not code-referenced) · Generated " +
+      " · Code basis: NFPA 291 · Generated " +
       new Date().toLocaleString() +
       "</p>" +
       "<p><b>Project:</b> " +
@@ -3193,7 +3193,7 @@ footer a { color: var(--teal); font-weight: 700; }
       "</tbody></table>" +
       "<p class='muted'>Preliminary field documentation only. Not a substitute for stamped hydraulics or AHJ approval. System demand is calculated in the Sprinkler System Estimator.</p>" +
       attachmentsReportHtml() +
-      "<aside class='noprint' style='text-align:center;padding:12px'><a href='../water-supply-review/'>Open the related technical review →</a></aside></body></html>";
+      "</body></html>";
     downloadFile(name + "_flow-test-report.html", html);
     // Also save JSON project snapshot
     downloadFile(
@@ -3210,6 +3210,5 @@ footer a { color: var(--teal); font-weight: 700; }
     init();
   }
 })();
-  </script>
-<aside class="noprint" style="text-align:center;padding:12px"><a href="../water-supply-review/">Open the related technical review →</a></aside></body>
+  </script></body>
 </html>

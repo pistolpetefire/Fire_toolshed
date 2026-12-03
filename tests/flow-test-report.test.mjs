@@ -107,7 +107,7 @@ test('source: the page script parses, so the saved-report link cannot leave resu
   assert.ok(start > 0 && end > start, 'inline app script')
   const body = src.slice(start + '<script>\n'.length, end)
   assert.doesNotThrow(() => new Function(body), 'inline script is valid JavaScript')
-  assert.match(body, /class='noprint' style='text-align:center;padding:12px'><a href='..\/water-supply-review\/'>/)
+  assert.doesNotMatch(body, /water-supply-review/) // saved reports go to clients: no site link
   assert.doesNotMatch(body, /<aside class="noprint"/)
 })
 
