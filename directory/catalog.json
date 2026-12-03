@@ -219,6 +219,36 @@
       "skill": "skills/dod-mass-notification/SKILL.md"
     },
     {
+      "id": "dod-design-analysis",
+      "name": "DoD Fire Protection Design Analysis (UFC 3-600-01)",
+      "description": "For DoD projects: Major Project test, design analysis and life safety plan checklist with required vs. provided (2016 Change 6 items a to w, or the 2026 UFS list), equivalency register, QFPE and submittal package tracking. Fills the fire alarm and mass notification lines from the DoD tools. No AI required.",
+      "url": "./dod-design-analysis/",
+      "task": "Prepare a report",
+      "disciplines": [
+        "Fire protection engineering",
+        "Fire alarm & notification"
+      ],
+      "keywords": [
+        "UFC 3-600-01",
+        "UFS 3-600-01",
+        "DoD",
+        "design analysis",
+        "life safety plan",
+        "Major Project",
+        "QFPE",
+        "equivalency",
+        "submittal",
+        "code analysis"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/dod-design-analysis/SKILL.md"
+    },
+    {
       "id": "fire-resistance-ratings",
       "name": "Fire-Resistance Ratings and Exterior Walls (IBC 601, 705)",
       "description": "For a new building: required hours by type of construction (Table 601), exterior wall rating by fire separation distance (Table 705.5) and maximum exterior wall openings, for the 2021 or 2024 IBC. No AI required.",

@@ -1,0 +1,10 @@
+.answer{font-weight:700;padding:.7rem 1rem;border-radius:8px;margin-bottom:.6rem;border:2px solid currentColor}
+.answer.REQUIRED{color:#8a1c1c}.answer.NOT_REQUIRED{color:#1b6b3a}.answer.UNRESOLVED{color:#8a5a00}
+textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:8px 0}
+.ch-row{display:flex;gap:8px;align-items:center;margin:4px 0}.ch-row input[type=text]{flex:1}
+label.inline{display:inline-flex;gap:6px;align-items:center}label.inline input{width:auto;margin:0}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px;margin:6px 0}
+.sugg{border-left:4px solid #1d4a8a;background:#eef3fb;padding:6px 10px;margin:8px 0;border-radius:4px}.sugg pre{white-space:pre-wrap;margin:4px 0;font:inherit;font-size:.85rem}
+.flags{font-size:.85rem;color:#7a5600;margin-top:4px}.rel{font-size:.8rem;color:#4a5668}.warn.err{border-left-color:#8a1c1c;background:#fde8e8}
+@media print{#form textarea{border:none}.sugg button,#form button,.file{display:none}}
