@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Santa's Sleigh Catch</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0b3d2e;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block;width:100%;height:100%}</style></head><body><canvas id="c"></canvas><a href="../" onpointerdown="event.stopPropagation()" style="position:fixed;right:8px;top:8px;padding:12px;color:#fff;font:bold 15px system-ui;text-decoration:none">← Games</a>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,px,items,score,lives,state='start',t,last=0,best=0,overAt=0,keys={};
+try{best=+localStorage.getItem('starbest')||0}catch(e){}
+function size(){const d=devicePixelRatio||1,o=W;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);px=o?px/o*W:W/2}
+addEventListener('resize',size);size();
+function reset(){items=[];score=0;lives=3;t=0;px=W/2;state='play'}
+function move(e){if(state=='play')px=e.clientX}
+addEventListener('pointerdown',e=>{if(state!='play'){if(performance.now()-overAt>700)reset();return}move(e)});
+addEventListener('pointermove',move);
+addEventListener('keydown',e=>{keys[e.key]=1;if(e.key==' '&&state!='play')reset()});
+addEventListener('keyup',e=>keys[e.key]=0);
+function emoji(s,a,b,n){x.font=n+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText(s,a,b)}
+function text(s,b,n){x.font='bold '+n+'px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText(s,W/2,b)}
+function loop(now){
+ const dt=Math.min((now-last)/1000,.05);last=now;x.clearRect(0,0,W,H);x.fillStyle='rgba(255,255,255,.5)';for(let n=0;n<60;n++){x.beginPath();x.arc((n*97)%W,(n*53+now*(.02+n%3*.01))%H,1+n%3,0,7);x.fill()}
+ const py=H-80;
+ if(state=='play'){
+  px+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*500*dt;px=Math.max(30,Math.min(W-30,px));
+  t-=dt;
+  if(t<=0){const r=Math.random();items.push({x:30+Math.random()*(W-60),y:-30,k:r<.25?'🪨':r<.29?'🍪':'🎁',v:(.28+Math.random()*.12+Math.min(score,100)*.004)*H});t=Math.max(.3,.8-score*.006)}
+  for(const i of items){i.y+=i.v*dt;
+   if(Math.abs(i.y-py)<32&&Math.abs(i.x-px)<45){i.done=1;if(i.k=='🎁')score++;else if(i.k=='🍪')lives=Math.min(5,lives+1);else lives--}
+   if(i.y>H+30)i.done=1}
+  items=items.filter(i=>!i.done);
+  for(const i of items){if(i.k=='🪨'){x.fillStyle='#c62828';x.beginPath();x.arc(i.x,i.y,24,0,7);x.fill()}emoji(i.k,i.x,i.y,38)}
+  emoji('🛷',px,py,64);
+  text(score,60,40);emoji('❤️'.repeat(Math.max(0,lives)),W/2,90,20);
+  if(lives<=0){state='over';overAt=now;if(score>best){best=score;try{localStorage.setItem('starbest',best)}catch(e){}}}
+ }else{
+  text(state=='start'?"Santa's Sleigh Catch":'Game Over',H*.3,40);
+  if(state=='over')text('Score: '+score,H*.4,28);
+  emoji('🎁 🛷 🪨',W/2,H*.5,44);
+  text('Drag to catch presents',H*.62,20);text('Dodge coal, cookies give lives',H*.67,20);
+  text('Tap to play',H*.77,26);text('Best: '+best,H*.84,18);
+ }
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
