@@ -50,13 +50,13 @@ export function setExtractedPages(w,sourceId,pages) {
   s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60||(!!p.ocr&&p.confidence<60),...(p.ocr?{ocr:true}:{})}));s.pageCount=pages.length;
   s.status=s.pages.some(p=>p.needsOcr)?'Needs OCR / range review':'Review page ranges';s.error='';touch(w,'Source text extracted',sourceId);
 }
-import {despace} from './sds-reader.mjs?v=20261203g';
-import {validCas} from './cas.mjs?v=20261130i';
+import {despace} from './sds-reader.mjs?v=20261203h';
+import {validCas,dashCas} from './cas.mjs?v=20261203h';
 import {semanticChecks} from './semantic.mjs?v=20261130i';
 export {validCas};
 const SECTION1=/^\s*(?:SECTION\s+)?1[\s.:\-]+(?:IDENTIFICATION|PRODUCT AND COMPANY)/im;
 const LABEL_STOP=/\s+(?:Product (?:code|number(?:\(s\))?|No\.|name|identifier)|Company (?:name|Identification)|Manufacturer\/Supplier|Recommended use|Product Use|Synonyms)\b.*$/i;
-const casIn=t=>String(t).match(/\b\d{2,7}-\d{2}-\d\b/g)?.filter(validCas)||[];
+const casIn=t=>dashCas(t).match(/\b\d{2,7}-\d{2}-\d\b/g)?.filter(validCas)||[];
 // Section 3 is the declared composition, so its CAS numbers come first. Valid CAS numbers named only elsewhere
 // (toxicology, regulatory lists) are kept but labeled: they may be undisclosed ingredients or only list references.
 export function compositionCas(value) {

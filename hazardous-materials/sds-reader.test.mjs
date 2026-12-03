@@ -149,3 +149,11 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
   if (!q('Dust may irritate eyes. May cause cancer.')) throw Error('more than irritation must stay held');
   console.log('ok irritant-only rule');
 }
+
+// A period for a hyphen is still a CAS number when the check digit agrees.
+{
+  const {dashCas} = await import('./cas.mjs');
+  for (const [i, o] of [['7631.86-9', '7631-86-9'], ['7631.86.9', '7631-86-9'], ['1344-28-1', '1344-28-1'], ['7631.86-8', '7631.86-8'], ['section 10.12.1', 'section 10.12.1'], ['CAS 7631.86-9.', 'CAS 7631-86-9.']])
+    if (dashCas(i) !== o) throw Error('dashCas ' + i + ' gave ' + dashCas(i));
+  console.log('ok CAS with period');
+}

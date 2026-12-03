@@ -1,7 +1,7 @@
 // No-AI SDS reader. Reads Sections 2, 3, 7, 9, 10 and 14 of an extracted SDS by fixed rules and returns an analysis-shaped
 // record (components, CAS, concentration, pH, physical state, hazards with evidence, questions). It never calls the network or an AI.
 // Every hazard it writes cites the SDS section and page it came from. A reviewer still validates the result.
-import {validCas} from './cas.mjs?v=20261130i';
+import {validCas,dashCas} from './cas.mjs?v=20261203h';
 
 // Some PDFs (monospace, or text drawn one word at a time) come out of the reader with every word gap three spaces wide.
 // When wide gaps outnumber single spaces, the wide gaps are word gaps, so collapse them. Genuine two-column layouts keep theirs.
@@ -276,7 +276,7 @@ function gatherHazards(s2) {
 
 /** Read one SDS. `pages` is [{number,text}] for that SDS. */
 export function readSds(pages0, opts = {}) {
-  const pages = pages0.map(p => ({...p, text: despace(p.text)}));
+  const pages = pages0.map(p => ({...p, text: dashCas(despace(p.text))}));
   const S = splitSections(pages);
   // Pre-GHS layout (e.g. 3M MSDS): Section 2 is ingredients and Section 3 is "Hazards identification".
   let oldHazards = false, oldWhere = '';
