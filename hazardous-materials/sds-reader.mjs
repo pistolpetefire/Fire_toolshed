@@ -9,7 +9,7 @@ export function despace(value) {
   const t=String(value??''),wide=(t.match(/ {3,}/g)||[]).length,single=(t.match(/(?<! ) (?! )/g)||[]).length;
   return wide>single?t.replace(/[ \t]{2,}/g,' '):t;
 }
-const clean = s => String(s ?? '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
+const clean = s => String(s ?? '').replace(/[\u00ba\u02da]/g, '\u00b0').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
 
 // Section headings. Real SDSs print them as "SECTION 2: Hazards", "2. Hazard(s) identification", "* 2 Hazard(s) identification",
 // "HAZARDS IDENTIFICATION 2." or with the number on its own line, so each section is also recognised by its title alone.
@@ -97,8 +97,21 @@ const num = s => Number(String(s).replace(/[−–]/g, '-'));
 const toF = (v, u) => (/c/i.test(u) ? v * 9 / 5 + 32 : v);
 
 /** Flash point in degrees F from Section 9 text. Returns {f, text, op, none} or null. */
+function unitInLabel(lines, label) {
+  const after = new RegExp(label + '\\s*,\\s*\\u00b0\\s*([CF])\\s*:\\s*(-?\\d+(?:\\.\\d+)?)', 'i');
+  const before = new RegExp('(?:^|\\s)(-?\\d+(?:\\.\\d+)?)\\s+' + label + '\\s*,\\s*\\u00b0\\s*([CF])\\s*:\\s*$', 'i');
+  for (const l of lines) {
+    let m = l.match(after), v, u;
+    if (m) { u = m[1]; v = m[2]; } else if ((m = l.match(before))) { v = m[1]; u = m[2]; } else continue;
+    return {f: /f/i.test(u) ? num(v) : toF(num(v), 'C'), text: l};
+  }
+  return null;
+}
+
 export function flashPoint(text) {
   const lines = String(text ?? '').split('\n').map(clean);
+  const labelled = unitInLabel(lines, 'flash\\s*point');
+  if (labelled) return {f: labelled.f, op: '', text: labelled.text};
   for (let i = 0; i < lines.length; i++) {
     if (!/flash\s*-?\s*point/i.test(lines[i])) continue;
     const chunk = lines[i] + ' ' + (lines[i + 1] || '');
@@ -115,6 +128,8 @@ export function flashPoint(text) {
 }
 export function boilingPointF(text) {
   const lines = String(text ?? '').split('\n').map(clean);
+  const labelled = unitInLabel(lines, 'boiling\\s*(?:point|range)');
+  if (labelled) return labelled.f;
   for (let i = 0; i < lines.length; i++) {
     if (!/(?:initial\s+)?boiling\s*point/i.test(lines[i])) continue;
     const body = (lines[i] + ' ' + (lines[i + 1] || '')).replace(/.*?boiling\s*point(?: and boiling range| range)?/i, '');
@@ -251,9 +266,20 @@ function gatherHazards(s2) {
 export function readSds(pages0, opts = {}) {
   const pages = pages0.map(p => ({...p, text: despace(p.text)}));
   const S = splitSections(pages);
+  // Pre-GHS layout (e.g. 3M MSDS): Section 2 is ingredients and Section 3 is "Hazards identification".
+  let oldHazards = false;
+  if (!S[2]) {
+    const all = pages.map(p => p.text).join('\n');
+    const m = all.match(/^\s*SECTION\s*3\s*:\s*HAZARDS?\s+IDENTIFICATION[^\n]*\n([\s\S]*?)(?=^\s*SECTION\s*4\b)/im);
+    if (m) {
+      const page = pages.find(p => /SECTION\s*3\s*:\s*HAZARDS?\s+IDENTIFICATION/i.test(p.text))?.number ?? 1;
+      S[2] = {text: m[1], page, pages: [page]};
+      oldHazards = true;
+    }
+  }
   const s2 = S[2]?.text ?? '', s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = S[9]?.text ?? '', s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
   const questions = [];
-  const where = (n) => 'Section ' + n + ' (p.' + (S[n]?.page ?? '?') + ')';
+  const where = (n) => 'Section ' + (n === 2 && oldHazards ? 3 : n) + ' (p.' + (S[n]?.page ?? '?') + ')';
   const fullText = pages.map(p => p.text).join('\n');
   const sparse = fullText.replace(/\s/g, '').length < 400;
   const garbled = unreadableText(pages);
@@ -269,7 +295,7 @@ export function readSds(pages0, opts = {}) {
   const notHazard = /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non-?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard/i.test(s2);
   const fp = flashPoint(s9), bp = boilingPointF(s9);
   const state = physicalStateOf(s9) || physicalStateOf(s2) || '';
-  const isAerosol = /aerosol/i.test(state) || codes.some(c => /^H22[23]$/.test(c));
+  const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[23]$/.test(c));
   const isLiquid = !isAerosol && (/liquid/i.test(state) || (!state && codes.some(c => /^H22[4-7]$/.test(c))));
   const hazards = [];
   const via = {code: 'hazard statement', class: 'GHS class table', phrase: 'standard hazard wording', 'r-phrase': 'pre-GHS R-phrase'};
@@ -311,6 +337,14 @@ export function readSds(pages0, opts = {}) {
     }
   } else if (flamCode && isAerosol) {
     questions.push('Flammable-liquid statement on an aerosol product: aerosols are classified by their own rules, not by flash point.');
+  }
+
+  if (oldHazards) {
+    questions.push('Older (pre-2012) MSDS: hazards were read from its Section 3 wording. Verify them, or get the current SDS from the manufacturer.');
+    if (isAerosol) {
+      mk('Flammable aerosol', 'Level not determined', 'Physical', where(2) + ': aerosol product' + (fp && fp.f !== null ? '; ' + where(9) + ': ' + fp.text : ''), 'The SDS describes an aerosol but gives no aerosol level.');
+      questions.push('Aerosol: the SDS gives no aerosol Level (1, 2 or 3). Determine it before using quantities.');
+    }
   }
 
   const sev = (hi, lo) => { const i = codes.indexOf(lo); if (codes.includes(hi) && i >= 0) codes.splice(i, 1); };
