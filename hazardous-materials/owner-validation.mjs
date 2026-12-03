@@ -40,7 +40,7 @@ export function hardenOwnerSheetXml(xml, keys) {
   else if(/<sheetView\b[^>]*>/.test(out)&&!out.includes('<pane'))out=out.replace(/(<sheetView\b[^>]*>)/,`$1${pane}`);
   const dv=ownerValidationXml(keys);
   // Schema order: ... autoFilter, mergeCells, ..., dataValidations, ..., pageMargins ...
-  const anchors=['<hyperlinks','<printOptions','<pageMargins','<pageSetup','<headerFooter','<drawing','<legacyDrawing','<tableParts','<extLst','</worksheet>'];
+  const anchors=['<hyperlinks','<printOptions','<pageMargins','<pageSetup','<headerFooter','<rowBreaks','<colBreaks','<customProperties','<cellWatches','<ignoredErrors','<smartTags','<drawing','<legacyDrawing','<tableParts','<extLst','</worksheet>'];
   const at=anchors.map(a=>out.indexOf(a)).filter(i=>i>=0).sort((a,b)=>a-b)[0];
   return out.slice(0,at)+dv+out.slice(at);
 }

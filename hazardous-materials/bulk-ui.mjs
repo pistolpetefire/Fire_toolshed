@@ -1,5 +1,5 @@
 import {clientCopy,maqConcern} from './client-copy.mjs?v=20261130i';
-import {hardenOwnerWorkbook} from './owner-validation.mjs?v=20261130i';
+import {hardenOwnerWorkbook} from './owner-validation.mjs?v=20261203a';
 import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261130i';
 import {clearAll,loadWorkspace,persistWorkspace,storePdf,loadPdf,storePages,loadPages,storageEstimate} from './bulk-storage.mjs?v=20261130i';
 import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261130i';
