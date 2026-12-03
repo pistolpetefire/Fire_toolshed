@@ -1,15 +1,26 @@
+import {recognize,ocrWorkers,MIN_TEXT} from './ocr.mjs?v=20261203e';
 import {casReference} from './cas-cache.mjs?v=20261130i';
 import {Unzip,UnzipInflate,zipSync,strToU8} from './vendor/fflate.mjs?v=20261130i';
-import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261203c';
+import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261203e';
 export const MAX_PDF_BYTES=100*1024*1024;
 export const MAX_ZIP_EXPANSION=1024*1024*1024;
 let pdfLibrary;
 async function pdfjs(){if(!pdfLibrary){pdfLibrary=await import('./vendor/pdf.min.mjs?v=20261130i');pdfLibrary.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;}return pdfLibrary;}
 export async function fingerprint(bytes){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 function pageLines(items){const lines=[];let current='',lastY=null;for(const item of items){if(!('str' in item))continue;const y=item.transform?.[5]??lastY;if(lastY!==null&&Math.abs(y-lastY)>3&&current){lines.push(current.trim());current='';}current+=item.str+(item.hasEOL?'\n':' ');lastY=y;}if(current)lines.push(current.trim());return lines.join('\n');}
-export async function readPdf(blob,onProgress=()=>{},cancel=()=>false){
-  const lib=await pdfjs(),task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,useSystemFonts:true});let pdf;
-  try{pdf=await task.promise;const pages=[];for(let n=1;n<=pdf.numPages;n++){if(cancel())throw Error('Reading paused. Original PDF is saved; retry this source to resume.');const page=await pdf.getPage(n);pages.push({text:pageLines((await page.getTextContent()).items)});page.cleanup();onProgress(n,pdf.numPages);await new Promise(r=>setTimeout(r,0));}return pages;}finally{await task.destroy();}
+async function renderPage(page){const unit=page.getViewport({scale:1}),scale=Math.min(200/72,3000/Math.max(unit.width,unit.height)),view=page.getViewport({scale}),canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);await page.render({canvasContext:context,viewport:view,intent:'print'}).promise;return canvas;}
+export async function readPdf(blob,onProgress=()=>{},cancel=()=>false,{ocr=recognize,parallel=ocrWorkers()}={}){
+  const lib=await pdfjs(),task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,useSystemFonts:true,wasmUrl:new URL('./vendor/wasm/',import.meta.url).href});let pdf;
+  try{pdf=await task.promise;const pages=[],jobs=new Set();let done=0;
+    for(let n=1;n<=pdf.numPages;n++){if(cancel())throw Error('Reading paused. Original PDF is saved; retry this source to resume.');const page=await pdf.getPage(n),entry={text:pageLines((await page.getTextContent()).items)};pages.push(entry);
+      const finish=()=>{page.cleanup();onProgress(++done,pdf.numPages);};
+      if(ocr&&typeof document!=='undefined'&&entry.text.replace(/\s/g,'').length<MIN_TEXT){
+        const canvas=await renderPage(page);
+        const job=ocr(canvas).then(r=>{if(r.text.replace(/\s/g,'').length>entry.text.replace(/\s/g,'').length)Object.assign(entry,{text:r.text,ocr:true,confidence:Math.round(r.confidence)});},()=>{entry.ocrFailed=true;}).finally(()=>{canvas.width=canvas.height=0;jobs.delete(job);finish();});
+        jobs.add(job);if(jobs.size>=parallel)await Promise.race(jobs);
+      }else finish();
+      await new Promise(r=>setTimeout(r,0));}
+    await Promise.all(jobs);return pages;}finally{await task.destroy();}
 }
 export async function intakeFiles(w,files,pkg,{storePdf,storePages=async()=>{},save,onProgress=()=>{},cancel=()=>false,reader=readPdf}={}) {
   const process=async(bytes,name,path)=>{
@@ -17,8 +28,12 @@ export async function intakeFiles(w,files,pkg,{storePdf,storePages=async()=>{},s
     if(bytes.byteLength>MAX_PDF_BYTES){receipt(w,pkg.id,path,'Rejected','PDF exceeds 100 MiB. Split it into smaller packages.');touch(w,'File rejected',path);await save();return true;}
     if(new TextDecoder().decode(bytes.subarray(0,5))!=='%PDF-'){receipt(w,pkg.id,path,'Rejected','Not a PDF despite its filename.');touch(w,'File rejected',path);await save();return true;}
     const sha256=await fingerprint(bytes),result=registerSource(w,{name,sha256,bytes:bytes.byteLength},pkg.id,path),s=result.source;
-    try{await storePdf(sha256,new Blob([bytes],{type:'application/pdf'}));await save();if(result.duplicate&&s.pageCount)return true;s.status='Reading';await save();onProgress('Reading '+path);
-      setExtractedPages(w,s.id,await reader(new Blob([bytes],{type:'application/pdf'}),(n,total)=>onProgress(path+' - page '+n+' / '+total),cancel));s.suggestions=suggestSegments(s);await storePages(sha256,s.pages);s.pages=s.pages.map(({text,...p})=>p);await save();
+    try{await storePdf(sha256,new Blob([bytes],{type:'application/pdf'}));await save();const linked=w.products.filter(p=>p.sourceId===s.id);
+      // A scan loaded before the app could read pictures is read again when it is uploaded again, if nothing was classified from it yet.
+      const reread=result.duplicate&&s.pages.some(p=>p.needsOcr)&&!linked.some(p=>p.hazards.length);
+      if(result.duplicate&&s.pageCount&&!reread)return true;s.status='Reading';await save();onProgress('Reading '+path);
+      setExtractedPages(w,s.id,await reader(new Blob([bytes],{type:'application/pdf'}),(n,total)=>onProgress(path+' - page '+n+' / '+total),cancel));s.suggestions=suggestSegments(s);await storePages(sha256,s.pages);
+      if(reread&&linked.length){s.status='Ranges confirmed';for(const p of linked)p.readingStatus=s.pages.slice(p.pageStart-1,p.pageEnd).some(x=>x.needsOcr)?'Needs OCR':'Text available';}s.pages=s.pages.map(({text,...p})=>p);await save();
     }catch(e){s.status='Failed';s.error=e.message;touch(w,'Source read failed',{id:s.id,error:e.message});await save();}return true;
   };
   for(const file of files){if(cancel())break;

@@ -47,10 +47,10 @@ export function registerSource(w,meta,packageId,path) {
 }
 export function setExtractedPages(w,sourceId,pages) {
   const s=w.sources.find(s=>s.id===sourceId);if(!s)fail('Unknown source.');
-  s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60}));s.pageCount=pages.length;
+  s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60||(!!p.ocr&&p.confidence<60),...(p.ocr?{ocr:true}:{})}));s.pageCount=pages.length;
   s.status=s.pages.some(p=>p.needsOcr)?'Needs OCR / range review':'Review page ranges';s.error='';touch(w,'Source text extracted',sourceId);
 }
-import {despace} from './sds-reader.mjs?v=20261130i';
+import {despace} from './sds-reader.mjs?v=20261203e';
 import {validCas} from './cas.mjs?v=20261130i';
 import {semanticChecks} from './semantic.mjs?v=20261130i';
 export {validCas};
@@ -97,7 +97,7 @@ export function identityFromFileName(name) {
   return i>0?{name:base.slice(0,i).trim(),manufacturer:base.slice(i+1).trim()}:{name:base.trim(),manufacturer:''};
 }
 const SUSPECT_NAME=/^(?:revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
-const cleanName=n=>String(n||'').replace(/^[\s•·]+/,'').replace(/^Product (?:name|identifier)\s*:?\s*/i,'').replace(/\s+(?:IDH number|Reference number|Product (?:code|number)|Item number)\b.*$/i,'').replace(/\s{2,}/g,' ').trim();
+const cleanName=n=>String(n||'').replace(/\s+(?:Address|Manufacturer)\s*:.*$/i,'').replace(/^[\s•·]+/,'').replace(/^Product (?:name|identifier)\s*:?\s*/i,'').replace(/\s+(?:IDH number|Reference number|Product (?:code|number)|Item number)\b.*$/i,'').replace(/\s{2,}/g,' ').trim();
 const cleanMaker=m=>String(m||'').replace(/^[\s•·\-:\/]+/,'').replace(/^(?:supplier|manufacturer|company(?: name)?|company identification|distributor)\s*:?\s*/i,'').replace(/\s+(?:address|telephone|tel|phone|emergency|street|po box)\b.*$/i,'').replace(/\s{2,}/g,' ').trim().slice(0,70);
 const cleanPn=n=>{const v=String(n||'').replace(/^[A-Za-z ]{0,12}:\s*/,'').trim();if(!v||/^(?:none|n\/?a|not (?:applicable|available)|-+)\.?$/i.test(v))return '';const parts=v.split(/\s*[,;]\s*/).filter(Boolean);return (parts.length>3?parts.slice(0,3).join('; ')+'; ...':parts.join('; ')).slice(0,60);};
 const cleanRev=r=>{let v=String(r||'').replace(/^[\s\/:•\-]+/,'').replace(/^(?:date of (?:issue|preparation|revision)|revision date|revised|issue date)\s*:?\s*/i,'').replace(/\s+(?:date of issue|date of previous|version|revision (?:number|no)|supersedes|print date)\b.*$/i,'').replace(/\s*\/\s*/g,'/').replace(/\s{2,}/g,' ').trim();if(!/\d/.test(v))return '';return v.slice(0,30);};

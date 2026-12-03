@@ -123,3 +123,18 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
   eq(boilingPointF('Boiling Range, \u00b0C:   -18 - 2,980'), 0, 'unit in label');
   console.log('ok flash point layouts');
 }
+
+// Layouts found in real SDSs that were not being read.
+{
+  const {readSds} = await import('./sds-reader.mjs');
+  const check = (name, ok) => { if (!ok) throw Error('FAIL ' + name); console.log('ok ' + name); };
+  const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
+  const types = text => readSds([{number: 1, text: text + pad}]).hazards.map(h => h.type);
+  check('non-flammable aerosol class table', types('SECTION 2: Hazards identification\nAEROSOLS - Category 3\nSECTION 3: Composition').includes('Aerosol'));
+  check('combustible dust', types('SECTION 2: Hazards identification\nHazard statements: May form combustible dust concentrations in air\nSECTION 3: Composition').includes('Combustible dust'));
+  const old = readSds([{number: 1, text: '1. IDENTIFICATION\n2. COMPOSITION/INFORMATION ON INGREDIENTS\nOil\n3. HAZARDS IDENTIFICATION\nMay cause irritation to eyes.\n4. FIRST AID MEASURES' + pad}]);
+  check('old layout without the word SECTION is read and flagged for review', old.questions.some(q => /pre-2012/.test(q)));
+  const paint = readSds([{number: 1, text: 'SECTION 1 - PRODUCT\nEMERGENCY OVERVIEW:\nExtremely flammable. HARMFUL OR FATAL IF SWALLOWED.\nSECTION 2 - COMPOSITION INFORMATION' + pad}]);
+  check('"harmful or fatal if swallowed" is not read as highly toxic', !paint.hazards.some(h => h.type === 'Highly toxic'));
+  check('a flammable warning without a class is held', paint.questions.some(q => /flammable/.test(q)));
+}

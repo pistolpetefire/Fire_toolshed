@@ -1,13 +1,13 @@
 import {clientCopy,maqConcern} from './client-copy.mjs?v=20261203a';
 import {buildOwnerWorkbook,clientFormDefaults,CLIENT_FORM_TITLE} from './owner-validation.mjs?v=20261203c';
-import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261203c';
+import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261203e';
 import {clearAll,loadWorkspace,persistWorkspace,storePdf,loadPdf,storePages,loadPages,storageEstimate} from './bulk-storage.mjs?v=20261130i';
-import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261130i';
-import {setExtractedPages} from './bulk-core.mjs?v=20261203c';
+import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261203e';
+import {setExtractedPages} from './bulk-core.mjs?v=20261203e';
 import {validate as validateAssessment} from './core.mjs?v=20261203a';
 import {xlsxBytes} from './xlsx.mjs?v=20261130i';
 import {basisLabel} from './core.mjs?v=20261203a';
-import {processAll} from './bulk-auto.mjs?v=20261203a';
+import {processAll} from './bulk-auto.mjs?v=20261203e';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let w,storedRevision=null,saveChain=Promise.resolve(),busy=false,cancelled=false,sourcePage=0,productPage=0,inventoryPage=0,selectedSource='',segments=[],activeSourcePages=[],selectedProduct='',selected=new Set(),inventoryFile=null,inventoryRows=[],inventoryFingerprint='',inventoryName='',inventoryOverrides={},inventoryPreview=null,analysisPreview=null;
 const PAGE=25;
@@ -94,7 +94,7 @@ catch(e){message('Workspace could not open: '+e.message+'. Restore a JSON backup
 async function runProcessAll(){
  const cache=new Map();const r=await processAll(w,async s=>{if(!cache.has(s.sha256))cache.set(s.sha256,await loadPages(s.sha256));return cache.get(s.sha256);});w=r.workspace;await save();render();
  const items=[...r.left.map(x=>[x.source,x.why]),...r.attention.map(x=>[x.material,x.why])];
- $('#process-report').innerHTML='<div class="editor"><h3>Processing result</h3><p><strong>'+r.confirmed+'</strong> single-SDS files confirmed and <strong>'+r.read+'</strong> SDSs read by fixed rules (no AI). <strong>'+items.length+'</strong> need a look. Every one of them is also listed on the Outstanding items sheet of the Excel export.</p>'+(items.length?table(['File / material','Why'],items.slice(0,200).map(x=>[esc(x[0]),esc(x[1])]))+(items.length>200?'<p>First 200 shown.</p>':''):'')+'</div>';
+ $('#process-report').innerHTML='<div class="editor"><h3>Processing result</h3><p><strong>'+r.confirmed+'</strong> single-SDS files confirmed and <strong>'+r.read+'</strong> SDSs read by fixed rules (no AI). <strong>'+items.length+'</strong> need a look. Every one of them is also listed on the Outstanding items sheet of the Excel export.</p>'+(items.length?table(['File / material','Why'],items.slice(0,200).map(x=>[esc(x[0]),esc(x[1])]))+(items.length>200?'<p>First 200 shown.</p>':''):'')+(r.scanned?.length?'<p><strong>'+r.scanned.length+'</strong> were read from scanned pages. Text recognition can misread numbers, so spot-check these against the original: '+r.scanned.slice(0,200).map(esc).join('; ')+'.</p>':'')+'</div>';
  message(r.confirmed+' files confirmed, '+r.read+' SDSs read. Export the assessment Excel when ready.');
 }
 $('#process-all').onclick=guarded(runProcessAll);
