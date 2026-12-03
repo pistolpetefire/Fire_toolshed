@@ -1,9 +1,9 @@
-import {validate,workbookRows,issues} from './core.mjs?v=20261130i';
+import {validate,workbookRows,issues,basisLabel} from './core.mjs?v=20261203a';
 import {databaseText,databaseStatus} from './databases.mjs?v=20261130i';
 import {matchHazard,evaluateGroup} from './maq-bridge.mjs?v=20261130i';
 const classification=h=>[h.type,h.classification].filter(Boolean).join(' \u2014 ')||'UNCLASSIFIED';
 const qty=(rows,key)=>rows.some(r=>r[key]===null)?null:rows.reduce((n,r)=>n+r[key],0);
-export function preferredSheets(m){validate(m);const basis=m.project.basis+' '+(m.project.edition||'(edition unresolved)'),groups=new Map();
+export function preferredSheets(m){validate(m);const basis=basisLabel(m.project.basis)+' '+(m.project.edition||'(edition unresolved)'),groups=new Map();
  for(const r of m.materials)for(const h of r.hazards.length?r.hazards:[{type:'UNCLASSIFIED',classification:'',category:'Unassigned',sdsEvidence:'',codeReference:'',rationale:''}]){const key=classification(h);if(!groups.has(key))groups.set(key,[]);groups.get(key).push({r,h});}
  const rows=[[`CHEMICAL INVENTORY (${basis})`],['Project: '+(m.project.name||'Unnamed project')+' \u2014 Repeated hazard rows are not additional inventory.'],['ID','PRODUCT NAME','COMPONENT','CAS NUMBER','CONCENTRATION','CHEMICAL STATE','pH','PHYSICAL HAZARD CLASSIFICATION','HEALTH HAZARD CLASSIFICATION','HAZARD CLASSIFICATION NOTES',null,null,'INCOMPATIBILITY (GENERAL)','GENERAL NOTES','STORAGE INFORMATION','TOTAL QUANTITY'],[null,null,null,null,null,null,null,null,null,'SDS \u2014 PHYSICAL','SDS \u2014 HEALTH','REFERENCES',null,null,null,([...new Set(m.materials.map(r=>r.unit).filter(Boolean))].length===1?m.materials.find(r=>r.unit).unit.toUpperCase():'UNIT IN STORAGE INFO')]];
  const sections=[],merges=['A1:P1','A2:P2','J3:L3',...['A','B','C','D','E','F','G','H','I','M','N','O'].map(c=>`${c}3:${c}4`)];

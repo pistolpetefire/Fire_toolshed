@@ -114,3 +114,12 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
   assert.equal(physicalStateOf('white powder Appearance:'), 'Solid');
   assert.deepEqual(identityFromFileName('LOCTITE#U00ae 242#U00ae THREADLOCKER_Henkel Corp.pdf'), { name: 'LOCTITE® 242® THREADLOCKER', manufacturer: 'Henkel Corp' });
 });
+
+{
+  const {flashPoint, boilingPointF} = await import('./sds-reader.mjs');
+  const eq = (a, b, what) => { if (Math.round(a) !== b) throw Error(what + ': ' + a + ' != ' + b); };
+  eq(flashPoint('Flash Point   -6.00 \u00baF [ Test Method: Closed Cup]').f, -6, 'look-alike degree sign');
+  eq(flashPoint('Flammability: Supports Combustion   17 Flash Point, \u00b0C:').f, 63, 'value before label');
+  eq(boilingPointF('Boiling Range, \u00b0C:   -18 - 2,980'), 0, 'unit in label');
+  console.log('ok flash point layouts');
+}
