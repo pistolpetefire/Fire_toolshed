@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="utf-8" /><script src="../shared/print-clean.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#276c78" />
   <meta name="description" content="Hydrant flow test report — pitot GPM, N^1.85 supply curve, capture for Sprinkler System Estimator. Step 1 of Fire Toolshed water supply path." />
@@ -334,7 +334,7 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
   padding: 1rem;
   overflow-y: auto;
 }
-.hidden { display: none !important; }
+.hidden, [hidden] { display: none !important; }
 .modal.hidden { display: none !important; }
 .report-logo-print { margin-bottom: 0.75rem; }
 .modal-backdrop {
@@ -487,7 +487,7 @@ footer a { color: var(--teal); font-weight: 700; }
     .top-bar .eyebrow, .top-bar h1, .top-bar .version { display: none !important; }
     .beta-banner, .top-actions, .no-print, .print-omit, .print-page-head, button,
     #resultNote, #layoutStatus, #pitotBandStatus, #printBlock, footer,
-    .hint:not(.print-keep), .sub, .wps-root { display: none !important; }
+    .hint:not(.print-keep), .sub, .wps-root, .toast, aside.noprint { display: none !important; }
     input::placeholder, textarea::placeholder { color: transparent !important; }
     .panel h2 { color: #1d4e89 !important; }
     .panel {
@@ -643,8 +643,8 @@ footer a { color: var(--teal); font-weight: 700; }
       text-align: left;
     }
   </style>
-  <script src="../shared/verify-tab.js?v=2.4.3"></script>
-  <script src="./assets/verify-cases.js?v=2.4.3"></script>
+  <script src="../shared/verify-tab.js?v=2.4.4"></script>
+  <script src="./assets/verify-cases.js?v=2.4.4"></script>
 </head>
 <body>
   <div id="waterPathShell" class="no-print"></div>
@@ -654,9 +654,9 @@ footer a { color: var(--teal); font-weight: 700; }
       <div>
         <p class="eyebrow">Fire Toolshed</p>
         <h1>Flow Test Report</h1>
-        <p class="version" id="appVersion">Version 2.4.3</p>
-        <p class="version" id="codeEdition">Code basis: <strong>NFPA 291-2022</strong> (recommended practice, not code-referenced) · hydrant flow testing</p>
-        <p class="print-edition" id="printCodeEdition">Code basis: NFPA 291-2022 (recommended practice, not code-referenced)</p>
+        <p class="version" id="appVersion">Version 2.4.4</p>
+        <p class="version no-print" id="codeEdition">Code basis: <strong>NFPA 291-2022</strong> (recommended practice, not code-referenced) · hydrant flow testing</p>
+        <p class="print-edition" id="printCodeEdition">Code basis: NFPA 291</p>
         <p class="hint" style="margin-top:0.5rem;max-width:36rem">
           Hydrant flow test per <strong>NFPA 291</strong> — pitot GPM, gauge calibration, static/residual, N<sup>1.85</sup> supply curve.
           System demand is calculated in the <strong>Sprinkler System Estimator</strong>.
@@ -726,7 +726,7 @@ footer a { color: var(--teal); font-weight: 700; }
           </div>
         </section>
 
-        <section class="panel">
+        <section class="panel" hidden>
           <h2>Hydrant layout (NFPA 291 Fig. 4.3.4)</h2>
           <p class="hint">
             Prefer a <strong>residual hydrant (R)</strong> for static/residual pressure and one or more separate
@@ -758,7 +758,7 @@ footer a { color: var(--teal); font-weight: 700; }
           </div>
         </section>
 
-        <section class="panel print-omit">
+        <section class="panel print-omit" hidden>
           <h2>Gauge calibration (NFPA 291)</h2>
           <p class="hint">
             NFPA 291 recommends all pressure gauges be calibrated at least every <strong>12 months</strong> (or more often with heavy use).
@@ -791,7 +791,13 @@ footer a { color: var(--teal); font-weight: 700; }
 
         <section class="panel">
           <h2>Hydrant flow test</h2>
-          <p class="hint">Enter static and residual pressures and flow. Flow may be typed directly or calculated from pitot.</p>
+          <div class="field print-omit">
+            <label for="flowSource">Test flow (gpm)</label>
+            <select id="flowSource">
+              <option value="entered">Enter the flow (read from the flow tool or its chart)</option>
+              <option value="pitot">Calculate the flow from pitot pressure</option>
+            </select>
+          </div>
           <div class="field-grid two">
             <div class="field">
               <label for="staticPressure">Static pressure</label>
@@ -813,7 +819,7 @@ footer a { color: var(--teal); font-weight: 700; }
                 <input id="flowAtResidual" type="number" min="0" step="1" value="1256" />
                 <span class="suffix">gpm</span>
               </div>
-              <span class="sub">Manual entry or calculated from pitot below.</span>
+              
             </div>
             <div class="field">
               <label for="minResidual" id="minResidualLabel">Min residual / rating pressure</label>
@@ -826,8 +832,8 @@ footer a { color: var(--teal); font-weight: 700; }
           </div>
         </section>
 
-        <section class="panel">
-          <h2>Pitot flow helper (NFPA 291 Fig. 4.7.1 / multi-outlet)</h2>
+        <section class="panel" id="pitotPanel">
+          <h2>Flow from pitot (NFPA 291)</h2>
           <p class="hint">Q = 29.83 × C × d² × √P per outlet. Prefer pitot 10–30 psi (4.6.6). Multi-outlet sums each butt. Optional — writes into “Flow at residual”.</p>
           <label class="switch-row">
             <span>Multi-outlet mode (measure each open butt)</span>
@@ -897,26 +903,11 @@ footer a { color: var(--teal); font-weight: 700; }
             Pitot pressure band check appears here after entry.
           </div>
           <div style="margin-top:0.75rem">
-            <button type="button" id="btnCalcPitot" class="primary">Calculate GPM from pitot</button>
+            <button type="button" id="btnCalcPitot" class="primary" hidden>Calculate GPM from pitot</button>
           </div>
         </section>
 
-        <section class="panel print-omit">
-          <h2>Procedure checklist (NFPA 291 4.5 / 4.6)</h2>
-          <p class="hint">Mark each step completed in the field. Incomplete steps show as warnings on the requirements list.</p>
-          <div class="check-grid" id="procedureChecks">
-            <label class="check-item"><input type="checkbox" data-proc="airBled" /> Air bled from residual hydrant barrel before static reading (4.5.2–4.5.3)</label>
-            <label class="check-item"><input type="checkbox" data-proc="openedOneAtATime" /> Flow hydrants opened one at a time (4.5.6)</label>
-            <label class="check-item"><input type="checkbox" data-proc="debrisCleared" /> Water flowed long enough to clear debris before readings (4.5.7)</label>
-            <label class="check-item"><input type="checkbox" data-proc="simultaneousRead" /> Pitot and residual read simultaneously on signal (4.5.8)</label>
-            <label class="check-item"><input type="checkbox" data-proc="shutdownSlow" /> Hydrants shut down slowly, one at a time (4.5.10)</label>
-            <label class="check-item"><input type="checkbox" data-proc="valveWideOpen" /> Dry-barrel stem (or wet-barrel outlet valve) wide open while flowing (4.6.8–4.6.9)</label>
-            <label class="check-item"><input type="checkbox" data-proc="pitotPosition" /> Pitot at ~½ outlet diameter into stream, orifice square to outlet face (4.6.3–4.6.4)</label>
-            <label class="check-item"><input type="checkbox" data-proc="radiosUsed" /> Portable radios used if multiple hydrants / crews (4.4.3)</label>
-          </div>
-        </section>
-
-        <section class="panel print-omit">
+        <section class="panel print-omit" hidden>
           <h2>Data sheet (NFPA 291 4.11 style)</h2>
           <p class="hint">Extra fields make the test useful beyond this report (marking, design handoff, retest schedule).</p>
           <div class="field-grid two">
@@ -1005,7 +996,7 @@ footer a { color: var(--teal); font-weight: 700; }
       </div>
 
       <div>
-        <section class="panel print-omit">
+        <section class="panel print-omit" hidden>
           <h2>NFPA 291 test requirements</h2>
           <p class="hint" id="reqPurposeLabel">Requirements update with test purpose selection.</p>
           <ul class="req-list" id="reqList"></ul>
@@ -1082,7 +1073,7 @@ footer a { color: var(--teal); font-weight: 700; }
           </table>
         </section>
 
-        <section class="panel print-omit">
+        <section class="panel print-omit" hidden>
           <h2>What this tool does / does not</h2>
           <ul class="hint" style="margin:0;padding-left:1.1rem">
             <li><strong>Does:</strong> record hydrant flow test, pitot GPM, supply curve, fire flow at 20 psi, PDF/print package (optional site map + field photos), capture for Sprinkler Estimator.</li>
@@ -1098,7 +1089,7 @@ footer a { color: var(--teal); font-weight: 700; }
 
     <footer class="print-omit">
       <p>
-        <strong>Version <span id="footerVersion">2.4.3</span></strong>
+        <strong>Version <span id="footerVersion">2.4.4</span></strong>
         · Hydrant flow test (NFPA 291) · Not a substitute for stamped hydraulics or AHJ approval.
         <a href="../">Portal</a> ·
         <a href="../sprinkler-system-estimator/">Sprinkler Estimator</a> ·
@@ -1138,20 +1129,13 @@ footer a { color: var(--teal); font-weight: 700; }
           <li><strong>Layout notes:</strong> Direction of flow, relative positions on the main.</li>
         </ul>
 
-        <h3>Gauge calibration</h3>
-        <ul>
-          <li><strong>Static/residual gauge:</strong> Typically 0–200 psi on residual hydrant. Calibration date checked for ≤12 months (NFPA 291).</li>
-          <li><strong>Pitot gauge:</strong> Typically 0–50/60 psi. Same 12-month check.</li>
-          <li>Optional gauge IDs for equipment tracking.</li>
-        </ul>
-
         <h3>Hydrant flow test readings</h3>
         <ul>
           <li><strong>Static pressure:</strong> No-flow pressure at residual hydrant.</li>
           <li><strong>Residual pressure:</strong> Pressure at residual hydrant while flowing.</li>
           <li><strong>Flow at residual:</strong> Total discharge GPM during the test (manual or from pitot helper).</li>
           <li><strong>Min residual / rating pressure:</strong> Reference for capacity at residual (often 20 psi) and the curve reference line.</li>
-          <li><strong>Pressure drop %:</strong> NFPA 291 recommends ≥25% drop from static for satisfactory theoretical results.</li>
+          <li><strong>Pressure drop %:</strong> NFPA 291 recommends ≥10% drop from static for satisfactory theoretical results.</li>
         </ul>
 
         <h3>Pitot flow helper</h3>
@@ -1162,10 +1146,8 @@ footer a { color: var(--teal); font-weight: 700; }
           <li><strong>Monster Pitot Chart:</strong> Forces C = 0.9 and rounds to 5 gpm.</li>
         </ul>
 
-        <h3>Procedure checklist &amp; data sheet</h3>
+        <h3>Attachments</h3>
         <ul>
-          <li>Checklist tracks NFPA 291 field steps (bleed air, open one-at-a-time, simultaneous read, slow shutdown, valve wide open, pitot position, radios).</li>
-          <li>Data sheet: main size, weather, operators, last/next test, ordinary demand confirmation, notes.</li>
           <li><strong>Site map:</strong> optional JPG/PNG/PDF — prints as its own landscape page after the report, scaled to fit (no crop).</li>
           <li><strong>Field photos:</strong> optional multi-image upload with captions — print on pages after the site map.</li>
         </ul>
@@ -1175,7 +1157,7 @@ footer a { color: var(--teal); font-weight: 700; }
           <li><strong>Supply curve:</strong> N<sup>1.85</sup> hydraulic scale; no system demand point here.</li>
           <li><strong>Capture for Sprinkler Estimator:</strong> Saves supply data to browser storage for Step 2. Use <strong>Capture &amp; Open Sprinkler</strong> for one-click handoff.</li>
           <li><strong>Multi-outlet pitot:</strong> Measure each open butt (or use the rough multiplier). Pumper 4–4½″ options use Table 4.8.2-style C ≈ 0.90.</li>
-          <li><strong>Pitot 10–30 psi:</strong> Preferred band (NFPA 291 4.6.6) — out-of-band readings warn on the checklist.</li>
+          <li><strong>Pitot 10–30 psi:</strong> Preferred band (NFPA 291 4.6.6) — out-of-band readings show a warning.</li>
           <li><strong>Capacity rounding &amp; Class AA–C:</strong> Rated capacity rounded (50 gpm &lt;1000, 100 gpm ≥1000); class AA ≥1500, A 1000–1499, B 500–999, C &lt;500 gpm.</li>
           <li><strong>Save report:</strong> Downloads a standalone HTML report file to your computer.</li>
           <li><strong>Print report:</strong> Browser print / PDF of the on-screen report package.</li>
@@ -1185,7 +1167,7 @@ footer a { color: var(--teal); font-weight: 700; }
         <ul>
           <li><strong>Design water supply for a building:</strong> Purpose = suppression supply → capture → Sprinkler Estimator demand + duration → pump/tank.</li>
           <li><strong>Hydrant capacity marking / ISO-style flow:</strong> Purpose = fire flow → review rated capacity at rating residual and drop %.</li>
-          <li><strong>Weak main / small drop:</strong> Open more outlets or hydrants until ≥25% drop (or document total demand flowed).</li>
+          <li><strong>Weak main / small drop:</strong> Open more outlets or hydrants until ≥10% drop.</li>
         </ul>
       </div>
     </div>
@@ -1197,20 +1179,20 @@ footer a { color: var(--teal); font-weight: 700; }
 (function () {
   "use strict";
 
-  var APP_VERSION = "2.4.3";
+  var APP_VERSION = "2.4.4";
   var SUPPLY_EXPONENT = 1.85;
   /** NFPA 291 available-flow exponent: Q_R = Q_F x ((Ps - Pr_rating) / (Ps - Pr))^0.54 */
   var CAPACITY_EXPONENT = 0.54;
   var CAPACITY_LABEL = "NFPA 291, exponent " + CAPACITY_EXPONENT;
   var FIRE_FLOW_REF = 20;
   var GAUGE_CAL_MONTHS = 12;
-  var MIN_DROP_PCT = 25;
+  var MIN_DROP_PCT = 10;
   var PITOT_MIN_PSI = 10;
   var PITOT_MAX_PSI = 30;
   var STORAGE_KEY = "flow-test-report:v1";
   var FLOW_TEST_HANDOFF_KEY = "fireToolshed.flowTestHandoff.v1";
 
-  /** Print attachments (kept out of localStorage to avoid quota blowups). */
+  /** Print attachments (kept in IndexedDB; too large for localStorage). */
   var siteMapAttach = null; // { name, dataUrl, mime }
   var photoAttach = []; // [{ id, name, dataUrl, caption }]
   var photoIdSeq = 1;
@@ -1227,17 +1209,6 @@ footer a { color: var(--teal); font-weight: 700; }
     pumper4: { c: 0.9, label: "Pumper outlet 4 in (Table 4.8.2-style, C≈0.90)", defaultDia: 4.0 },
     custom: { c: null, label: "Custom coefficient", defaultDia: 2.5 },
   };
-
-  var PROC_KEYS = [
-    "airBled",
-    "openedOneAtATime",
-    "debrisCleared",
-    "simultaneousRead",
-    "shutdownSlow",
-    "valveWideOpen",
-    "pitotPosition",
-    "radiosUsed",
-  ];
 
   var state = {
     projectName: "",
@@ -1268,16 +1239,7 @@ footer a { color: var(--teal); font-weight: 700; }
     outletCount: 1,
     outlets: [{ pitotPsi: 15, diameterIn: 2.5, outletType: "rounded", c: 0.9, label: "Outlet 1" }],
     monsterPitot: false,
-    procedure: {
-      airBled: false,
-      openedOneAtATime: false,
-      debrisCleared: false,
-      simultaneousRead: false,
-      shutdownSlow: false,
-      valveWideOpen: false,
-      pitotPosition: false,
-      radiosUsed: false,
-    },
+    flowSource: "entered",
     mainSizeIn: "",
     airTempF: "",
     weather: "",
@@ -1404,6 +1366,7 @@ footer a { color: var(--teal); font-weight: 700; }
   }
 
   function readForm() {
+    if ($("flowSource")) state.flowSource = $("flowSource").value;
     state.projectName = $("projectName").value.trim();
     state.address = $("address").value.trim();
     state.testTime = $("testTime").value;
@@ -1445,11 +1408,6 @@ footer a { color: var(--teal); font-weight: 700; }
     state.multiOutletMode = !!($("multiOutletMode") && $("multiOutletMode").checked);
     state.outletCount = Math.min(4, Math.max(1, round0(num($("outletCount") && $("outletCount").value, 1))));
     readOutletRowsFromDom();
-
-    PROC_KEYS.forEach(function (k) {
-      var el = document.querySelector('[data-proc="' + k + '"]');
-      state.procedure[k] = el ? !!el.checked : !!state.procedure[k];
-    });
 
     state.mainSizeIn = ($("mainSizeIn") && $("mainSizeIn").value.trim()) || "";
     state.airTempF = ($("airTempF") && $("airTempF").value) || "";
@@ -1496,11 +1454,6 @@ footer a { color: var(--teal); font-weight: 700; }
     $("extraHydrants").value = String(state.extraHydrants);
     $("monsterPitot").checked = state.monsterPitot;
     applyOutletCoefficientFromType(false);
-
-    PROC_KEYS.forEach(function (k) {
-      var el = document.querySelector('[data-proc="' + k + '"]');
-      if (el) el.checked = !!(state.procedure && state.procedure[k]);
-    });
 
     if ($("mainSizeIn")) $("mainSizeIn").value = state.mainSizeIn || "";
     if ($("airTempF")) $("airTempF").value = state.airTempF || "";
@@ -1639,7 +1592,7 @@ footer a { color: var(--teal); font-weight: 700; }
       });
     }
 
-    // 25% pressure drop (NFPA 291 4.3.6)
+    // 10% pressure drop (NFPA 291-2022 4.4.6)
     var dropPct = c.valid && c.staticPressure > 0 ? (c.pressureDrop / c.staticPressure) * 100 : 0;
     if (!c.valid) {
       items.push({
@@ -1835,40 +1788,6 @@ footer a { color: var(--teal); font-weight: 700; }
       detail: band.message,
     });
 
-    // Procedure checklist
-    var procMissing = PROC_KEYS.filter(function (k) {
-      return !(state.procedure && state.procedure[k]);
-    });
-    // radios optional if single flow hydrant / single crew — still count as warn if multi and unchecked
-    var procCritical = PROC_KEYS.filter(function (k) {
-      return k !== "radiosUsed";
-    });
-    var criticalMissing = procCritical.filter(function (k) {
-      return !(state.procedure && state.procedure[k]);
-    });
-    if (criticalMissing.length === 0) {
-      items.push({
-        id: "procedure",
-        status: state.procedure.radiosUsed || state.numFlowHydrants <= 1 ? "pass" : "warn",
-        title: "Field procedure checklist (4.5 / 4.6)",
-        detail:
-          criticalMissing.length === 0
-            ? state.procedure.radiosUsed || state.numFlowHydrants <= 1
-              ? "Core procedure steps marked complete."
-              : "Core steps complete — consider radios for multi-hydrant crews (4.4.3)."
-            : "",
-      });
-    } else {
-      items.push({
-        id: "procedure",
-        status: "warn",
-        title: "Field procedure checklist incomplete (4.5 / 4.6)",
-        detail:
-          criticalMissing.length +
-          " core step(s) unchecked. Complete the procedure checklist before finalizing the report.",
-      });
-    }
-
     // Ordinary demand
     if (state.ordinaryDemandConfirmed) {
       items.push({
@@ -1888,6 +1807,8 @@ footer a { color: var(--teal); font-weight: 700; }
           "Check “ordinary demand confirmed” on the data sheet, or document unusual system uses.",
       });
     }
+
+    items = items.filter(function (it) { return it.id === "basics" || it.id === "drop"; });
 
     return {
       items: items,
@@ -2458,6 +2379,37 @@ footer a { color: var(--teal); font-weight: 700; }
     renderPrintAttachments();
   }
 
+  function attachStore(mode, run) {
+    try {
+      var open = indexedDB.open("flow-test-report", 1);
+      open.onupgradeneeded = function () { open.result.createObjectStore("attach"); };
+      open.onsuccess = function () {
+        var db = open.result;
+        var tx = db.transaction("attach", mode);
+        run(tx.objectStore("attach"));
+        tx.oncomplete = tx.onabort = function () { db.close(); };
+      };
+    } catch (e) { /* storage unavailable: attachments last for this visit only */ }
+  }
+
+  function saveAttachments() {
+    attachStore("readwrite", function (st) { st.put({ siteMap: siteMapAttach, photos: photoAttach }, "current"); });
+  }
+
+  function restoreAttachments() {
+    attachStore("readonly", function (st) {
+      var req = st.get("current");
+      req.onsuccess = function () {
+        var v = req.result;
+        if (!v || siteMapAttach || photoAttach.length) return;
+        siteMapAttach = v.siteMap || null;
+        photoAttach = v.photos || [];
+        photoAttach.forEach(function (p) { photoIdSeq = Math.max(photoIdSeq, p.id + 1); });
+        renderAttachmentUi();
+      };
+    });
+  }
+
   function renderPrintAttachments() {
     var host = $("printAttachments");
     if (!host) return;
@@ -2538,6 +2490,7 @@ footer a { color: var(--teal); font-weight: 700; }
       .then(function (att) {
         siteMapAttach = att;
         renderAttachmentUi();
+        saveAttachments();
         toast("Site map ready for print");
       })
       .catch(function (err) {
@@ -2570,6 +2523,7 @@ footer a { color: var(--teal); font-weight: 700; }
       }
       photoAttach = photoAttach.concat(added);
       renderAttachmentUi();
+      saveAttachments();
       toast("Added " + added.length + " photo" + (added.length === 1 ? "" : "s"));
     });
   }
@@ -2579,6 +2533,7 @@ footer a { color: var(--teal); font-weight: 700; }
     var inp = $("siteMapFile");
     if (inp) inp.value = "";
     renderAttachmentUi();
+    saveAttachments();
   }
 
   function clearPhotos() {
@@ -2586,6 +2541,7 @@ footer a { color: var(--teal); font-weight: 700; }
     var inp = $("photoFiles");
     if (inp) inp.value = "";
     renderAttachmentUi();
+    saveAttachments();
   }
 
   function bindAttachmentControls() {
@@ -2617,6 +2573,7 @@ footer a { color: var(--teal); font-weight: 700; }
       if (rid) {
         var id = Number(rid);
         photoAttach = photoAttach.filter(function (p) { return p.id !== id; });
+        saveAttachments();
         renderAttachmentUi();
       }
     });
@@ -2630,6 +2587,7 @@ footer a { color: var(--teal); font-weight: 700; }
         if (p.id === id) p.caption = t.value || "";
       });
       renderPrintAttachments();
+      saveAttachments();
     });
   }
 
@@ -2643,7 +2601,19 @@ footer a { color: var(--teal); font-weight: 700; }
     }
   }
 
+  function applyFlowSource() {
+    var pitot = state.flowSource === "pitot";
+    if ($("flowSource")) $("flowSource").value = pitot ? "pitot" : "entered";
+    $("pitotPanel").hidden = !pitot;
+    $("flowAtResidual").readOnly = pitot;
+    if (pitot) {
+      state.flowAtResidual = calculatePitotGpm();
+      $("flowAtResidual").value = state.flowAtResidual;
+    }
+  }
+
   function render() {
+    applyFlowSource();
     applyPurposeLabels();
     var c = calc();
     var nfpa = evaluateNfpa291(c);
@@ -2688,7 +2658,7 @@ footer a { color: var(--teal); font-weight: 700; }
     } else if (!nfpa.allHardPass) {
       note.className = "callout warn";
       note.textContent =
-        "Valid readings, but one or more NFPA 291 recommended checks failed (pressure drop and/or gauge calibration). Review the checklist before capturing.";
+        "Pressure drop is " + round1(c.dropPct) + "% of static, under the " + MIN_DROP_PCT + "% NFPA 291 calls for. Flow more water if possible.";
     } else {
       note.className = "callout ok";
       var purposeTxt =
@@ -2811,7 +2781,6 @@ footer a { color: var(--teal); font-weight: 700; }
       multiOutletMode: !!state.multiOutletMode,
       outletCount: state.multiOutletMode ? state.outletCount : 1 + state.extraHydrants,
       outlets: state.multiOutletMode ? (state.outlets || []).slice() : null,
-      procedure: Object.assign({}, state.procedure),
       mainSizeIn: state.mainSizeIn || "",
       weather: state.weather || "",
       ordinaryDemandConfirmed: !!state.ordinaryDemandConfirmed,
@@ -2902,18 +2871,6 @@ footer a { color: var(--teal); font-weight: 700; }
         });
         if (parsed.gaugeHydrant && !parsed.residualHydrant) {
           state.residualHydrant = parsed.gaugeHydrant;
-        }
-        if (!state.procedure || typeof state.procedure !== "object") {
-          state.procedure = {
-            airBled: false,
-            openedOneAtATime: false,
-            debrisCleared: false,
-            simultaneousRead: false,
-            shutdownSlow: false,
-            valveWideOpen: false,
-            pitotPosition: false,
-            radiosUsed: false,
-          };
         }
         if (!Array.isArray(state.flowHydrants)) state.flowHydrants = [""];
         if (!state.outletType) {
@@ -3117,11 +3074,15 @@ footer a { color: var(--teal); font-weight: 700; }
     $("btnReset").addEventListener("click", function () {
       if (!confirm("Reset flow test fields to defaults?")) return;
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
-      location.reload();
+      siteMapAttach = null;
+      photoAttach = [];
+      saveAttachments();
+      setTimeout(function () { location.reload(); }, 200);
     });
 
     bindAttachmentControls();
     renderAttachmentUi();
+    restoreAttachments();
     render();
   }
 
@@ -3149,6 +3110,20 @@ footer a { color: var(--teal); font-weight: 700; }
       URL.revokeObjectURL(a.href);
       a.remove();
     }, 500);
+  }
+
+  /** Site map and field photos embedded in the saved HTML report (each starts a new printed page). */
+  function attachmentsReportHtml() {
+    function figure(title, src, caption) {
+      return "<div style='break-before:page;page-break-before:always'><h2>" + title + "</h2>" +
+        "<img src='" + escapeHtml(src) + "' alt='" + title + "' style='display:block;max-width:100%;max-height:8.5in;margin:0 auto'>" +
+        (caption ? "<p class='muted'>" + escapeHtml(caption).replace(/'/g, "&#39;") + "</p>" : "") + "</div>";
+    }
+    var out = siteMapAttach && siteMapAttach.dataUrl ? figure("Site map", siteMapAttach.dataUrl, "") : "";
+    photoAttach.forEach(function (p, i) {
+      out += figure("Field photo " + (i + 1), p.dataUrl, (p.caption || "").trim() || p.name || "");
+    });
+    return out;
   }
 
   function saveReportFile() {
@@ -3193,7 +3168,7 @@ footer a { color: var(--teal); font-weight: 700; }
       "<h1>Hydrant Flow Test Report</h1>" +
       "<p class='muted'>Flow Test Report v" +
       APP_VERSION +
-      " · Code basis: NFPA 291-2022 (recommended practice, not code-referenced) · Generated " +
+      " · Code basis: NFPA 291 · Generated " +
       new Date().toLocaleString() +
       "</p>" +
       "<p><b>Project:</b> " +
@@ -3213,18 +3188,12 @@ footer a { color: var(--teal); font-weight: 700; }
           : "Fire suppression system water supply"
       ) +
       "</p>" +
-      "<h2>Hydrant layout</h2><p>Residual (R): " +
-      escapeHtml(state.residualHydrant || "—") +
-      " · Flow hydrants: " +
-      escapeHtml((state.flowHydrants || []).join(", ") || "none / single-hydrant") +
-      "<br>" +
-      escapeHtml(state.layoutNotes || "") +
-      "</p>" +
       "<h2>Test results</h2><table><thead><tr><th>Point</th><th>Pressure</th><th>Flow</th></tr></thead><tbody>" +
       tableRows +
       "</tbody></table>" +
       "<p class='muted'>Preliminary field documentation only. Not a substitute for stamped hydraulics or AHJ approval. System demand is calculated in the Sprinkler System Estimator.</p>" +
-      "<aside class='noprint' style='text-align:center;padding:12px'><a href='../water-supply-review/'>Open the related technical review →</a></aside></body></html>";
+      attachmentsReportHtml() +
+      "</body></html>";
     downloadFile(name + "_flow-test-report.html", html);
     // Also save JSON project snapshot
     downloadFile(
@@ -3241,6 +3210,5 @@ footer a { color: var(--teal); font-weight: 700; }
     init();
   }
 })();
-  </script>
-<aside class="noprint" style="text-align:center;padding:12px"><a href="../water-supply-review/">Open the related technical review →</a></aside></body>
+  </script></body>
 </html>

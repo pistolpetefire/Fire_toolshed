@@ -59,7 +59,7 @@ test('app: SEA ATCT screen shows 3520 gpm and the result row is labeled NFPA 291
     const html = await dom(`${s.base}/flow-test-report/`)
     assert.equal(el(html, 'mFireFlow20').trim(), '3520 gpm')
     assert.ok(text(html).includes(`Avail. flow @ 20 psi (${LABEL})`), 'result table row label')
-    assert.match(text(html), /Version 2\.4\.3/)
+    assert.match(text(html), /Version 2\.4\.4/)
   } finally { await s.close() }
 })
 
@@ -107,22 +107,22 @@ test('source: the page script parses, so the saved-report link cannot leave resu
   assert.ok(start > 0 && end > start, 'inline app script')
   const body = src.slice(start + '<script>\n'.length, end)
   assert.doesNotThrow(() => new Function(body), 'inline script is valid JavaScript')
-  assert.match(body, /class='noprint' style='text-align:center;padding:12px'><a href='..\/water-supply-review\/'>/)
+  assert.doesNotMatch(body, /water-supply-review/) // saved reports go to clients: no site link
   assert.doesNotMatch(body, /<aside class="noprint"/)
 })
 
-test('source: version 2.4.3 is on the page and in the changelog; AI&P is not copied into the select', () => {
+test('source: version 2.4.4 is on the page and in the changelog; AI&P is not copied into the select', () => {
   const src = readFileSync(join(ROOT, 'flow-test-report/index.html'), 'utf8')
-  assert.match(src, /APP_VERSION = "2\.4\.3"/)
-  assert.match(src, /id="appVersion">Version 2\.4\.3</)
-  assert.match(src, /id="footerVersion">2\.4\.3</)
+  assert.match(src, /APP_VERSION = "2\.4\.4"/)
+  assert.match(src, /id="appVersion">Version 2\.4\.4</)
+  assert.match(src, /id="footerVersion">2\.4\.4</)
   assert.doesNotMatch(src, /<option value="aip"/)
   const log = readFileSync(join(ROOT, 'flow-test-report/CHANGELOG.md'), 'utf8')
-  assert.match(log, /\*\*2\.4\.3\.\*\*/)
+  assert.match(log, /\*\*2\.4\.4\.\*\*/)
   assert.match(log, /AI&P \+ Benham/)
   const head = src.slice(0, src.indexOf('</head>'))
-  assert.match(head, /shared\/verify-tab\.js\?v=2\.4\.3/)
-  assert.match(head, /assets\/verify-cases\.js\?v=2\.4\.3/)
+  assert.match(head, /shared\/verify-tab\.js\?v=2\.4\.4/)
+  assert.match(head, /assets\/verify-cases\.js\?v=2\.4\.4/)
   assert.equal((readFileSync(join(ROOT, 'flow-test-report/assets/verify-cases.js'), 'utf8').match(/"label":/g) || []).length, 13)
 })
 

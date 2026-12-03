@@ -47,7 +47,7 @@
       "</style></head><body>" +
       logoHtml() +
       "<h1>" + title + "</h1>" +
-      "<p style='color:#64748b;font-size:0.85rem'>Fire Toolshed · " + new Date().toLocaleDateString() + "</p>" +
+      "<p style='color:#64748b;font-size:0.85rem'>" + new Date().toLocaleDateString() + "</p>" +
       bodyHtml +
       "</body></html>"
     );

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8"><script src="../shared/print-clean.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1d4e89">
   <meta name="description" content="Size a private hydrant loop from a flow test, or check a fire pump and tank feeding the loop: NFPA 24 Hazen-Williams, supply main, riser lead-ins with backflow loss, and a one-segment-out case.">
@@ -35,7 +35,7 @@
   <section class="metrics" aria-label="Results">
     <div class="metric"><div class="label" id="lblQr">Available flow at 20 psi</div><div class="value" id="mQr">—</div></div>
     <div class="metric"><div class="label">Demand (hydrants flowing)</div><div class="value" id="mDemand">—</div></div>
-    <div class="metric"><div class="label">Test drop</div><div class="value" id="mDropPct">—</div><div class="sub" id="mDropNote">Warns under 10% (Flow Test Report: 25%)</div></div>
+    <div class="metric"><div class="label">Test drop</div><div class="value" id="mDropPct">—</div><div class="sub" id="mDropNote">Warns under 10% (same as Flow Test Report)</div></div>
     <div class="metric metric-wide"><div class="label">Smallest passing size</div><div class="value" id="mSmallest">—</div></div>
     <div class="metric"><div class="label">Max working pressure</div><div class="value" id="mWork">—</div></div>
   </section>
@@ -114,7 +114,7 @@
           <label>Test-drop warning below (% of static)<input id="dropMin" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
         </div>
         <p class="hint">Elevations default to 0 (level). Elevation head is 0.433 psi per ft.</p>
-        <p class="hint" id="dropHint">A flow test whose pressure drop is under the warning threshold gives an unreliable extrapolation. This tool defaults to 10% (its spec); the Flow Test Report app uses 25%. Enter 25 to match it, or leave the default of 10.</p>
+        <p class="hint" id="dropHint">A flow test whose pressure drop is under the warning threshold gives an unreliable extrapolation. The default is 10%, the same as the Flow Test Report app.</p>
       </section>
 
       <section class="panel mode-pump hidden">

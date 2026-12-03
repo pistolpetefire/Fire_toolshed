@@ -89,3 +89,6 @@ table.data th { background: var(--paper); }
   .print-only { display: block; }
   body { background: #fff; }
 }
+
+/* A closed help window must not stay over the page and block every button. */
+.modal[hidden] { display: none !important; }

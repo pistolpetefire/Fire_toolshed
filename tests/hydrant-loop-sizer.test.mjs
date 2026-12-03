@@ -321,12 +321,12 @@ test('engine v1.0.1: test-drop warning threshold defaults to 10%, is adjustable,
   const lowDrop = { ...SEA, nHyd: 1, qreq: 1250, ps: 70, pr: 66 } // 5.7% drop
   const ids = (o) => E.evaluate({ ...lowDrop, ...o }).warnings.filter((x) => x.id === 'drop')
   assert.equal(ids({}).length, 1)
-  assert.match(ids({})[0].text, /under the 10% warning threshold/); assert.match(ids({})[0].text, /Flow Test Report uses 25%/)
+  assert.match(ids({})[0].text, /under the 10% warning threshold/); assert.match(ids({})[0].text, /same as the Flow Test Report app/)
   assert.equal(E.evaluate(lowDrop).input.dropMin, 10)
   assert.equal(ids({ dropMin: 5 }).length, 0)
   assert.equal(ids({ dropMin: 25 }).length, 1); assert.match(ids({ dropMin: 25 })[0].text, /under the 25% warning threshold/)
   assert.equal(ids({ dropMin: null }).length, 1); assert.match(ids({ dropMin: '' })[0].text, /10% warning threshold/)
-  // SEA test drop is 10.4%: under 25% warns, at the default does not
+  // SEA test drop is 10.4%: a 25% threshold warns, at the default does not
   assert.equal(E.evaluate({ ...SEA, dropMin: 25 }).warnings.filter((x) => x.id === 'drop').length, 1)
   assert.equal(E.evaluate(SEA).warnings.filter((x) => x.id === 'drop').length, 0)
 })
@@ -412,11 +412,11 @@ test('page v1.0.1: printout labels a default arm size and a missing arm length "
 test('page v1.0.1: test-drop threshold is shown on screen with the Flow Test Report note, is adjustable, and prints', async () => {
   const html = await page('/hydrant-loop-sizer/?example=sea')
   assert.match(html, /id="dropMin"[^>]*>/)
-  assert.match(html, /id="mDropNote">Warns under 10% \(Flow Test Report: 25%\)</)
-  assert.match(text(html), /This tool defaults to 10% \(its spec\); the Flow Test Report app uses 25%/)
-  assert.match(text(html), /Test-drop warning threshold 10% of static \(default 10%, this tool's spec; Flow Test Report uses 25%\)/)
+  assert.match(html, /id="mDropNote">Warns under 10% \(Flow Test Report: 10%\)</)
+  assert.match(text(html), /The default is 10%, the same as the Flow Test Report app/)
+  assert.match(text(html), /Test-drop warning threshold 10% of static \(default 10%, this tool's spec; Flow Test Report uses 10%\)/)
   const h25 = await page(stateUrl({ ...SEA, dropMin: 25 }))
-  assert.match(h25, /id="mDropNote">Warns under 25% \(Flow Test Report: 25%\)</)
+  assert.match(h25, /id="mDropNote">Warns under 25% \(Flow Test Report: 10%\)</)
   assert.match(text(h25), /under the 25% warning threshold/)
 })
 
