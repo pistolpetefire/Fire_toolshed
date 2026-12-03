@@ -189,6 +189,10 @@ function matchProduct(w,row) {
   if(keyText(row.productNumber)&&keyText(row.manufacturer))return {id:'',method:hits.length?'Product number matches multiple revisions — confirm':'Product number not found — confirm',suggestions:hits.map(p=>({id:p.id,name:p.name}))};
   hits=w.products.filter(p=>keyText(row.product)&&keyText(row.manufacturer)&&keyText(p.name)===keyText(row.product)&&keyText(p.manufacturer)===keyText(row.manufacturer));
   if(hits.length===1)return {id:hits[0].id,method:'Exact manufacturer + product name',suggestions:[]};
+  if(!keyText(row.manufacturer)&&keyText(row.product)){ // client form rows added by hand carry no manufacturer
+    hits=w.products.filter(p=>keyText(p.name)===keyText(row.product)&&keyText(p.productNumber)===keyText(row.productNumber));
+    if(hits.length===1)return {id:hits[0].id,method:'Exact product name + product number',suggestions:[]};
+  }
   const words=norm(row.product).split(/\W+/).filter(x=>x.length>2);const suggestions=w.products.map(p=>({id:p.id,name:p.name,score:words.filter(x=>norm(p.name).includes(x)).length})).filter(p=>p.score).sort((a,b)=>b.score-a.score).slice(0,5);
   return {id:'',method:'Confirm a material match',suggestions};
 }

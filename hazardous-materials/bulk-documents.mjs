@@ -1,6 +1,6 @@
 import {casReference} from './cas-cache.mjs?v=20261130i';
 import {Unzip,UnzipInflate,zipSync,strToU8} from './vendor/fflate.mjs?v=20261130i';
-import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261130i';
+import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261203c';
 export const MAX_PDF_BYTES=100*1024*1024;
 export const MAX_ZIP_EXPANSION=1024*1024*1024;
 let pdfLibrary;
