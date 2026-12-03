@@ -45,7 +45,7 @@ test('acetone: flammable liquid Class IB from flash point and boiling point, wit
   assert.equal(h.category, 'Physical');
   assert.match(h.sdsEvidence, /Section 2 \(p\.1\).*H225/);
   assert.match(h.sdsEvidence, /Section 9 \(p\.2\)/);
-  assert.ok(r.hazards.some(x => x.type === 'Other health hazard' && /H319/.test(x.classification)));
+  assert.ok(!r.hazards.some(x => x.category === 'Health'), 'eye irritation is not an IBC health hazard');
   assert.equal(r.components, 'Acetone (CAS 67-64-1) >99%');
   assert.equal(r.physicalState, 'Liquid');
   assert.match(r.generalNotes, /UN1090/);
@@ -162,7 +162,7 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
 {
   const {readSds} = await import('./sds-reader.mjs');
   const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203k');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203m');
   const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
   const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
   if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));
@@ -173,3 +173,12 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
   if (!threw || reviewQueue(w).length !== 1 || reviewQueue(next).length !== 0 || next.products[0].reviewedBy !== 'Kev') throw Error('review decision');
   console.log('ok ingredient hazard queue and decision');
 }
+
+test('health hazards are only corrosive, toxic and highly toxic; H302 goes to a person', () => {
+  const sheet = (hz, tox = '') => readSds([{number: 1, text: 'SECTION 1: Identification\nProduct name: X\nSECTION 2: Hazard(s) identification\n' + hz + '\nSECTION 3: Composition\nWater 7732-18-5 100%\nSECTION 9: Physical and chemical properties\nPhysical state: Liquid\nAppearance and odour: clear colourless liquid with a mild characteristic odour. pH is not determined. Boiling point is not determined. Vapour pressure is not determined. Relative density is about one. Soluble in water in all proportions.\nSECTION 11: Toxicological information\n' + tox + '\nSECTION 12: Ecological information\nNone known for this product at all.'}]);
+  const carc = sheet('H350 May cause cancer.\nH360 May damage fertility.');
+  assert.deepEqual(carc.hazards.map(h => h.type), ['No applicable code hazard identified']);
+  const harm = sheet('H302 Harmful if swallowed.', 'Oral LD50 rat: 1200 mg/kg');
+  assert.ok(harm.hazards.some(h => h.type === 'Toxic' && h.confirm));
+  assert.match(harm.questions.join(' '), /H302.*1200 mg\/kg/);
+});

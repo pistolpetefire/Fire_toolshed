@@ -1,9 +1,9 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203k';
-import {readSds} from './sds-reader.mjs?v=20261203k';
+import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203m';
+import {readSds} from './sds-reader.mjs?v=20261203m';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261203k';
+import {checkCas} from './cas-check.mjs?v=20261203m';
 
 const copy = x => structuredClone(x);
 
@@ -57,7 +57,7 @@ export async function autoRead(w, getPages, table) {
 /** Materials a person still has to decide: anything with an open question, or read with no hazard result. */
 export const reviewQueue = w => w.products.filter(p => p.questions?.length || (!p.hazards?.length && p.identityStatus === 'Confirmed'));
 
-/** Record a person's decision. 'accept' keeps the proposed hazards; 'sds' drops the ones added from the CAS list; 'none' records that there is no code hazard. */
+/** Record a person's decision. 'accept' keeps the proposed hazards; 'sds' drops the proposed extras (CAS list hits, H302); 'none' records that there is no code hazard. */
 export function decideReview(w, id, decision, reviewer) {
   const who = String(reviewer ?? '').trim();
   if (!who) throw Error('Enter your name as reviewer first.');
@@ -67,7 +67,7 @@ export function decideReview(w, id, decision, reviewer) {
   const open = p.questions || [], before = p.hazards;
   if (decision === 'none') p.hazards = [{type: 'No applicable code hazard identified', classification: 'Not applicable', category: 'Not applicable', sdsEvidence: 'Determined by ' + who + ' after checking the SDS.', codeReference: before[0]?.codeReference || 'IBC/IFC', rationale: 'Reviewer determination.', databaseChecks: []}];
   else if (decision === 'sds') {
-    p.hazards = p.hazards.filter(h => !h.fromCasTable);
+    p.hazards = p.hazards.filter(h => !h.fromCasTable && !h.confirm);
     if (!p.hazards.length && p.sdsNone) p.hazards = [p.sdsNone];
     if (!p.hazards.length) throw Error('The SDS gave no hazard result. Choose Accept proposed or No code hazard.');
   }

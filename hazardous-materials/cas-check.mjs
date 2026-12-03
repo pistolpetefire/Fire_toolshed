@@ -1,12 +1,10 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H} from './sds-reader.mjs?v=20261203k';
+import {H} from './sds-reader.mjs?v=20261203m';
 
-// Not code hazards here: irritants, sensitizers, serious eye damage, pressurised-container wording.
-const SKIP = new Set(['H229', 'H315', 'H317', 'H318', 'H319', 'H320', 'H334', 'H335']);
-const HEALTH_OTHER = /^H(302|304|312|332|336|340|341|350|351|360|361|362|370|371|372|373)$/;
-const entry = c => SKIP.has(c) ? null : H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : HEALTH_OTHER.test(c) ? {type: 'Other health hazard', cls: c, category: 'Health'} : null;
+// Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
+const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
 const NONE = 'No applicable code hazard identified';
 const FIRE = /flammable|combustible/i;
 
@@ -22,7 +20,7 @@ export function checkCas(p, table) {
     const codes = (table.codes[cas] || '').split(' ').filter(c => entry(c));
     const fresh = codes.filter(c => {
       const e = entry(c);
-      return !p.hazards.some(h => !h.fromCasTable && (e.type === 'Other health hazard' ? h.classification.includes(c) : h.type === e.type || (FIRE.test(e.type) && FIRE.test(h.type))));
+      return !p.hazards.some(h => !h.fromCasTable && (h.type === e.type || (FIRE.test(e.type) && FIRE.test(h.type))));
     });
     if (!fresh.length) continue;
     const part = parts.find(x => x.includes(cas)) || '';

@@ -89,9 +89,12 @@ export const H = {
   H290: ['Corrosive to metals', 'Category 1', 'Physical'],
   H300: ['Highly toxic', 'Acute oral Category 1 or 2', 'Health'], H310: ['Highly toxic', 'Acute dermal Category 1 or 2', 'Health'], H330: ['Highly toxic', 'Acute inhalation Category 1 or 2', 'Health'],
   H301: ['Toxic', 'Acute oral Category 3', 'Health'], H311: ['Toxic', 'Acute dermal Category 3', 'Health'], H331: ['Toxic', 'Acute inhalation Category 3', 'Health'],
-  H314: ['Corrosive', 'Skin corrosion Category 1', 'Health'], H318: ['Other health hazard', 'Serious eye damage Category 1', 'Health'],
+  H314: ['Corrosive', 'Skin corrosion Category 1', 'Health'],
+  // Listed under Toxic in 2024 IFC Table E104.2, but reaches past the 500 mg/kg limit of the Toxic definition, so a person confirms it.
+  H302: ['Toxic', 'Acute oral Category 4', 'Health'],
 };
-const OTHER_HEALTH = /^H(302|304|312|318|332|315|319|335|336|317|334|340|341|350|351|360|361|362|370|371|372|373)$/;
+// Health hazards are only those of IBC Table 307.1(2): corrosive, highly toxic and toxic. These statements are none of them.
+const NOT_LISTED = /^(?:H(?:303|304|305|312|313|315|316|317|318|319|320|332|333|334|335|336|340|341|350|351|360|361|362|370|371|372|373)|H4\d\d)$/;
 
 const num = s => Number(String(s).replace(/[−–]/g, '-'));
 const toF = (v, u) => (/c/i.test(u) ? v * 9 / 5 + 32 : v);
@@ -374,7 +377,9 @@ export function readSds(pages0, opts = {}) {
     if (/^H22[4-7]$/.test(c)) continue; // handled above
     const row = H[c];
     if (!row) continue;
-    const [type0, cls0, category] = row;
+    let [type0, cls0, category] = row;
+    // Table E104.2: inhalation Category 2 is Toxic, Category 1 is Highly toxic. Without a category it stays Highly toxic.
+    if (c === 'H330' && /inhal[^\n]{0,40}?category\s*2\b|H330[^\n]{0,30}?category\s*2\b/i.test(s2) && !/inhal[^\n]{0,40}?category\s*1\b/i.test(s2)) { type0 = 'Toxic'; cls0 = 'Acute inhalation Category 2'; }
     let type = type0, cls = cls0, why = 'Hazard recognised as ' + c + ' (' + type0 + ', ' + cls0 + ').';
     if (type === 'Oxidizer') {
       const cats = (s2.match(/oxidi[sz]ing (?:liquid|solid)s?[^\n]*/gi) || []).map(clean).slice(0, 3).join('; ');
@@ -394,14 +399,18 @@ export function readSds(pages0, opts = {}) {
     if (dup) { if (!dup.sdsEvidence.includes(c)) dup.sdsEvidence += ' ' + c + '.'; continue; }
     mk(type, cls, category, evidence([c]), why);
   }
-  const others = codes.filter(c => OTHER_HEALTH.test(c));
-  if (others.length) mk('Other health hazard', others.join(', '), 'Health', evidence(others), 'Irritant, sensitizer or chronic-effect statements. These are not tabulated for MAQ.');
+  if (codes.includes('H302') && !codes.some(c => c === 'H300' || c === 'H301')) {
+    const row = hazards.find(h => h.type === 'Toxic');
+    if (row && !codes.some(c => c === 'H311' || c === 'H331')) row.confirm = true;
+    const ld = String(S[11]?.text ?? '').split('\n').map(clean).filter(l => /LD\s*50/i.test(l) && /oral|mg\s*\/\s*kg/i.test(l)).slice(0, 4);
+    questions.push('H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less. ' + (ld.length ? 'Section 11 reads: ' + ld.join('; ') + '.' : 'No oral LD50 was read from Section 11.'));
+  }
 
   // "No hazard" is concluded only when Section 2 says so. Silence is a question, never a conclusion.
   if (!hazards.length && !sparse && !garbled && S[2]) {
     const sentence = s2.split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non-?hazardous|no hazards?\b|not a hazard/i.test(l));
     if (notHazard && !codes.length && sentence) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', where(2) + ': ' + sentence, 'Section 2 states the product is not classified as hazardous.');
-    else if (codes.length && codes.every(c => /^H4\d\d$/.test(c))) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', evidence(codes), 'Section 2 lists only environmental hazard statements (' + codes.join(', ') + '), which the IBC/IFC hazard categories do not tabulate.');
+    else if (codes.length && codes.every(c => NOT_LISTED.test(c))) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', evidence(codes), 'The statements read (' + codes.join(', ') + ') are not corrosive, toxic or highly toxic (IBC Table 307.1(2)) and are not a physical hazard.');
     else if (!codes.length) questions.push('No hazard statement, GHS class or hazard wording could be read from Section 2, and it does not say "not hazardous". Check the SDS by hand.');
   }
 
@@ -415,15 +424,15 @@ export function readSds(pages0, opts = {}) {
   if (!state && !isAerosol && fp && fp.f !== null && !hazards.some(h => /flammable|combustible/i.test(h.type))) questions.push('A flash point of ' + Math.round(fp.f) + ' °F was read but the physical state was not. If this is a liquid it has a flammable or combustible liquid class: confirm.');
   // Irritants and sensitizers are not code hazards, so the old-format and wording-only cautions do not hold such a sheet. Anything in the
   // hazard section that hints at more (or any other open question) still does.
-  const irritantOnly = codes.length && codes.every(c => /^H(315|317|319|320|334|335)$/.test(c)) && hazards.every(h => h.type === 'Other health hazard')
+  const irritantOnly = codes.length && codes.every(c => /^H(315|317|319|320|334|335)$/.test(c)) && hazards.every(h => h.type === 'No applicable code hazard identified')
     && !/\bfatal\b|\btoxic\b|poison|corrosi|\bburns?\b|cancer|carcinogen|mutagen|reproduct|damage|necrosis|\bfire\b|flammab|explos/i.test(s2);
   if (irritantOnly) for (let i = questions.length - 1; i >= 0; i--) if (/^Older \(pre-2012\) MSDS|standard hazard wording only/.test(questions[i])) questions.splice(i, 1);
   const comps = components(s3);
   // A code hazard named for an ingredient but not shown for the product turns on concentration, so a person decides it.
   if (!sparse && !garbled) {
     const mine = [...found.keys()];
-    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => (H[c] || (OTHER_HEALTH.test(c) && !/^H(315|317|318|319|334|335)$/.test(c))) && c !== 'H229' && c !== 'H318' && !mine.includes(c));
-    if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + (H[c]?.[0] || 'other health hazard').toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
+    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => H[c] && c !== 'H229' && !mine.includes(c));
+    if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + H[c][0].toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
   }
   const m = {
     components: comps.map(c => c.name + ' (CAS ' + c.cas + ')' + (c.conc ? ' ' + c.conc : '')).join('; '),

@@ -1,6 +1,6 @@
 // Writes the client-facing owner inventory workbook: a styled, locked form showing only what the client fills in or needs to identify.
 // IDs and reviewer fields stay in the file as hidden columns so a returned workbook still imports.
-import {OWNER_COLUMNS} from './bulk-core.mjs?v=20261203k';
+import {OWNER_COLUMNS} from './bulk-core.mjs?v=20261203m';
 
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const colLetter=n=>{let s='';do{s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)-1;}while(n>=0);return s;};
