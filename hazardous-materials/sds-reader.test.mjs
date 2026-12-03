@@ -157,3 +157,19 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
     if (dashCas(i) !== o) throw Error('dashCas ' + i + ' gave ' + dashCas(i));
   console.log('ok CAS with period');
 }
+
+// An ingredient hazard that the product does not show goes to a person; the decision is recorded.
+{
+  const {readSds} = await import('./sds-reader.mjs');
+  const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203i');
+  const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
+  const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
+  if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));
+  const w = freshWorkspace(), p = newProduct('MAT-1', 'X', []);
+  Object.assign(p, {identityStatus: 'Confirmed', hazards: r.hazards, questions: r.questions}); w.products.push(p);
+  let threw = false; try { decideReview(w, 'MAT-1', 'accept', ''); } catch { threw = true; }
+  const next = decideReview(w, 'MAT-1', 'accept', 'Kev');
+  if (!threw || reviewQueue(w).length !== 1 || reviewQueue(next).length !== 0 || next.products[0].reviewedBy !== 'Kev') throw Error('review decision');
+  console.log('ok ingredient hazard queue and decision');
+}

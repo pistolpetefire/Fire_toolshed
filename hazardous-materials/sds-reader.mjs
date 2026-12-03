@@ -419,6 +419,12 @@ export function readSds(pages0, opts = {}) {
     && !/\bfatal\b|\btoxic\b|poison|corrosi|\bburns?\b|cancer|carcinogen|mutagen|reproduct|damage|necrosis|\bfire\b|flammab|explos/i.test(s2);
   if (irritantOnly) for (let i = questions.length - 1; i >= 0; i--) if (/^Older \(pre-2012\) MSDS|standard hazard wording only/.test(questions[i])) questions.splice(i, 1);
   const comps = components(s3);
+  // A code hazard named for an ingredient but not shown for the product turns on concentration, so a person decides it.
+  if (!sparse && !garbled) {
+    const mine = [...found.keys()];
+    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => H[c] && c !== 'H229' && c !== 'H318' && !mine.includes(c));
+    if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + H[c][0].toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
+  }
   const m = {
     components: comps.map(c => c.name + ' (CAS ' + c.cas + ')' + (c.conc ? ' ' + c.conc : '')).join('; '),
     concentration: comps.filter(c => c.conc).map(c => c.conc).join('; '),

@@ -1,7 +1,7 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203h';
-import {readSds} from './sds-reader.mjs?v=20261203h';
+import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203i';
+import {readSds} from './sds-reader.mjs?v=20261203i';
 
 const copy = x => structuredClone(x);
 
@@ -46,6 +46,25 @@ export async function autoRead(w, getPages) {
     if (r.questions.length || !r.hazards.length) attention.push({material: p.name, why: r.questions[0] || 'no hazards found'});
   }
   return {read, attention, scanned};
+}
+
+/** Materials a person still has to decide: anything with an open question, or read with no hazard result. */
+export const reviewQueue = w => w.products.filter(p => p.questions?.length || (!p.hazards?.length && p.identityStatus === 'Confirmed'));
+
+/** Record a person's decision. 'accept' keeps the proposed hazards; 'none' records that there is no code hazard. */
+export function decideReview(w, id, decision, reviewer) {
+  const who = String(reviewer ?? '').trim();
+  if (!who) throw Error('Enter your name as reviewer first.');
+  const next = copy(w), p = next.products.find(x => x.id === id);
+  if (!p) throw Error('Unknown material.');
+  if (decision === 'accept' && !p.hazards.length) throw Error('There is no proposed hazard to accept.');
+  const open = p.questions || [], before = p.hazards;
+  if (decision === 'none') p.hazards = [{type: 'No applicable code hazard identified', classification: 'Not applicable', category: 'Not applicable', sdsEvidence: 'Determined by ' + who + ' after checking the SDS.', codeReference: before[0]?.codeReference || 'IBC/IFC', rationale: 'Reviewer determination.', databaseChecks: []}];
+  else if (decision !== 'accept') throw Error('Unknown decision.');
+  p.questions = []; p.reviewedBy = who; p.reviewedAt = new Date().toISOString();
+  touch(next, 'Review decision', {id, decision, reviewer: who, questions: open, replaced: decision === 'none' ? before : []});
+  validateWorkspace(next);
+  return next;
 }
 
 /** The one-step flow. Returns a summary; mutates a copy only, so a failure leaves the workspace untouched. */
