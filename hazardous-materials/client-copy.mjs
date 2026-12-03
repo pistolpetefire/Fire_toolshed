@@ -26,10 +26,11 @@ export function clientCopy(w) {
   const date = new Date().toISOString().slice(0, 10);
   const hazardText = p => p.hazards.map(h => h.type === 'No applicable code hazard identified' ? 'No code-classified hazard stated on the SDS' : h.type + (h.classification ? ' — ' + h.classification : '')).join('\n');
   const src = p => fileName((w.sources.find(s => s.id === p.sourceId) || {}).name);
+  const listed = included.some(p => p.hazards.some(h => h.fromCasTable));
   const rows = [
     ['SDS HAZARD SUMMARY'], [clean(w.project.name) || 'Project'],
-    ['Hazard classes below are taken from Section 2 and Section 9 of each manufacturer SDS. Reviewed by ' + reviewer + ', ' + date + '. Basis: ' + basisLabel(clean(w.project.basis)) + (w.project.edition ? ' ' + clean(w.project.edition) : '') + '.'],
-    ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'PHYSICAL STATE', 'COMPONENTS (CAS)', 'HAZARDS PER SDS', 'SDS FILE'],
+    ['Hazard classes below are taken from Section 2 and Section 9 of each manufacturer SDS' + (listed ? ', with ingredient hazards from the EU CLP Annex VI CAS list where shown' : '') + '. Reviewed by ' + reviewer + ', ' + date + '. Basis: ' + basisLabel(clean(w.project.basis)) + (w.project.edition ? ' ' + clean(w.project.edition) : '') + '.'],
+    ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'PHYSICAL STATE', 'COMPONENTS (CAS)', listed ? 'HAZARDS' : 'HAZARDS PER SDS', 'SDS FILE'],
     ...included.sort((a, b) => a.name.localeCompare(b.name)).map(p => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), stateOf(p.physicalState), clean(p.components), hazardText(p), src(p)]),
   ];
   const need = [
