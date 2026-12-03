@@ -162,7 +162,7 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
 {
   const {readSds} = await import('./sds-reader.mjs');
   const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203i');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203k');
   const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
   const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
   if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));

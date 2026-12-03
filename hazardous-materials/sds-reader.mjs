@@ -74,7 +74,7 @@ export function unreadableText(pages) {
 
 // ---- hazard statement table -------------------------------------------------------------------------------------------
 // family: how the app types it. Physical or Health follows the IFC grouping.
-const H = {
+export const H = {
   H200: ['Explosive', 'Unstable explosive', 'Physical'], H201: ['Explosive', 'Division 1.1', 'Physical'], H202: ['Explosive', 'Division 1.2', 'Physical'],
   H203: ['Explosive', 'Division 1.3', 'Physical'], H204: ['Explosive', 'Division 1.4', 'Physical'], H205: ['Explosive', 'Division 1.5', 'Physical'],
   H220: ['Flammable gas', 'Category 1', 'Physical'], H221: ['Flammable gas', 'Category 2', 'Physical'],
@@ -422,8 +422,8 @@ export function readSds(pages0, opts = {}) {
   // A code hazard named for an ingredient but not shown for the product turns on concentration, so a person decides it.
   if (!sparse && !garbled) {
     const mine = [...found.keys()];
-    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => H[c] && c !== 'H229' && c !== 'H318' && !mine.includes(c));
-    if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + H[c][0].toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
+    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => (H[c] || (OTHER_HEALTH.test(c) && !/^H(315|317|318|319|334|335)$/.test(c))) && c !== 'H229' && c !== 'H318' && !mine.includes(c));
+    if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + (H[c]?.[0] || 'other health hazard').toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
   }
   const m = {
     components: comps.map(c => c.name + ' (CAS ' + c.cas + ')' + (c.conc ? ' ' + c.conc : '')).join('; '),
