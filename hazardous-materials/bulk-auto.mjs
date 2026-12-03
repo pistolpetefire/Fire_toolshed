@@ -1,7 +1,9 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203c';
-import {readSds} from './sds-reader.mjs?v=20261203a';
+import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203m';
+import {readSds} from './sds-reader.mjs?v=20261203m';
+import {casTokens, validCas} from './cas.mjs?v=20261203h';
+import {checkCas} from './cas-check.mjs?v=20261203m';
 
 const copy = x => structuredClone(x);
 
@@ -21,36 +23,67 @@ export function confirmClean(w) {
 }
 
 /** Read every material that has readable text and no hazard record yet. */
-export async function autoRead(w, getPages) {
+export async function autoRead(w, getPages, table) {
   let read = 0;
   const attention = [];
+  const scanned = [];
   for (const p of w.products) {
     if (p.hazards.length || p.readingStatus === 'Needs OCR') { if (p.readingStatus === 'Needs OCR') attention.push({material: p.name, why: 'needs OCR'}); continue; }
     const src = w.sources.find(s => s.id === p.sourceId);
     if (!src) continue;
     const all = (await getPages(src)) || src.pages || [];
-    const pages = all.filter(pg => pg.number >= p.pageStart && pg.number <= p.pageEnd).map(pg => ({number: pg.number, text: pg.text}));
+    const mine = all.filter(pg => pg.number >= p.pageStart && pg.number <= p.pageEnd);
+    const pages = mine.map(pg => ({number: pg.number, text: pg.text}));
     if (!pages.length) { attention.push({material: p.name, why: 'page text not found; retry reading this source'}); continue; }
     const r = readSds(pages, {basis: w.project.basis, edition: w.project.edition});
     if (!r.readable) { p.readingStatus = 'Needs OCR'; attention.push({material: p.name, why: 'text not readable: OCR needed, or enter the hazards by hand'}); continue; }
     if (r.physicalState) p.physicalState = r.physicalState; // the reader's value is a clean Liquid / Solid / Gas / Aerosol; identity text can carry stray words
     for (const k of ['components', 'concentration', 'ph', 'incompatibilities', 'generalNotes', 'storageInformation']) if (r[k]) p[k] = r[k];
     if (!p.cas && r.casSection3.length) p.cas = r.casSection3.join('; ');
+    // Old layouts have no readable ingredient section: take every valid CAS on the sheet so the CAS list can still check them.
+    if (!p.cas && !r.casSection3.length) p.cas = casTokens(pages.map(x => x.text).join('\n')).filter(validCas).join('; ');
     p.hazards = r.hazards;
+    if (mine.some(pg => pg.ocr)) { scanned.push(p.name); for (const h of p.hazards) h.sdsEvidence += ' [Read from a scanned page; compare with the original.]'; }
     p.questions = r.questions;
     p.reviewedBy = ''; p.reviewedAt = '';
     read++;
     if (r.questions.length || !r.hazards.length) attention.push({material: p.name, why: r.questions[0] || 'no hazards found'});
   }
-  return {read, attention};
+  const hits = [];
+  if (table) for (const p of w.products) if (checkCas(p, table)) { hits.push(p.name); if (!attention.some(a => a.material === p.name)) attention.push({material: p.name, why: p.questions.at(-1)}); }
+  return {read, attention, scanned, hits};
+}
+
+/** Materials a person still has to decide: anything with an open question, or read with no hazard result. */
+export const reviewQueue = w => w.products.filter(p => p.questions?.length || (!p.hazards?.length && p.identityStatus === 'Confirmed'));
+
+/** Record a person's decision. 'accept' keeps the proposed hazards; 'sds' drops the proposed extras (CAS list hits, H302); 'none' records that there is no code hazard. */
+export function decideReview(w, id, decision, reviewer) {
+  const who = String(reviewer ?? '').trim();
+  if (!who) throw Error('Enter your name as reviewer first.');
+  const next = copy(w), p = next.products.find(x => x.id === id);
+  if (!p) throw Error('Unknown material.');
+  if (decision === 'accept' && !p.hazards.length) throw Error('There is no proposed hazard to accept.');
+  const open = p.questions || [], before = p.hazards;
+  if (decision === 'none') p.hazards = [{type: 'No applicable code hazard identified', classification: 'Not applicable', category: 'Not applicable', sdsEvidence: 'Determined by ' + who + ' after checking the SDS.', codeReference: before[0]?.codeReference || 'IBC/IFC', rationale: 'Reviewer determination.', databaseChecks: []}];
+  else if (decision === 'sds') {
+    p.hazards = p.hazards.filter(h => !h.fromCasTable && !h.confirm);
+    if (!p.hazards.length && p.sdsNone) p.hazards = [p.sdsNone];
+    if (!p.hazards.length) throw Error('The SDS gave no hazard result. Choose Accept proposed or No code hazard.');
+  }
+  else if (decision !== 'accept') throw Error('Unknown decision.');
+  p.questions = []; p.reviewedBy = who; p.reviewedAt = new Date().toISOString();
+  touch(next, 'Review decision', {id, decision, reviewer: who, questions: open, replaced: decision === 'accept' ? [] : before});
+  validateWorkspace(next);
+  return next;
 }
 
 /** The one-step flow. Returns a summary; mutates a copy only, so a failure leaves the workspace untouched. */
-export async function processAll(w, getPages) {
+export async function processAll(w, getPages, table) {
   const next = copy(w);
   const a = confirmClean(next);
-  const b = await autoRead(next, getPages);
+  const b = await autoRead(next, getPages, table);
   touch(next, 'Batch processing (no AI)', {confirmed: a.confirmed, read: b.read, left: a.left.length, attention: b.attention.length});
   validateWorkspace(next);
-  return {workspace: next, confirmed: a.confirmed, left: a.left, read: b.read, attention: b.attention};
+  return {workspace: next, confirmed: a.confirmed, left: a.left, read: b.read, attention: b.attention, scanned: b.scanned, hits: b.hits};
 }

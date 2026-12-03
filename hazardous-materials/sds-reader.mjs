@@ -1,7 +1,7 @@
 // No-AI SDS reader. Reads Sections 2, 3, 7, 9, 10 and 14 of an extracted SDS by fixed rules and returns an analysis-shaped
 // record (components, CAS, concentration, pH, physical state, hazards with evidence, questions). It never calls the network or an AI.
 // Every hazard it writes cites the SDS section and page it came from. A reviewer still validates the result.
-import {validCas} from './cas.mjs?v=20261130i';
+import {validCas,dashCas} from './cas.mjs?v=20261203h';
 
 // Some PDFs (monospace, or text drawn one word at a time) come out of the reader with every word gap three spaces wide.
 // When wide gaps outnumber single spaces, the wide gaps are word gaps, so collapse them. Genuine two-column layouts keep theirs.
@@ -16,7 +16,7 @@ const clean = s => String(s ?? '').replace(/[\u00ba\u02da]/g, '\u00b0').replace(
 // Titles are tested on a collapsed form (no spaces or hyphens, lower case) because PDF text often breaks words ("IDENTIFI CATION").
 const TITLES = {
   1: /^(?:identification|productidentif|productandcompany|chemicalproduct|companyandproduct|substance\/mixture)/,
-  2: /^(?:hazards?(?:\(s\))?identif|identificationofthehazards?|hazards?(?:summary|overview|classification))/,
+  2: /^(?:hazards?(?:\(s\))?(?:identif|indentif)|identificationofthehazards?|hazards?(?:summary|overview|classification))/,
   3: /^(?:composition|informationoningredients|informationonin|ingredients|hazardous(?:ingredients|components))/,
   4: /^firstaid/, 5: /^firefighting/, 6: /^accidental(?:release|spill)|^releasemeasures/,
   7: /^handling(?:and|&|,)storage/, 8: /^exposurecontrols|^personalprotect/,
@@ -24,13 +24,13 @@ const TITLES = {
   11: /^toxicolog/, 12: /^ecolog/, 13: /^disposal/, 14: /^transport/, 15: /^regulat/, 16: /^otherinformation/,
 };
 const squash = t => String(t).toLowerCase().replace(/[\s\-]+/g, '');
-const NUMBERED = /^[\s*·•§\-]*(?:SECTION|SEC\.?)?\s*0?(\d{1,2})\s*[.:\-–—)]?\s*([A-Za-z][^\n]*)$/i;
+const NUMBERED = /^[\s*·•§\-]*(?:SECTION|SEC\.?)?\s*0?(\d{1,2})\s*[.,:\-–—)]?\s*([A-Za-z][^\n]*)$/i;
 const TRAILING = /^(.{6,90}?)\s+0?(\d{1,2})\.?\s*$/;
 
 /** Split text into numbered SDS sections. `pages` is [{number,text}]; returns {n:{text,page,pages}}. */
 export function splitSections(pages) {
   const lines = [];
-  for (const p of pages) for (const l of String(p.text ?? '').split('\n')) lines.push({t: l.replace(/^[\s*·•§]+/, ''), page: p.number});
+  for (const p of pages) for (const l of String(p.text ?? '').split('\n')) lines.push({t: l.replace(/^[\s*·•§\[\]|]+/, ''), page: p.number});
   const cands = [];
   lines.forEach((ln, i) => {
     const t = ln.t.trim();
@@ -74,7 +74,7 @@ export function unreadableText(pages) {
 
 // ---- hazard statement table -------------------------------------------------------------------------------------------
 // family: how the app types it. Physical or Health follows the IFC grouping.
-const H = {
+export const H = {
   H200: ['Explosive', 'Unstable explosive', 'Physical'], H201: ['Explosive', 'Division 1.1', 'Physical'], H202: ['Explosive', 'Division 1.2', 'Physical'],
   H203: ['Explosive', 'Division 1.3', 'Physical'], H204: ['Explosive', 'Division 1.4', 'Physical'], H205: ['Explosive', 'Division 1.5', 'Physical'],
   H220: ['Flammable gas', 'Category 1', 'Physical'], H221: ['Flammable gas', 'Category 2', 'Physical'],
@@ -89,9 +89,12 @@ const H = {
   H290: ['Corrosive to metals', 'Category 1', 'Physical'],
   H300: ['Highly toxic', 'Acute oral Category 1 or 2', 'Health'], H310: ['Highly toxic', 'Acute dermal Category 1 or 2', 'Health'], H330: ['Highly toxic', 'Acute inhalation Category 1 or 2', 'Health'],
   H301: ['Toxic', 'Acute oral Category 3', 'Health'], H311: ['Toxic', 'Acute dermal Category 3', 'Health'], H331: ['Toxic', 'Acute inhalation Category 3', 'Health'],
-  H314: ['Corrosive', 'Skin corrosion Category 1', 'Health'], H318: ['Other health hazard', 'Serious eye damage Category 1', 'Health'],
+  H314: ['Corrosive', 'Skin corrosion Category 1', 'Health'],
+  // Listed under Toxic in 2024 IFC Table E104.2, but reaches past the 500 mg/kg limit of the Toxic definition, so a person confirms it.
+  H302: ['Toxic', 'Acute oral Category 4', 'Health'],
 };
-const OTHER_HEALTH = /^H(302|304|312|318|332|315|319|335|336|317|334|340|341|350|351|360|361|362|370|371|372|373)$/;
+// Health hazards are only those of IBC Table 307.1(2): corrosive, highly toxic and toxic. These statements are none of them.
+const NOT_LISTED = /^(?:H(?:303|304|305|312|313|315|316|317|318|319|320|332|333|334|335|336|340|341|350|351|360|361|362|370|371|372|373)|H4\d\d)$/;
 
 const num = s => Number(String(s).replace(/[−–]/g, '-'));
 const toF = (v, u) => (/c/i.test(u) ? v * 9 / 5 + 32 : v);
@@ -196,6 +199,7 @@ function cat(text, re) { const m = String(text).match(re); return m ? m[1] : '';
 
 // ---- hazard recognition: H-codes, GHS class tables, standard hazard phrases, and pre-GHS R-phrases ------------------------------
 const CLASS_RULES = [
+  [/\baerosols?\s*-\s*category\s*([123])\b/i, m => ({1: 'H222', 2: 'H223', 3: 'H229'}[m[1]])],
   [/flammable liquids?\b[^\d\n]{0,30}?(\d)\b/i, m => ({1: 'H224', 2: 'H225', 3: 'H226', 4: 'H227'}[m[1]])],
   [/flammable aerosols?\b[^\d\n]{0,30}?(\d)\b/i, m => ({1: 'H222', 2: 'H223'}[m[1]])],
   [/flammable gas(?:es)?\b[^\d\n]{0,30}?(\d)\b/i, m => ({1: 'H220', 2: 'H221'}[m[1]])],
@@ -224,7 +228,7 @@ const PHRASES = [
   [/extremely flammable aerosol/i, 'H222'], [/\bflammable aerosol/i, 'H223'], [/extremely flammable liquid/i, 'H224'], [/highly flammable liquid/i, 'H225'],
   [/flammable liquid and vapou?r/i, 'H226'], [/combustible liquid/i, 'H227'], [/extremely flammable gas/i, 'H220'], [/\bflammable gas\b/i, 'H221'], [/flammable solid/i, 'H228'],
   [/may cause fire or explosion/i, 'H271'], [/may intensify fire/i, 'H272'],
-  [/fatal if swallowed(?! and enters)/i, 'H300'], [/fatal in contact with skin/i, 'H310'], [/fatal if inhaled/i, 'H330'],
+  [/(?<!harmful or )fatal if swallowed(?! and enters)/i, 'H300'], [/fatal in contact with skin/i, 'H310'], [/fatal if inhaled/i, 'H330'],
   [/toxic if swallowed/i, 'H301'], [/toxic in contact with skin/i, 'H311'], [/toxic if inhaled/i, 'H331'],
   [/causes severe skin burns/i, 'H314'], [/contains gas under pressure/i, 'H280'], [/harmful if swallowed/i, 'H302'],
   [/causes skin irritation/i, 'H315'], [/causes serious eye irritation/i, 'H319'], [/may cause an allergic skin reaction/i, 'H317'],
@@ -232,6 +236,13 @@ const PHRASES = [
 const RPHRASE = {12: 'H224', 11: 'H225', 10: 'H226', 8: 'H272', 34: 'H314', 35: 'H314', 22: 'H302', 25: 'H301', 28: 'H300', 21: 'H312', 24: 'H311', 27: 'H310', 20: 'H332', 23: 'H331', 26: 'H330', 36: 'H319', 37: 'H335', 38: 'H315', 41: 'H318', 43: 'H317', 42: 'H334', 40: 'H351', 45: 'H350', 49: 'H350', 48: 'H373', 62: 'H361', 63: 'H361'};
 const NEG = /(?:\bnot\b|\bnon[- ]|\bno\b|\bnor\b|\bwithout\b)[^.\n]{0,25}$/i;
 
+const OLD_PHRASES = [
+  [/harmful if inhaled/i, 'H332'], [/harmful (?:or fatal )?if (?:swallowed|ingested|inhaled or ingested)/i, 'H302'],
+  [/may cause (?:an )?allergic (?:skin )?(?:and respiratory )?(?:skin )?reaction/i, 'H317'], [/may cause cancer/i, 'H350'],
+  [/(?:causes?|may cause) (?:severe |serious )?(?:eye[^.]{0,40}irritation|irritation (?:of|to) (?:the )?eyes)/i, 'H319'],
+  [/may irritate (?:the )?eyes/i, 'H319'],
+  [/(?:causes?|may cause) (?:moderate |mild )?(?:[a-z, ]{0,20})?skin[^.]{0,40}irritation/i, 'H315'],
+];
 function gatherHazards(s2) {
   const found = new Map(); // code -> {via, text}
   const add = (code, via, text) => { if (code && !found.has(code)) found.set(code, {via, text: clean(text).slice(0, 90)}); };
@@ -255,6 +266,10 @@ function gatherHazards(s2) {
       if (m && !NEG.test(l.slice(0, m.index))) add(code, 'phrase', l);
     }
   }
+  if (!found.size) { // older warning-label wording, used only when nothing more exact was found
+    const flat = clean(s2.replace(/\n/g, ' '));
+    for (const [re, code] of OLD_PHRASES) { const m = flat.match(re); if (m && !NEG.test(flat.slice(Math.max(0, m.index - 30), m.index))) add(code, 'phrase', m[0]); }
+  }
   if (!found.size) {
     const rl = s2.match(/(?:classified|risk phrases?|r[- ]phrases?)[^\n]*?((?:\bR\s?\d{1,2}(?:\/\d{1,2})*\b[\s,;]*)+)/i);
     if (rl) for (const n of rl[1].match(/\d{1,2}/g) || []) if (RPHRASE[Number(n)]) add(RPHRASE[Number(n)], 'r-phrase', 'R' + n);
@@ -264,22 +279,27 @@ function gatherHazards(s2) {
 
 /** Read one SDS. `pages` is [{number,text}] for that SDS. */
 export function readSds(pages0, opts = {}) {
-  const pages = pages0.map(p => ({...p, text: despace(p.text)}));
+  const pages = pages0.map(p => ({...p, text: dashCas(despace(p.text))}));
   const S = splitSections(pages);
   // Pre-GHS layout (e.g. 3M MSDS): Section 2 is ingredients and Section 3 is "Hazards identification".
-  let oldHazards = false;
+  let oldHazards = false, oldWhere = '';
   if (!S[2]) {
     const all = pages.map(p => p.text).join('\n');
-    const m = all.match(/^\s*SECTION\s*3\s*:\s*HAZARDS?\s+IDENTIFICATION[^\n]*\n([\s\S]*?)(?=^\s*SECTION\s*4\b)/im);
-    if (m) {
-      const page = pages.find(p => /SECTION\s*3\s*:\s*HAZARDS?\s+IDENTIFICATION/i.test(p.text))?.number ?? 1;
-      S[2] = {text: m[1], page, pages: [page]};
+    const head = /^\W*(?:SECTION\s*)?(?:3|III)\s*[.:)\-–—]?\s*HAZARDS?\s+IDENTIFICATION[^\n]*/im;
+    const m = all.match(new RegExp(head.source + '\\n([\\s\\S]*?)(?=^\\W*(?:SECTION\\s*)?(?:4|IV)\\s*[.:)\\-–—]?\\s*FIRST)', 'im'));
+    // Older still: no hazard section at all, only an "Emergency Overview" block ahead of the ingredients.
+    const o = m ? null : all.match(/^\W*EMERGENCY\s+OVERVIEW\b[:\s]*([\s\S]{0,2500}?)(?=^\W*SECTION\s*\d)/im);
+    const hit = m || o;
+    if (hit) {
+      const page = pages.find(p => (m ? head : /EMERGENCY\s+OVERVIEW/i).test(p.text))?.number ?? 1;
+      S[2] = {text: hit[1], page, pages: [page]};
       oldHazards = true;
+      oldWhere = m ? 'Section 3' : 'Emergency Overview';
     }
   }
   const s2 = S[2]?.text ?? '', s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = S[9]?.text ?? '', s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
   const questions = [];
-  const where = (n) => 'Section ' + (n === 2 && oldHazards ? 3 : n) + ' (p.' + (S[n]?.page ?? '?') + ')';
+  const where = (n) => (n === 2 && oldHazards ? oldWhere : 'Section ' + n) + ' (p.' + (S[n]?.page ?? '?') + ')';
   const fullText = pages.map(p => p.text).join('\n');
   const sparse = fullText.replace(/\s/g, '').length < 400;
   const garbled = unreadableText(pages);
@@ -290,9 +310,12 @@ export function readSds(pages0, opts = {}) {
   else if (!sparse && !garbled && !S[2]) questions.push('SDS Section 2 (Hazard identification) heading was not found. Enter the hazards by hand or check the document.');
   if (!sparse && !garbled && !S[9] && !oldForm) questions.push('SDS Section 9 (Physical and chemical properties) heading was not found. Flash point, pH and state could not be read.');
 
-  const found = (garbled || sparse) ? new Map() : gatherHazards(s2);
+  let found = (garbled || sparse) ? new Map() : gatherHazards(s2);
+  // Some layouts (two-column Oerlikon sheets) put the classification list ahead of the Section 2 title in the text order.
+  if (!found.size && S[2] && S[1] && !garbled && !sparse && !oldHazards) found = gatherHazards(S[1].text + '\n' + s2);
   const codes = [...found.keys()];
-  const notHazard = /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non-?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard/i.test(s2);
+  const notHazard = (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
+    : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non-?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health/i).test(s2);
   const fp = flashPoint(s9), bp = boilingPointF(s9);
   const state = physicalStateOf(s9) || physicalStateOf(s2) || '';
   const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[23]$/.test(c));
@@ -341,7 +364,7 @@ export function readSds(pages0, opts = {}) {
   }
 
   if (oldHazards) {
-    questions.push('Older (pre-2012) MSDS: hazards were read from its Section 3 wording. Verify them, or get the current SDS from the manufacturer.');
+    questions.push('Older (pre-2012) MSDS: hazards were read from its ' + oldWhere + ' wording. Verify them, or get the current SDS from the manufacturer.');
     if (isAerosol) {
       mk('Flammable aerosol', 'Level not determined', 'Physical', where(2) + ': aerosol product' + (fp && fp.f !== null ? '; ' + where(9) + ': ' + fp.text : ''), 'The SDS describes an aerosol but gives no aerosol level.');
       questions.push('Aerosol: the SDS gives no aerosol Level (1, 2 or 3). Determine it before using quantities.');
@@ -354,7 +377,9 @@ export function readSds(pages0, opts = {}) {
     if (/^H22[4-7]$/.test(c)) continue; // handled above
     const row = H[c];
     if (!row) continue;
-    const [type0, cls0, category] = row;
+    let [type0, cls0, category] = row;
+    // Table E104.2: inhalation Category 2 is Toxic, Category 1 is Highly toxic. Without a category it stays Highly toxic.
+    if (c === 'H330' && /inhal[^\n]{0,40}?category\s*2\b|H330[^\n]{0,30}?category\s*2\b/i.test(s2) && !/inhal[^\n]{0,40}?category\s*1\b/i.test(s2)) { type0 = 'Toxic'; cls0 = 'Acute inhalation Category 2'; }
     let type = type0, cls = cls0, why = 'Hazard recognised as ' + c + ' (' + type0 + ', ' + cls0 + ').';
     if (type === 'Oxidizer') {
       const cats = (s2.match(/oxidi[sz]ing (?:liquid|solid)s?[^\n]*/gi) || []).map(clean).slice(0, 3).join('; ');
@@ -374,18 +399,41 @@ export function readSds(pages0, opts = {}) {
     if (dup) { if (!dup.sdsEvidence.includes(c)) dup.sdsEvidence += ' ' + c + '.'; continue; }
     mk(type, cls, category, evidence([c]), why);
   }
-  const others = codes.filter(c => OTHER_HEALTH.test(c));
-  if (others.length) mk('Other health hazard', others.join(', '), 'Health', evidence(others), 'Irritant, sensitizer or chronic-effect statements. These are not tabulated for MAQ.');
+  if (codes.includes('H302') && !codes.some(c => c === 'H300' || c === 'H301')) {
+    const row = hazards.find(h => h.type === 'Toxic');
+    if (row && !codes.some(c => c === 'H311' || c === 'H331')) row.confirm = true;
+    const ld = String(S[11]?.text ?? '').split('\n').map(clean).filter(l => /LD\s*50/i.test(l) && /oral|mg\s*\/\s*kg/i.test(l)).slice(0, 4);
+    questions.push('H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less. ' + (ld.length ? 'Section 11 reads: ' + ld.join('; ') + '.' : 'No oral LD50 was read from Section 11.'));
+  }
 
   // "No hazard" is concluded only when Section 2 says so. Silence is a question, never a conclusion.
   if (!hazards.length && !sparse && !garbled && S[2]) {
-    const sentence = s2.split('\n').map(clean).find(l => /not (?:classified|a hazardous|considered|hazardous|a dangerous)|non-?hazardous|no hazards?\b|not a hazard/i.test(l));
+    const sentence = s2.split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non-?hazardous|no hazards?\b|not a hazard/i.test(l));
     if (notHazard && !codes.length && sentence) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', where(2) + ': ' + sentence, 'Section 2 states the product is not classified as hazardous.');
-    else if (codes.length && codes.every(c => /^H4\d\d$/.test(c))) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', evidence(codes), 'Section 2 lists only environmental hazard statements (' + codes.join(', ') + '), which the IBC/IFC hazard categories do not tabulate.');
+    else if (codes.length && codes.every(c => NOT_LISTED.test(c))) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', evidence(codes), 'The statements read (' + codes.join(', ') + ') are not corrosive, toxic or highly toxic (IBC Table 307.1(2)) and are not a physical hazard.');
     else if (!codes.length) questions.push('No hazard statement, GHS class or hazard wording could be read from Section 2, and it does not say "not hazardous". Check the SDS by hand.');
   }
 
+  if (oldHazards && /\bflammable\b(?!\s*(?:limit|range))/i.test(s2.replace(/(?:non|not)(?:[- ]classified as)?[- ]?flammable/gi, '')) && !hazards.some(h => /flammable|combustible/i.test(h.type))) questions.push('The SDS warns that the product is flammable, but no flash point class was read. Classify it by hand.');
+  if (/(?:may )?form combustible dust|^\s*combustible dust\s*$/im.test(s2) && !hazards.some(h => h.type === 'Combustible dust')) {
+    const i = hazards.findIndex(h => h.type === 'No applicable code hazard identified'); if (i >= 0) hazards.splice(i, 1);
+    const k = questions.findIndex(q => q.startsWith('No hazard statement')); if (k >= 0) questions.splice(k, 1);
+    mk('Combustible dust', 'Not tabulated by quantity', 'Physical', where(2) + ': the SDS warns of combustible dust', 'The SDS says the product can form combustible dust.');
+    questions.push('Combustible dust: confirm by test data or a dust hazard analysis for the way the material is used.');
+  }
+  if (!state && !isAerosol && fp && fp.f !== null && !hazards.some(h => /flammable|combustible/i.test(h.type))) questions.push('A flash point of ' + Math.round(fp.f) + ' °F was read but the physical state was not. If this is a liquid it has a flammable or combustible liquid class: confirm.');
+  // Irritants and sensitizers are not code hazards, so the old-format and wording-only cautions do not hold such a sheet. Anything in the
+  // hazard section that hints at more (or any other open question) still does.
+  const irritantOnly = codes.length && codes.every(c => /^H(315|317|319|320|334|335)$/.test(c)) && hazards.every(h => h.type === 'No applicable code hazard identified')
+    && !/\bfatal\b|\btoxic\b|poison|corrosi|\bburns?\b|cancer|carcinogen|mutagen|reproduct|damage|necrosis|\bfire\b|flammab|explos/i.test(s2);
+  if (irritantOnly) for (let i = questions.length - 1; i >= 0; i--) if (/^Older \(pre-2012\) MSDS|standard hazard wording only/.test(questions[i])) questions.splice(i, 1);
   const comps = components(s3);
+  // A code hazard named for an ingredient but not shown for the product turns on concentration, so a person decides it.
+  if (!sparse && !garbled) {
+    const mine = [...found.keys()];
+    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => H[c] && c !== 'H229' && !mine.includes(c));
+    if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + H[c][0].toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
+  }
   const m = {
     components: comps.map(c => c.name + ' (CAS ' + c.cas + ')' + (c.conc ? ' ' + c.conc : '')).join('; '),
     concentration: comps.filter(c => c.conc).map(c => c.conc).join('; '),

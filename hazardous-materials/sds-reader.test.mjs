@@ -45,7 +45,7 @@ test('acetone: flammable liquid Class IB from flash point and boiling point, wit
   assert.equal(h.category, 'Physical');
   assert.match(h.sdsEvidence, /Section 2 \(p\.1\).*H225/);
   assert.match(h.sdsEvidence, /Section 9 \(p\.2\)/);
-  assert.ok(r.hazards.some(x => x.type === 'Other health hazard' && /H319/.test(x.classification)));
+  assert.ok(!r.hazards.some(x => x.category === 'Health'), 'eye irritation is not an IBC health hazard');
   assert.equal(r.components, 'Acetone (CAS 67-64-1) >99%');
   assert.equal(r.physicalState, 'Liquid');
   assert.match(r.generalNotes, /UN1090/);
@@ -123,3 +123,62 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
   eq(boilingPointF('Boiling Range, \u00b0C:   -18 - 2,980'), 0, 'unit in label');
   console.log('ok flash point layouts');
 }
+
+// Layouts found in real SDSs that were not being read.
+{
+  const {readSds} = await import('./sds-reader.mjs');
+  const check = (name, ok) => { if (!ok) throw Error('FAIL ' + name); console.log('ok ' + name); };
+  const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
+  const types = text => readSds([{number: 1, text: text + pad}]).hazards.map(h => h.type);
+  check('non-flammable aerosol class table', types('SECTION 2: Hazards identification\nAEROSOLS - Category 3\nSECTION 3: Composition').includes('Aerosol'));
+  check('combustible dust', types('SECTION 2: Hazards identification\nHazard statements: May form combustible dust concentrations in air\nSECTION 3: Composition').includes('Combustible dust'));
+  const old = readSds([{number: 1, text: '1. IDENTIFICATION\n2. COMPOSITION/INFORMATION ON INGREDIENTS\nOil\n3. HAZARDS IDENTIFICATION\nMay cause cancer.\n4. FIRST AID MEASURES' + pad}]);
+  check('old layout without the word SECTION is read and flagged for review', old.questions.some(q => /pre-2012/.test(q)));
+  const paint = readSds([{number: 1, text: 'SECTION 1 - PRODUCT\nEMERGENCY OVERVIEW:\nExtremely flammable. HARMFUL OR FATAL IF SWALLOWED.\nSECTION 2 - COMPOSITION INFORMATION' + pad}]);
+  check('"harmful or fatal if swallowed" is not read as highly toxic', !paint.hazards.some(h => h.type === 'Highly toxic'));
+  check('a flammable warning without a class is held', paint.questions.some(q => /flammable/.test(q)));
+}
+
+// Irritation alone does not hold a sheet; anything beyond it still does.
+{
+  const {readSds} = await import('./sds-reader.mjs');
+  const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
+  const q = words => readSds([{number: 1, text: '1. IDENTIFICATION\n2. COMPOSITION\nx\n3. HAZARDS IDENTIFICATION\n' + words + '\n4. FIRST AID MEASURES\n9. PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: solid' + pad}]).questions.some(x => /pre-2012/.test(x));
+  if (q('Dust may irritate eyes.')) throw Error('irritant only should not be held');
+  if (q('May cause an allergic skin reaction.')) throw Error('sensitizer only should not be held');
+  if (!q('Dust may irritate eyes. May cause cancer.')) throw Error('more than irritation must stay held');
+  console.log('ok irritant-only rule');
+}
+
+// A period for a hyphen is still a CAS number when the check digit agrees.
+{
+  const {dashCas} = await import('./cas.mjs');
+  for (const [i, o] of [['7631.86-9', '7631-86-9'], ['7631.86.9', '7631-86-9'], ['1344-28-1', '1344-28-1'], ['7631.86-8', '7631.86-8'], ['section 10.12.1', 'section 10.12.1'], ['CAS 7631.86-9.', 'CAS 7631-86-9.']])
+    if (dashCas(i) !== o) throw Error('dashCas ' + i + ' gave ' + dashCas(i));
+  console.log('ok CAS with period');
+}
+
+// An ingredient hazard that the product does not show goes to a person; the decision is recorded.
+{
+  const {readSds} = await import('./sds-reader.mjs');
+  const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203m');
+  const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
+  const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
+  if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));
+  const w = freshWorkspace(), p = newProduct('MAT-1', 'X', []);
+  Object.assign(p, {identityStatus: 'Confirmed', hazards: r.hazards, questions: r.questions}); w.products.push(p);
+  let threw = false; try { decideReview(w, 'MAT-1', 'accept', ''); } catch { threw = true; }
+  const next = decideReview(w, 'MAT-1', 'accept', 'Kev');
+  if (!threw || reviewQueue(w).length !== 1 || reviewQueue(next).length !== 0 || next.products[0].reviewedBy !== 'Kev') throw Error('review decision');
+  console.log('ok ingredient hazard queue and decision');
+}
+
+test('health hazards are only corrosive, toxic and highly toxic; H302 goes to a person', () => {
+  const sheet = (hz, tox = '') => readSds([{number: 1, text: 'SECTION 1: Identification\nProduct name: X\nSECTION 2: Hazard(s) identification\n' + hz + '\nSECTION 3: Composition\nWater 7732-18-5 100%\nSECTION 9: Physical and chemical properties\nPhysical state: Liquid\nAppearance and odour: clear colourless liquid with a mild characteristic odour. pH is not determined. Boiling point is not determined. Vapour pressure is not determined. Relative density is about one. Soluble in water in all proportions.\nSECTION 11: Toxicological information\n' + tox + '\nSECTION 12: Ecological information\nNone known for this product at all.'}]);
+  const carc = sheet('H350 May cause cancer.\nH360 May damage fertility.');
+  assert.deepEqual(carc.hazards.map(h => h.type), ['No applicable code hazard identified']);
+  const harm = sheet('H302 Harmful if swallowed.', 'Oral LD50 rat: 1200 mg/kg');
+  assert.ok(harm.hazards.some(h => h.type === 'Toxic' && h.confirm));
+  assert.match(harm.questions.join(' '), /H302.*1200 mg\/kg/);
+});
