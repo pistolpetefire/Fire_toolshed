@@ -77,9 +77,9 @@ test('editions: printouts carry the edition (Tank NFPA 22-2023 with no verify la
     assert.match(tank, /Code basis: NFPA 22-2023 · Not a sealed/)
     assert.doesNotMatch(tank, /NFPA 22-2023 \(edition to verify\)/)
     const rep = readFileSync(join(ROOT, 'flow-test-report/index.html'), 'utf8')
-    assert.ok(rep.includes(`<p class="print-edition" id="printCodeEdition">Code basis: ${RP}</p>`), 'flow report print line')
+    assert.ok(rep.includes(`<p class="print-edition" id="printCodeEdition">Code basis: NFPA 291</p>`), 'flow report print line')
     assert.match(rep, /@media print \{[\s\S]*?\.print-edition \{ display: block !important; \}/, 'print CSS shows it')
-    assert.ok(rep.includes(`" · Code basis: ${RP} · Generated "`), 'saved flow report header')
+    assert.ok(rep.includes(`" · Code basis: NFPA 291 · Generated "`), 'saved flow report header')
     const req = await dumpDom(`${s.base}/flow-test-request/`, 8000)
     const body = (req.match(/<div id="printBody">[\s\S]*?<h2>1\. Purpose/) || [''])[0]
     assert.ok(text(body).includes(`Code basis: ${RP}`), 'flow request print package')
@@ -104,7 +104,7 @@ async function printedText(url) {
   return stdout.replace(/\s+/g, ' ')
 }
 for (const [app, want, not] of [
-  ['flow-test-report', RP, null],
+  ['flow-test-report', 'Code basis: NFPA 291', /291-2022/],
   ['flow-test-request', RP, null],
   ['fire-tank-sizer', 'Code basis: NFPA 22-2023', /edition to verify/i],
 ]) {

@@ -655,8 +655,8 @@ footer a { color: var(--teal); font-weight: 700; }
         <p class="eyebrow">Fire Toolshed</p>
         <h1>Flow Test Report</h1>
         <p class="version" id="appVersion">Version 2.4.4</p>
-        <p class="version" id="codeEdition">Code basis: <strong>NFPA 291-2022</strong> (recommended practice, not code-referenced) · hydrant flow testing</p>
-        <p class="print-edition" id="printCodeEdition">Code basis: NFPA 291-2022 (recommended practice, not code-referenced)</p>
+        <p class="version no-print" id="codeEdition">Code basis: <strong>NFPA 291-2022</strong> (recommended practice, not code-referenced) · hydrant flow testing</p>
+        <p class="print-edition" id="printCodeEdition">Code basis: NFPA 291</p>
         <p class="hint" style="margin-top:0.5rem;max-width:36rem">
           Hydrant flow test per <strong>NFPA 291</strong> — pitot GPM, gauge calibration, static/residual, N<sup>1.85</sup> supply curve.
           System demand is calculated in the <strong>Sprinkler System Estimator</strong>.
@@ -3168,7 +3168,7 @@ footer a { color: var(--teal); font-weight: 700; }
       "<h1>Hydrant Flow Test Report</h1>" +
       "<p class='muted'>Flow Test Report v" +
       APP_VERSION +
-      " · Code basis: NFPA 291-2022 (recommended practice, not code-referenced) · Generated " +
+      " · Code basis: NFPA 291 · Generated " +
       new Date().toLocaleString() +
       "</p>" +
       "<p><b>Project:</b> " +
@@ -3210,6 +3210,5 @@ footer a { color: var(--teal); font-weight: 700; }
     init();
   }
 })();
-  </script>
-<aside class="noprint" style="text-align:center;padding:12px"><a href="../water-supply-review/">Open the related technical review →</a></aside></body>
+  </script></body>
 </html>
