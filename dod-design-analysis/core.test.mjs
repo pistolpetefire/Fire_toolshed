@@ -93,3 +93,12 @@ test('CSV has one row per line plus header, quoted safely', () => {
   assert.equal(rows.length, 1 + r.items.length + r.lifeSafety.length + r.package.length); assert.ok(rows.some(x => x.includes('"a, ""b"""')));
 });
 test('not evaluated list is always present', () => assert.ok(evaluate({}).notEvaluated.length >= 5));
+import {EXAMPLE_INPUT as SITE_EX} from '../dod-site-compliance/core.mjs';
+test('a linked Site Compliance review is shown on the site plan line and its failures are errors', () => {
+  const r = evaluate(ex({linked: {site: SITE_EX}})); const row = r.package.find(p => p.key === 'pSite');
+  assert.match(row.suggestion, /Site Compliance review/); assert.ok(r.crossChecks.some(x => /Site Compliance review has \d+ open item/.test(x.text)));
+  const bad = evaluate(ex({linked: {site: {...SITE_EX, measurements: [{id: 'a', rule: 'laneWidth', pts: 20}]}}}));
+  assert.ok(bad.crossChecks.some(x => x.level === 'error' && /1 rule not met/.test(x.text))); assert.ok(bad.readiness.blockers.some(b => /not met/.test(b)));
+  assert.equal(evaluate(ex()).package.find(p => p.key === 'pSite').suggestion, null);
+  assert.ok(evaluate(ex({linked: {site: {grossSqft: -1}}})).errors.length);
+});

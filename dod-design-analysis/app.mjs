@@ -41,7 +41,7 @@ function simpleRow(title, text, k, bag, kind) {
   const u = sub(bag, k); const c = el('div', {class: 'card', 'data-k': k}, el('h4', {}, title + ' ', badge()), el('div', {class: 'note'}, text));
   if (kind === 'tri') c.append(lbl('Shown on the life safety plans?', triSelect(() => u.done, v => u.done = v)));
   else { const s = el('select', {}, ...[['', 'Not started'], ['progress', 'In progress'], ['done', 'Done']].map(([v, t]) => el('option', {value: v}, t))); s.value = u.state || ''; s.addEventListener('input', () => { u.state = s.value; render(); }); c.append(lbl('Status', s)); }
-  const n = el('input', {type: 'text'}); n.value = u.note || ''; n.addEventListener('input', () => { u.note = n.value; render(); }); c.append(lbl('Note or source', n)); c.append(el('div', {class: 'flags'})); return c;
+  const n = el('input', {type: 'text'}); n.value = u.note || ''; n.addEventListener('input', () => { u.note = n.value; render(); }); c.append(lbl('Note or source', n)); if (k[0] === 'p') c.append(el('div', {class: 'sugg', hidden: ''})); c.append(el('div', {class: 'flags'})); return c;
 }
 function equivBlock() {
   const host = el('div'); state.equivalencies = state.equivalencies || [];
@@ -71,7 +71,7 @@ function buildForm() {
 function linkedPanel() {
   const r = r_ => r;
   const note = $('linked-note'); const L = state.linked || {}; const out = [];
-  out.push(L.fireAlarm ? 'DoD Fire Alarm input loaded.' : 'No DoD Fire Alarm input loaded.'); out.push(L.mns ? 'DoD Mass Notification input loaded.' : 'No DoD Mass Notification input loaded.');
+  out.push(L.fireAlarm ? 'DoD Fire Alarm input loaded.' : 'No DoD Fire Alarm input loaded.'); out.push(L.mns ? 'DoD Mass Notification input loaded.' : 'No DoD Mass Notification input loaded.'); out.push(L.site ? 'Site Compliance review loaded.' : 'No Site Compliance review loaded.');
   note.textContent = out.join(' ');
 }
 const flagsOf = r => r.flags.length ? r.flags.join(' ') : '';
@@ -91,7 +91,7 @@ function render() {
   document.querySelectorAll('#form .card[data-k]').forEach(c => {
     const x = rows.get(c.dataset.k); if (!x) return; const b = c.querySelector('.badge'); b.className = 'badge ' + (cls[x.status] || ''); b.textContent = lab[x.status] || x.status;
     const f = c.querySelector('.flags'); if (f) f.textContent = flagsOf(x);
-    const sg = c.querySelector('.sugg'); if (sg) { const s = x.suggestion; sg.hidden = !s; sg.textContent = ''; if (s) { sg.append(el('div', {class: 'note'}, 'From a linked tool:'), el('pre', {}, s)); const btn = el('button', {type: 'button'}, 'Copy into Required'); btn.onclick = () => { const u = sub(state.items, c.dataset.k); u.req = (u.req ? u.req + '\n' : '') + s; buildForm(); render(); }; sg.append(btn); } }
+    const sg = c.querySelector('.sugg'); if (sg) { const s = x.suggestion; sg.hidden = !s; sg.textContent = ''; if (s) { sg.append(el('div', {class: 'note'}, 'From a linked tool:'), el('pre', {}, s)); if (c.dataset.k[0] === 'p' && c.dataset.k !== 'pass') { sg.firstChild.textContent = 'From a linked tool:'; } else { const btn = el('button', {type: 'button'}, 'Copy into Required'); btn.onclick = () => { const u = sub(state.items, c.dataset.k); u.req = (u.req ? u.req + '\n' : '') + s; buildForm(); render(); }; sg.append(btn); } } }
   });
 }
 async function loadLinked(key, file) {
@@ -107,5 +107,6 @@ $('export-csv').onclick = () => { const r = evaluate(JSON.parse(JSON.stringify(s
 $('import-saved').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); state = {items: {}, ls: {}, pkg: {}, equivalencies: [], linked: {}, ...j}; buildForm(); render(); } catch { $('results').textContent = 'Could not read that file.'; } };
 $('import-fa').onchange = e => e.target.files[0] && loadLinked('fireAlarm', e.target.files[0]);
 $('import-mns').onchange = e => e.target.files[0] && loadLinked('mns', e.target.files[0]);
+$('import-site').onchange = e => e.target.files[0] && loadLinked('site', e.target.files[0]);
 document.querySelectorAll('a.popup').forEach(a => a.addEventListener('click', e => { const w = window.open(a.href, 'ufc-lookup', 'popup=yes,width=1000,height=800,noopener,noreferrer'); if (w) e.preventDefault(); }));
 buildForm(); render();

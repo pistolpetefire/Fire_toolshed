@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoD Site Compliance Plan Review (UFC 3-600-01) | Fire Toolshed</title>
+<link rel="stylesheet" href="../directory/style.css"><link rel="stylesheet" href="../fire-systems-triggers/style.css"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head><body>
+<header><a class="brand" href="../">FIRE TOOLSHED</a><nav><a href="../automation/">AI &amp; Automation</a><a href="../dod-design-analysis/">DoD Design Analysis</a><a href="../fire-flow/">Fire Flow</a><a href="../hydrant-loop-sizer/">Hydrant Loop Sizer</a></nav></header>
+<main>
+<section class="hero"><span class="eyebrow">Code analysis &middot; DoD &middot; UFC 3-600-01 Code Compliance Site Plan</span><h1>DoD Site Compliance Plan Review (UFC 3-600-01)</h1>
+<p>Reviews the Code Compliance Site Plan you built in Revit. Open a to-scale PDF print of the sheet. The app reads the printed scale, checks the page size, finds labels for the 12 required site plan items, and lets you click to measure fire lane width, hydrant and FDC distances, hydrant spacing and the 33 ft access rule. It checks every measurement against UFC 3-600-01. It does not build or edit the plan. Works with no AI and no network; the PDF stays in your browser.</p>
+<p class="badges"><span class="pill">No AI required</span><span class="pill">UFC 3-600-01 9-1, 9-3.5 (2016 Change 6)</span><span class="pill">Blank = unknown, never no or passed</span></p></section>
+<section class="panel"><h2>1. Open the print</h2>
+<div class="actions"><label class="file">To-scale PDF of the site plan<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label><label>Page<select id="page-sel" disabled><option>-</option></select></label></div>
+<p class="note" id="pdf-note">Print at 100 percent from Revit (not "fit to page") with the scale text on the sheet. One scale per sheet.</p>
+<div id="sheet-info"></div></section>
+<section class="panel"><h2>2. Project facts</h2><div class="grid" id="facts"></div></section>
+<section class="panel"><h2>3. The sheet</h2>
+<div class="toolbar"><button id="mode-measure" type="button">Measure</button><button id="mode-cal" type="button">Cross-check scale</button><button id="mode-off" type="button">Stop</button><label class="inline">Zoom <input id="zoom" type="range" min="50" max="400" value="100"></label><span class="note" id="mode-note">Choose a rule below, then Measure, then click two points.</span></div>
+<div id="cal-form" class="cal-form" hidden><label>Known length of the line you just clicked (ft)<input id="cal-ft" type="number" min="0" step="any"></label><button id="cal-set" type="button">Set</button><button id="cal-clear" type="button">Clear</button></div>
+<div id="viewer" class="viewer"><div id="stage" class="stage"><canvas id="pdf-canvas"></canvas><canvas id="overlay"></canvas></div><p class="note" id="viewer-empty">No sheet open.</p></div>
+</section>
+<section class="panel"><h2>4. Measured rules</h2><div id="rules"></div></section>
+<section class="panel"><h2>5. Confirmed rules</h2><p class="note">Not measurable from a plan at scale. Confirm each on the sheet or in the design.</p><div id="confirms"></div></section>
+<section class="panel"><h2>6. The 12 site plan items</h2><p class="note">Labels found on the sheet are suggestions. You confirm each item. Water utilities only: other utilities should be removed from the sheet.</p><div id="items"></div></section>
+<section class="panel"><h2>Result</h2>
+<div class="actions"><button id="load-example">Load example</button><label class="file">Open saved JSON<input id="import-saved" type="file" accept=".json"></label><button id="export-json">Export JSON</button><button id="export-csv">Export review CSV</button><button id="print">Print</button><button id="clear">Clear</button></div>
+<p class="lookup">Latest UFC (live web version): <a class="popup" href="https://www.wbdg.org/dod/ufc/ufc-3-600-01" target="_blank" rel="noopener noreferrer">UFC 3-600-01</a> &middot; <a class="popup" href="https://www.wbdg.org/dod/ufc" target="_blank" rel="noopener noreferrer">All UFCs</a>. Opens in a small window.</p>
+<div id="results" aria-live="polite"></div></section>
+<section class="panel"><details><summary>How this works and what it does not do</summary><ul><li>Every call is three-valued: yes, no or unknown. Unknown is never treated as no, done or passed.</li><li>The scale is read from the printed text of the sheet (1" = 40', 1/8" = 1'-0", 1:480). It is trusted only after you cross-check it against a known dimension, and the page size is checked against standard sheets to catch a print shrunk to fit.</li><li>Limits come from UFC 3-600-01 (2016, Change 6) 9-1 and 9-3.5. The 20 ft fire lane width was supplied by the user. The 2026 basis uses the same numbers and is marked to confirm in the live UFC.</li><li>Every measurement is a click on the print, accurate to about the width of a line. Anything within 5 percent of a limit is flagged for a field-verified dimension.</li><li>Turnarounds, aerial lane widths over 20 ft, antiterrorism design, separation values and fire flow are not checked. See the list under the result.</li></ul></details></section>
+</main></body></html>

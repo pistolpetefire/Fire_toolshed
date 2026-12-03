@@ -3,6 +3,7 @@
 import {EDITION, SOURCE, LAST_CONFIRMED, BASES, FIELDS, ITEMS, LIFE_SAFETY, PACKAGE, EQUIV_REQUIRES, EQUIV_LABELS, APPROVER, NOT_EVALUATED} from './data.mjs';
 import {evaluate as faEval} from '../dod-fire-alarm/core.mjs';
 import {evaluate as mnsEval} from '../dod-mass-notification/core.mjs';
+import {evaluate as siteEval} from '../dod-site-compliance/core.mjs';
 export {EDITION, SOURCE, LAST_CONFIRMED, BASES, FIELDS, ITEMS, LIFE_SAFETY, PACKAGE, EQUIV_REQUIRES, EQUIV_LABELS, NOT_EVALUATED};
 const tri = v => v === true || v === 'yes' ? true : v === false || v === 'no' ? false : null;
 const any3 = a => a.includes(true) ? true : a.every(x => x === false) ? false : null;
@@ -15,9 +16,10 @@ export function majorProject(i) {
 }
 // Re-run the linked tools from their saved inputs.
 function linkedResults(i) {
-  const L = i.linked || {}, out = {fa: null, mns: null, errors: []};
+  const L = i.linked || {}, out = {fa: null, mns: null, site: null, errors: []};
   if (L.fireAlarm && typeof L.fireAlarm === 'object') { try { const r = faEval(L.fireAlarm); if (r.errors && r.errors.length) out.errors.push('DoD Fire Alarm input: ' + r.errors[0]); else out.fa = r; } catch (e) { out.errors.push('DoD Fire Alarm input could not be evaluated.'); } }
   if (L.mns && typeof L.mns === 'object') { try { const r = mnsEval(L.mns); if (r.errors && r.errors.length) out.errors.push('DoD Mass Notification input: ' + r.errors[0]); else out.mns = r; } catch (e) { out.errors.push('DoD Mass Notification input could not be evaluated.'); } }
+  if (L.site && typeof L.site === 'object') { try { const r = siteEval(L.site); if (r.errors && r.errors.length) out.errors.push('Site Compliance input: ' + r.errors[0]); else out.site = r; } catch (e) { out.errors.push('Site Compliance input could not be evaluated.'); } }
   return out;
 }
 function equivalencyRegister(i, basis) {
@@ -88,7 +90,7 @@ export function evaluate(input = {}) {
   for (const p of PACKAGE) {
     if (p.only && p.only !== basis) continue;
     const u = (i.pkg && i.pkg[p.k]) || {};
-    const row = {key: p.k, title: p.t, ref: p.refs[basis] || p.refs.ufc2016, text: A(p.text, basis), note: txt(u.note), flags: [], phase: p.phase};
+    const row = {key: p.k, title: p.t, ref: p.refs[basis] || p.refs.ufc2016, text: A(p.text, basis), note: txt(u.note), flags: [], phase: p.phase, suggestion: suggestions[p.k] || null};
     const gate = p.gate ? tri(i[p.gate]) : true;
     if (p.gate && gate === false) { row.status = 'NA'; row.flags.push('Not applicable: the project is not outside the United States.'); }
     else if (p.gate && gate === null) { row.status = 'UNRESOLVED'; row.flags.push('Answer whether the project is outside the United States.'); }
@@ -117,6 +119,7 @@ export function evaluate(input = {}) {
     if (faMns !== null && mv !== null && faMns !== mv) xc('error', `The DoD Fire Alarm input says mass notification is ${faMns ? 'required' : 'not required'}, but the DoD Mass Notification tool says ${mv ? 'required' : 'not required'}. Fix one of them.`);
     else if (faMns === null && mv !== null) xc('info', `The DoD Fire Alarm input leaves mass notification unknown. The DoD Mass Notification tool says ${mv ? 'required' : 'not required'}: enter that there.`);
   }
+  if (linked.site) { if (linked.site.summary.fail) xc('error', `Site Compliance review: ${linked.site.summary.fail} rule${linked.site.summary.fail === 1 ? '' : 's'} not met on the site plan sheet.`); else if (!linked.site.readiness.ready) xc('warn', `Site Compliance review has ${linked.site.readiness.blockers.length} open item${linked.site.readiness.blockers.length === 1 ? '' : 's'}.`); }
   if (linked.fa && linked.fa.summary.unresolved) xc('warn', `${linked.fa.summary.unresolved} DoD Fire Alarm provisions still need facts, so the fire alarm lines are not final.`);
   // Readiness for the chosen submission
   const blockers = [];
@@ -143,6 +146,7 @@ function suggest(i, linked, reg, basis) {
     const m = `UFC 4-010-01 Standard 21 (DoD Mass Notification tool): mass notification ${linked.mns.answer === 'REQUIRED' ? 'REQUIRED' : linked.mns.answer === 'NOT_REQUIRED' ? 'not required' : 'unresolved'}.`;
     s.alarm = s.alarm ? m + '\n' + s.alarm : m; s.security = m;
   }
+  if (linked.site) { const t = linked.site.summary, rd = linked.site.readiness; s.pSite = `Site Compliance review of ${linked.site.sheet.scaleText ? 'a sheet at ' + linked.site.sheet.scaleText : 'the sheet'}: ${t.pass} rules pass, ${t.fail} not met, ${t.open} open; ${t.itemsComplete} of the site plan items confirmed, ${t.itemsOpen} open. ${rd.ready ? 'No open items.' : rd.blockers.length + ' open item' + (rd.blockers.length === 1 ? '' : 's') + '.'}`; }
   if (reg.count) s.equiv = `${reg.count} equivalenc${reg.count === 1 ? 'y' : 'ies'} in the register, ${reg.approved} approved with a complete request (approval by ${APPROVER[basis]}).`;
   return s;
 }

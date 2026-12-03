@@ -249,6 +249,35 @@
       "skill": "skills/dod-design-analysis/SKILL.md"
     },
     {
+      "id": "dod-site-compliance",
+      "name": "DoD Site Compliance Plan Review (UFC 3-600-01)",
+      "description": "For DoD projects: review the Revit-built Code Compliance Site Plan from a to-scale PDF print. Reads the printed scale, finds labels for the 12 site plan items, and checks clicked distances (20 ft fire lane, 33 ft access, 150 ft FDC and hydrant, 350 ft hydrant coverage, hydrant spacing) against UFC 3-600-01. No AI required.",
+      "url": "./dod-site-compliance/",
+      "task": "Review",
+      "disciplines": [
+        "Fire protection engineering",
+        "Water supply & hydraulics"
+      ],
+      "keywords": [
+        "UFC 3-600-01",
+        "DoD",
+        "site plan",
+        "code compliance site plan",
+        "fire lane",
+        "hydrant",
+        "FDC",
+        "PDF review",
+        "Revit"
+      ],
+      "status": "Available",
+      "automation": {
+        "mode": "browser",
+        "instructions": null
+      },
+      "aiDependency": "none",
+      "skill": "skills/dod-site-compliance/SKILL.md"
+    },
+    {
       "id": "fire-resistance-ratings",
       "name": "Fire-Resistance Ratings and Exterior Walls (IBC 601, 705)",
       "description": "For a new building: required hours by type of construction (Table 601), exterior wall rating by fire separation distance (Table 705.5) and maximum exterior wall openings, for the 2021 or 2024 IBC. No AI required.",
