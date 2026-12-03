@@ -82,7 +82,6 @@
       const labels = { combined: "Combined — pump serves both", separate: "Separate — hydrants on domestic", adequate: "Adequate supply — no pump/tank" };
       modeEl.textContent = "Path: " + (labels[pathMode] || pathMode);
     }
-    const pathMode = localStorage.getItem("fireToolshed.pathMode.v1") || "combined";
     const loopType = document.querySelector('input[name="loop"]:checked')?.value || "pump";
     const share = document.querySelector('input[name="share"]:checked')?.value || "shared";
     const loopLen = Number(document.getElementById("loopLen").value) || 400;

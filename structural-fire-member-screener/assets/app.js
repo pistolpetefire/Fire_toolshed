@@ -28,7 +28,7 @@
     const {
       T0, rho, cp, SF, hc, eps, duration_min, dt_s,
       gasFunc, // (t_s) => Tg_C
-      protected = false, protThick = 0, protK = 0, protRho = 0, protCp = 0
+      protected: isProtected = false, protThick = 0, protK = 0, protRho = 0, protCp = 0
     } = params;
     if (rho <= 0 || cp <= 0 || SF <= 0 || dt_s <= 0) {
       return { times: [], Tmember: [], Tgas: [], peak: T0, tCrit: null };
@@ -56,7 +56,7 @@
 
       // Heat balance
       let dT;
-      if (!protected || protThick <= 0 || protK <= 0) {
+      if (!isProtected || protThick <= 0 || protK <= 0) {
         // Unprotected
         const conv = hc * (Tg - T);
         const rad = eps * SIGMA * (Math.pow(Tg + 273.15, 4) - Math.pow(T + 273.15, 4));
