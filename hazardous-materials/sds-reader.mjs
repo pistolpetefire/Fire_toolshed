@@ -303,7 +303,8 @@ export function readSds(pages0, opts = {}) {
     const list = (only || codes).map(c => c + ' (' + (via[found.get(c)?.via] || '') + (found.get(c)?.text ? ': "' + found.get(c).text + '"' : '') + ')');
     return where(2) + ': ' + (list.length ? list.slice(0, 4).join('; ') : 'no hazard statements');
   };
-  const ref = (opts.basis || 'IBC Chapter 3') + (opts.edition ? ' ' + opts.edition : '') + (/NFPA/i.test(opts.basis || '') ? ', NFPA 400 hazard definitions' : ', IFC Section 202 and Chapter 50 hazard definitions');
+  const ref = /NFPA/i.test(opts.basis || '') ? opts.basis + (opts.edition ? ' ' + opts.edition : '') + ', NFPA 400 hazard definitions'
+    : 'IBC/IFC' + (opts.edition ? ' ' + opts.edition : '') + ' (IBC Chapter 2 definitions, Sections 307 and 414; IFC Section 202 and Chapter 50; 2024 IFC Appendix E)';
   const mk = (type, classification, category, ev, rationale) => hazards.push({
     type, classification, category, sdsEvidence: ev, codeReference: ref,
     rationale: 'Read by fixed rules from the SDS (no AI). ' + rationale + ' Reviewer validation required.', databaseChecks: [],

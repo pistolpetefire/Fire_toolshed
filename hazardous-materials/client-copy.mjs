@@ -1,3 +1,4 @@
+import {basisLabel} from './core.mjs?v=20261203a';
 // Client-facing SDS summary. Contains only what was read from each manufacturer SDS for products with no open reading question.
 // Internal wording (outstanding items, verification status, reader questions) is deliberately absent; held-back products are returned to the engineer, never written to the client file.
 const fileName = n => String(n || '').replace(/#U([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)));
@@ -27,7 +28,7 @@ export function clientCopy(w) {
   const src = p => fileName((w.sources.find(s => s.id === p.sourceId) || {}).name);
   const rows = [
     ['SDS HAZARD SUMMARY'], [clean(w.project.name) || 'Project'],
-    ['Hazard classes below are taken from Section 2 and Section 9 of each manufacturer SDS. Reviewed by ' + reviewer + ', ' + date + '. Basis: ' + clean(w.project.basis) + (w.project.edition ? ' ' + clean(w.project.edition) : '') + '.'],
+    ['Hazard classes below are taken from Section 2 and Section 9 of each manufacturer SDS. Reviewed by ' + reviewer + ', ' + date + '. Basis: ' + basisLabel(clean(w.project.basis)) + (w.project.edition ? ' ' + clean(w.project.edition) : '') + '.'],
     ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'PHYSICAL STATE', 'COMPONENTS (CAS)', 'HAZARDS PER SDS', 'SDS FILE'],
     ...included.sort((a, b) => a.name.localeCompare(b.name)).map(p => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), stateOf(p.physicalState), clean(p.components), hazardText(p), src(p)]),
   ];
