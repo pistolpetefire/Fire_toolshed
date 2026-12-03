@@ -413,6 +413,11 @@ export function readSds(pages0, opts = {}) {
     questions.push('Combustible dust: confirm by test data or a dust hazard analysis for the way the material is used.');
   }
   if (!state && !isAerosol && fp && fp.f !== null && !hazards.some(h => /flammable|combustible/i.test(h.type))) questions.push('A flash point of ' + Math.round(fp.f) + ' °F was read but the physical state was not. If this is a liquid it has a flammable or combustible liquid class: confirm.');
+  // Irritation alone is not a code hazard, so the old-format and wording-only cautions do not hold such a sheet. Anything in the
+  // hazard section that hints at more (or any other open question) still does.
+  const irritantOnly = codes.length && codes.every(c => /^H(315|319|320|335)$/.test(c)) && hazards.every(h => h.type === 'Other health hazard')
+    && !/\bfatal\b|\btoxic\b|poison|corrosi|\bburns?\b|cancer|carcinogen|mutagen|reproduct|damage|sensiti[sz]|allerg|asthma|necrosis|\bfire\b|flammab|explos/i.test(s2);
+  if (irritantOnly) for (let i = questions.length - 1; i >= 0; i--) if (/^Older \(pre-2012\) MSDS|standard hazard wording only/.test(questions[i])) questions.splice(i, 1);
   const comps = components(s3);
   const m = {
     components: comps.map(c => c.name + ' (CAS ' + c.cas + ')' + (c.conc ? ' ' + c.conc : '')).join('; '),

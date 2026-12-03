@@ -132,9 +132,19 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
   const types = text => readSds([{number: 1, text: text + pad}]).hazards.map(h => h.type);
   check('non-flammable aerosol class table', types('SECTION 2: Hazards identification\nAEROSOLS - Category 3\nSECTION 3: Composition').includes('Aerosol'));
   check('combustible dust', types('SECTION 2: Hazards identification\nHazard statements: May form combustible dust concentrations in air\nSECTION 3: Composition').includes('Combustible dust'));
-  const old = readSds([{number: 1, text: '1. IDENTIFICATION\n2. COMPOSITION/INFORMATION ON INGREDIENTS\nOil\n3. HAZARDS IDENTIFICATION\nMay cause irritation to eyes.\n4. FIRST AID MEASURES' + pad}]);
+  const old = readSds([{number: 1, text: '1. IDENTIFICATION\n2. COMPOSITION/INFORMATION ON INGREDIENTS\nOil\n3. HAZARDS IDENTIFICATION\nMay cause cancer.\n4. FIRST AID MEASURES' + pad}]);
   check('old layout without the word SECTION is read and flagged for review', old.questions.some(q => /pre-2012/.test(q)));
   const paint = readSds([{number: 1, text: 'SECTION 1 - PRODUCT\nEMERGENCY OVERVIEW:\nExtremely flammable. HARMFUL OR FATAL IF SWALLOWED.\nSECTION 2 - COMPOSITION INFORMATION' + pad}]);
   check('"harmful or fatal if swallowed" is not read as highly toxic', !paint.hazards.some(h => h.type === 'Highly toxic'));
   check('a flammable warning without a class is held', paint.questions.some(q => /flammable/.test(q)));
+}
+
+// Irritation alone does not hold a sheet; anything beyond it still does.
+{
+  const {readSds} = await import('./sds-reader.mjs');
+  const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
+  const q = words => readSds([{number: 1, text: '1. IDENTIFICATION\n2. COMPOSITION\nx\n3. HAZARDS IDENTIFICATION\n' + words + '\n4. FIRST AID MEASURES\n9. PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: solid' + pad}]).questions.some(x => /pre-2012/.test(x));
+  if (q('Dust may irritate eyes.')) throw Error('irritant only should not be held');
+  if (!q('Dust may irritate eyes. May cause cancer.')) throw Error('more than irritation must stay held');
+  console.log('ok irritant-only rule');
 }
