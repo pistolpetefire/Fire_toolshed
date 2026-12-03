@@ -39,4 +39,18 @@ function loop(now){
  }
  requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+</script><button id="snd" style="position:fixed;left:8px;top:8px;padding:12px;background:none;border:0;color:#fff;font:bold 15px system-ui">🔊 Music</button>
+<script>
+// Tchaikovsky, Dance of the Sugar Plum Fairy (1892), played with Web Audio. [MIDI note, eighth notes]
+(function(){
+const tune=[[79,1],[76,1],[79,2],[78,2],[75,2],[76,2],[74,1],[74,1],[74,2],[73,1],[73,1],[73,2],[72,1],[72,1],[72,2],[71,1],[76,1],[72,1],[76,1],[71,2],[0,4]];
+let ac,out,on=true,n=0,when=0;const b=document.getElementById('snd');
+function tick(){while(when<ac.currentTime+.3){const [m,d]=tune[n++%tune.length];if(m){const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=440*Math.pow(2,(m-69)/12);g.gain.setValueAtTime(.2,when);g.gain.exponentialRampToValueAtTime(.001,when+d*.28);o.connect(g);g.connect(out);o.start(when);o.stop(when+d*.3)}when+=d*.27}}
+function start(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);when=ac.currentTime+.1;setInterval(tick,100)}if(on)ac.resume()}
+addEventListener('pointerup',start);addEventListener('keydown',start);
+b.addEventListener('pointerdown',e=>e.stopPropagation());
+b.addEventListener('pointerup',e=>e.stopPropagation());
+b.onclick=()=>{if(!ac){on=true;start()}else{on=!on;on?ac.resume():ac.suspend()}b.textContent=on?'🔊 Music':'🔇 Music'};
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden||!on?ac.suspend():ac.resume()});
+})();
 </script></body></html>
