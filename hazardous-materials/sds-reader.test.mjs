@@ -145,6 +145,7 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
   const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
   const q = words => readSds([{number: 1, text: '1. IDENTIFICATION\n2. COMPOSITION\nx\n3. HAZARDS IDENTIFICATION\n' + words + '\n4. FIRST AID MEASURES\n9. PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: solid' + pad}]).questions.some(x => /pre-2012/.test(x));
   if (q('Dust may irritate eyes.')) throw Error('irritant only should not be held');
+  if (q('May cause an allergic skin reaction.')) throw Error('sensitizer only should not be held');
   if (!q('Dust may irritate eyes. May cause cancer.')) throw Error('more than irritation must stay held');
   console.log('ok irritant-only rule');
 }
