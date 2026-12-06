@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ESSAY_PROMPTS, TOP50, type TopItem } from '../data/top50';
+import { ESSAY_PROMPTS, SCENARIO_ESSAYS, TOP50, type TopItem } from '../data/top50';
 
 function Answers({ item }: { item: TopItem }) {
   return (
@@ -47,7 +47,20 @@ export function Essay() {
         )}
       </div>
 
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-semibold">Scenario essays</h2>
+        {SCENARIO_ESSAYS.map(([q, points]) => (
+          <details key={q} className="card p-4">
+            <summary className="cursor-pointer text-sm font-semibold">{q}</summary>
+            <ul className="mt-3 list-disc pl-5 text-sm">
+              {points.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+          </details>
+        ))}
+      </section>
+
       <div className="space-y-2">
+        <h2 className="font-display text-lg font-semibold">Top 50</h2>
         {TOP50.map((item) => (
           <details key={item.n} className="card p-4">
             <summary className="cursor-pointer text-sm font-semibold">{item.n}. {item.title}</summary>

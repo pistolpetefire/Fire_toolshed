@@ -65,3 +65,17 @@ export const ESSAY_PROMPTS: [string, keyof TopItem][] = [
   ['What is it?', 'what'], ['Why is it important?', 'why'], ['What are its components?', 'parts'],
   ['How does it function?', 'works'], ['A practical application', 'use'], ['Its limitations', 'limits'],
 ];
+
+/** Applied essay prompts: [question, points a full answer should hit]. */
+export const SCENARIO_ESSAYS: [string, string[]][] = [
+  ['A city says fires are getting worse because the count rose. How would you test that claim?', ['Pick the outcome (fires, injuries, deaths, loss)', 'Use a rate per population, not a raw count', 'Check that reporting and areas are comparable', 'Separate frequency from severity']],
+  ['Compare the escape problems at the Triangle factory and the Station nightclub.', ['Identify each occupancy', 'Triangle: upper floors, locked and failing escape routes', 'Station: fast growth on foam, crowding at the main door', 'Design needs both usable routes and enough time']],
+  ['Trace how smoke from a room fire can trap people down a corridor.', ['Plume entrains air and builds a hot upper layer', 'Ceiling jet and open door move smoke out', 'Heat, toxic gas and lost visibility limit escape', 'Doors, detection and sprinklers interrupt it']],
+  ['Why is flash point not the same thing as boiling point or flammable limits?', ['Flash point: temperature giving ignitable vapor in a test', 'Boiling point: vapor pressure equals surrounding pressure', 'Limits: concentration range in air', 'Temperature and concentration are different measures']],
+  ['Dust is found on beams above a process. Explain the hazard and what you would do.', ['Fugitive dust and the dust pentagon', 'Primary blast lofts dust for a secondary explosion', 'Record material, extent and release points', 'Fix leaks, collect and clean safely, then verify']],
+  ['A manager says evacuation takes two minutes because that is the walk. Respond.', ['Detection and alarm time', 'Pre-movement delay', 'Travel, queues and assisted movement', 'Compare total RSET with ASET and keep a margin']],
+  ['You find an unsealed pipe penetration and a wedged-open fire door. Write the finding.', ['What protection each defeats', 'Check records and the tested firestop system', 'Remove wedge and confirm closing and latching', 'Verify in the field and follow up']],
+  ['Explain alarm, supervisory and trouble signals and why the difference matters.', ['Alarm: possible fire', 'Supervisory: protection system off normal', 'Trouble: fault in the alarm system', 'Each gets a different response']],
+  ['Compare wet, dry, preaction and deluge sprinkler systems.', ['What is in the pipe', 'What operates the valve', 'Closed sprinklers versus open outlets', 'Where each is used and its limitation']],
+  ['Workers use a flammable solvent. Control the hazard.', ['Identify hazard and exposure', 'Apply the hierarchy: eliminate or substitute first', 'Engineering, administrative, then PPE', 'Measure effectiveness and judge residual risk']],
+];
