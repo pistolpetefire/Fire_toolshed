@@ -1,4 +1,5 @@
 import type { UnitId } from '../types';
+import { TOP50 } from './top50';
 
 export interface LessonSection { heading: string; body?: string; bullets?: string[]; examTip?: string; }
 export interface UnitLesson { unitId: UnitId; intro: string; sections: LessonSection[]; mustKnow: string[]; traps: string[]; }
@@ -8,6 +9,21 @@ const STUB: Omit<UnitLesson, 'unitId'> = {
   sections: [{ heading: 'Coming after Exam 1', body: 'Exam 1 is Weeks 1–4 and the assigned FPHB chapters only.' }],
   mustKnow: [], traps: [],
 };
+
+function fromTop50(unitId: UnitId): UnitLesson {
+  const items = TOP50.filter((t) => t.unitId === unitId);
+  return {
+    unitId,
+    intro: 'Final review topics from the instructor Top 50 list.',
+    sections: items.map((t) => ({
+      heading: t.title,
+      body: `${t.what} ${t.why}`,
+      bullets: [`Parts: ${t.parts}`, `How it works: ${t.works}`, `Use: ${t.use}`, `Limits: ${t.limits}`],
+    })),
+    mustKnow: items.map((t) => `${t.title}: ${t.what}`),
+    traps: [],
+  };
+}
 
 export const unitLessons: Record<UnitId, UnitLesson> = {
   'unit-1': {
@@ -95,14 +111,14 @@ export const unitLessons: Record<UnitId, UnitLesson> = {
     mustKnow: ['Prevention ≠ inspection only', 'Adopt–review–permit–inspect', 'Tied to home-fire data'],
     traps: ['Do not import OSHA process-safety detail from later weeks'],
   },
-  'unit-8': { unitId: 'unit-8', ...STUB },
-  'unit-9': { unitId: 'unit-9', ...STUB },
-  'unit-10': { unitId: 'unit-10', ...STUB },
-  'unit-11': { unitId: 'unit-11', ...STUB },
-  'unit-12': { unitId: 'unit-12', ...STUB },
-  'unit-13': { unitId: 'unit-13', ...STUB },
-  'unit-14': { unitId: 'unit-14', ...STUB },
-  'unit-15': { unitId: 'unit-15', ...STUB },
+  'unit-8': fromTop50('unit-8'),
+  'unit-9': fromTop50('unit-9'),
+  'unit-10': fromTop50('unit-10'),
+  'unit-11': fromTop50('unit-11'),
+  'unit-12': fromTop50('unit-12'),
+  'unit-13': fromTop50('unit-13'),
+  'unit-14': fromTop50('unit-14'),
+  'unit-15': fromTop50('unit-15'),
   'unit-16': { unitId: 'unit-16', ...STUB },
 };
 

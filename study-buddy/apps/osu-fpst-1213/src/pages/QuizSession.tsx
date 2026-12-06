@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { p } from '../basePath';
 import { ArrowLeft, CheckCircle2, XCircle, Trophy, RotateCcw } from 'lucide-react';
@@ -9,7 +9,7 @@ import {
   getMcForUnit,
   getQuestionsByType,
   shuffle,
-  shuffleQuizItem,
+  balanceDeck,
 } from '../data/quizQuestions';
 import { courseUnits, getUnitById } from '../data/courseUnits';
 import { useProgressContext } from '../context/ProgressContext';
@@ -24,6 +24,9 @@ import type {
   UnitId,
 } from '../types';
 import { isUnitId } from '../types';
+import { buildMockFinal, drillPool } from '../data/finalDeck';
+import { READINGS } from '../data/finalBank';
+import { missedFinalIds } from './Final';
 
 const VALID: QuizType[] = ['multiple-choice', 'matching'];
 
@@ -40,25 +43,41 @@ export function ExamPrep() {
   if (id !== 1 && id !== 2 && id !== 3 && id !== 4) {
     return <Navigate to={p('/quizzes')} replace />;
   }
-  if (id !== 1) {
-    return (
-      <div className="mx-auto max-w-lg space-y-4">
-        <Link to={p('/quizzes')} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-orange-700">
-          <ArrowLeft className="h-4 w-4" /> Quizzes
-        </Link>
-        <div className="card p-8 text-center">
-          <h1 className="font-display text-xl font-bold">{examBlockLabel(id)}</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            This bank fills in after Exam 1. The live practice exam is the F26 on-campus review set.
-          </p>
-          <Link to={p('/quizzes/exam/1')} className="btn-primary mt-4 inline-flex">
-            Open Exam 1 practice
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (id !== 1) return <Navigate to={p('/final')} replace />;
   return <QuizRunner type="exam-prep" examBlock={1} />;
+}
+
+interface CustomDeck {
+  title: string;
+  build: () => QuizQuestion[];
+  minutes?: number;
+}
+
+export function MockFinal() {
+  return <QuizRunner type="exam-prep" custom={{ title: 'Practice final', build: buildMockFinal, minutes: 110 }} />;
+}
+
+export function FinalDrill() {
+  const { key = 'all' } = useParams<{ key: string }>();
+  const { progress } = useProgressContext();
+  const [missed] = useState(() => missedFinalIds(progress.quizHistory));
+  const { title, pool } = drillPool(key, missed);
+  return <QuizRunner key={key} type="multiple-choice" custom={{ title, build: () => balanceDeck(shuffle(pool)) }} />;
+}
+
+function Countdown({ minutes }: { minutes: number }) {
+  const [end] = useState(() => Date.now() + minutes * 60000);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, Math.round((end - now) / 1000));
+  return (
+    <span className="text-sm tabular-nums text-slate-500">
+      {left === 0 ? 'Time is up' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`}
+    </span>
+  );
 }
 
 function buildDeck(type: QuizType, unitFilter: string | null, examBlock?: ExamBlockId): QuizQuestion[] {
@@ -71,17 +90,17 @@ function buildDeck(type: QuizType, unitFilter: string | null, examBlock?: ExamBl
     unitFilter && isUnitId(unitFilter)
       ? getMcForUnit(unitFilter)
       : getQuestionsByType('multiple-choice').filter((q) => q.type === 'multiple-choice');
-  return shuffle(pool).slice(0, Math.min(12, pool.length)).map(shuffleQuizItem);
+  return balanceDeck(shuffle(pool).slice(0, Math.min(12, pool.length)));
 }
 
-function QuizRunner({ type, examBlock }: { type: QuizType; examBlock?: ExamBlockId }) {
+function QuizRunner({ type, examBlock, custom }: { type: QuizType; examBlock?: ExamBlockId; custom?: CustomDeck }) {
   const { updateProgress } = useProgressContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const unitFilter = searchParams.get('unit');
 
   const [sessionKey, setSessionKey] = useState(0);
   const questions = useMemo(
-    () => buildDeck(type, unitFilter, examBlock),
+    () => (custom ? custom.build() : buildDeck(type, unitFilter, examBlock)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [type, unitFilter, examBlock, sessionKey]
   );
@@ -164,6 +183,12 @@ function QuizRunner({ type, examBlock }: { type: QuizType; examBlock?: ExamBlock
             </div>
           )}
           <div className="mt-6 flex flex-wrap justify-center gap-2">
+            {custom && (
+              <>
+                <Link to={p('/final')} className="btn-secondary">Final hub</Link>
+                <Link to={p('/essay')} className="btn-secondary">Essay prep</Link>
+              </>
+            )}
             <Link to={p('/quizzes')} className="btn-secondary">
               All quizzes
             </Link>
@@ -239,16 +264,17 @@ function QuizRunner({ type, examBlock }: { type: QuizType; examBlock?: ExamBlock
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-display text-xl font-bold sm:text-2xl">
-            {examBlock ? examBlockLabel(examBlock) : type.replace('-', ' ')}
+            {custom ? custom.title : examBlock ? examBlockLabel(examBlock) : type.replace('-', ' ')}
           </h1>
+          {custom?.minutes && <Countdown key={sessionKey} minutes={custom.minutes} />}
           <span className="text-sm text-slate-500">
             {qi + 1} / {questions.length}
           </span>
         </div>
 
-        {!examBlock && (
+        {!examBlock && !custom && (
           <div className="mt-3 flex flex-wrap gap-2">
-            <FilterChip label="All Exam 1" active={!unitFilter} onClick={() => setUnit('all')} />
+            <FilterChip label="All" active={!unitFilter} onClick={() => setUnit('all')} />
             {readyUnits.map((u) => (
               <FilterChip
                 key={u.id}
@@ -279,7 +305,7 @@ function QuizRunner({ type, examBlock }: { type: QuizType; examBlock?: ExamBlock
 
       <div className="card p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {getUnitById(q.unitId)?.chapter ?? q.unitId}
+          {(q.type === 'multiple-choice' && READINGS.find((r) => r.key === q.reading)?.label) || getUnitById(q.unitId)?.chapter}
         </p>
         <h2 className="mt-2 text-lg font-semibold leading-snug text-slate-900 dark:text-white">{q.prompt}</h2>
 

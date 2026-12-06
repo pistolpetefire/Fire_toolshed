@@ -1,6 +1,7 @@
 import type { Flashcard, UnitId } from '../types';
+import { TOP50 } from './top50';
 
-export const builtInFlashcards: Flashcard[] = [
+const baseCards: Flashcard[] = [
   { id: 'fc-acr-01', unitId: 'unit-5', tags: ['acronym'], front: 'What does NFPA stand for?', back: 'National Fire Protection Association. Writes model codes/standards and the Fire Protection Handbook. Not the same as SFPE.' },
   { id: 'fc-acr-02', unitId: 'unit-1', tags: ['acronym'], front: 'What does SFPE stand for?', back: 'Society of Fire Protection Engineers. The fire-protection engineering professional society.' },
   { id: 'fc-acr-03', unitId: 'unit-1', tags: ['acronym'], front: 'What does ASSP stand for?', back: 'American Society of Safety Professionals. The safety professional society in the Week 1 reading list.' },
@@ -56,6 +57,16 @@ export const builtInFlashcards: Flashcard[] = [
   { id: 'fc-fire-06', unitId: 'unit-2', tags: ['history'], front: 'Beverly Hills Supper Club — year, location, lesson?', back: '1977 Southgate, Kentucky nightclub. Electrical + overcrowding, delayed alarm, no sprinklers; 165 dead. Assembly sprinklers and occupant notification.' },
   { id: 'fc-fire-07', unitId: 'unit-2', tags: ['history'], front: 'Station Nightclub — year, ignition, codes?', back: '2003 West Warwick, Rhode Island. Pyrotechnics ignited polyurethane foam; no sprinklers; 100 dead. NFPA 101 nightclub sprinklers, foam limits, crowd managers, pyro permits.' },
 ];
+
+const finalCards: Flashcard[] = TOP50.map((t) => ({
+  id: `fc-top-${t.n}`,
+  unitId: t.unitId,
+  tags: ['final'],
+  front: `${t.title}: what is it and why does it matter?`,
+  back: `${t.what} ${t.why} Limits: ${t.limits}`,
+}));
+
+export const builtInFlashcards: Flashcard[] = [...baseCards, ...finalCards];
 
 export function getFlashcardsForUnit(unitId: UnitId, extras: Flashcard[] = []): Flashcard[] {
   return [...builtInFlashcards, ...extras].filter((c) => c.unitId === unitId);

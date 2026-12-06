@@ -14,7 +14,7 @@ export function UnitsList() {
       <header>
         <h1 className="page-title">Chapter path</h1>
         <p className="page-subtitle">
-          One unit per Exam 1 topic from the F26 review. Later chapters are mapped and stay stubbed until after Monday.
+          Every unit is open. Units 8–15 follow the final review Top 50.
         </p>
       </header>
 

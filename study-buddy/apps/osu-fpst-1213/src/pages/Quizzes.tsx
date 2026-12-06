@@ -37,7 +37,7 @@ export function Quizzes() {
       <header>
         <h1 className="page-title">Quizzes</h1>
         <p className="page-subtitle">
-          Chapter drills, matching, and a mixed Exam 1 practice exam aligned to the F26 on-campus review. Scores stay
+          For the final, start at the Final exam card: new questions by reading assignment. Exam 1 practice is still here. Scores stay
           in this browser. Do not open this during the exam.
         </p>
       </header>
@@ -47,14 +47,14 @@ export function Quizzes() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {EXAM_BLOCKS.map((block) => {
             const nums = block.unitIds.map((id) => getUnitById(id)?.chapter).filter(Boolean).join(', ');
-            const live = block.id === 1;
+            const live = block.id === 1 || block.id === 4;
             return (
               <div
                 key={block.id}
                 className={`card flex flex-col p-4 ${live ? 'hover:border-orange-300 hover:shadow-md' : 'opacity-70'}`}
               >
                 {live ? (
-                  <Link to={p(`/quizzes/exam/${block.id}`)} className="group flex flex-1 flex-col">
+                  <Link to={p(block.id === 4 ? '/final' : `/quizzes/exam/${block.id}`)} className="group flex flex-1 flex-col">
                     <h3 className="font-display font-semibold">{block.title}</h3>
                     <p className="mt-1 text-sm text-slate-500">{nums}</p>
                     <p className="mt-1 flex-1 text-xs text-slate-400">{block.note}</p>
@@ -66,7 +66,7 @@ export function Quizzes() {
                   <div className="flex flex-1 flex-col">
                     <h3 className="font-display font-semibold">{block.title}</h3>
                     <p className="mt-1 text-sm text-slate-500">{nums}</p>
-                    <p className="mt-1 flex-1 text-xs text-slate-400">Bank fills in after Exam 1.</p>
+                    <p className="mt-1 flex-1 text-xs text-slate-400">Covered in the Final.</p>
                   </div>
                 )}
                 {block.id === 1 && (

@@ -1,5 +1,7 @@
 import type { ExamBlockId, MatchingQuestion, MCQuestion, QuizQuestion, QuizType, UnitId } from '../types';
 
+import { finalQuestions } from './finalBank';
+
 export const mcQuestions: MCQuestion[] = [
   { id: 'mc-01', type: 'multiple-choice', unitId: 'unit-1', objective: 1, kind: 'concept', prompt: 'An FP&S professional exists primarily to:', options: [
       'Write fire-service memoirs',
@@ -307,19 +309,23 @@ export function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-/** Shuffle answer order so the authored correctIndex cannot be memorized. */
-export function shuffleMc(q: MCQuestion): MCQuestion {
-  const pairs = q.options.map((opt, i) => ({ opt, correct: i === q.correctIndex }));
-  const shuffled = shuffle(pairs);
-  return {
-    ...q,
-    options: shuffled.map((p) => p.opt),
-    correctIndex: shuffled.findIndex((p) => p.correct),
-  };
-}
-
-export function shuffleQuizItem(q: QuizQuestion): QuizQuestion {
-  return q.type === 'multiple-choice' ? shuffleMc(q) : q;
+/**
+ * Shuffle each item's options so the correct answer lands on A, B, C and D equally often
+ * across the deck (counts differ by at most one). Matching items pass through unchanged.
+ */
+export function balanceDeck<T extends QuizQuestion>(deck: T[]): T[] {
+  const total = deck.filter((q) => q.type === 'multiple-choice').length;
+  const start = Math.floor(Math.random() * 4);
+  const slots = shuffle(Array.from({ length: total }, (_, i) => (start + i) % 4));
+  let next = 0;
+  return deck.map((q) => {
+    if (q.type !== 'multiple-choice') return q;
+    const mc = q as MCQuestion;
+    const target = slots[next++] % mc.options.length;
+    const options = shuffle(mc.options.filter((_, i) => i !== mc.correctIndex));
+    options.splice(target, 0, mc.options[mc.correctIndex]);
+    return { ...q, options, correctIndex: target };
+  });
 }
 
 export function getQuestionsByType(type: QuizType): QuizQuestion[] {
@@ -327,7 +333,8 @@ export function getQuestionsByType(type: QuizType): QuizQuestion[] {
 }
 
 export function getMcForUnit(unitId: UnitId): MCQuestion[] {
-  return mcQuestions.filter((q) => q.unitId === unitId);
+  // Chapter drills use only the new final-exam bank; the older items stay in Exam 1 practice.
+  return finalQuestions.filter((q) => q.unitId === unitId);
 }
 
 export function getQuestionsForUnit(unitId: UnitId): MCQuestion[] {
@@ -336,7 +343,7 @@ export function getQuestionsForUnit(unitId: UnitId): MCQuestion[] {
 
 export function buildUnitQuizDeck(unitId: UnitId, n = 12): MCQuestion[] {
   const bank = getMcForUnit(unitId);
-  return shuffle(bank).slice(0, Math.min(n, bank.length)).map(shuffleMc);
+  return balanceDeck(shuffle(bank).slice(0, Math.min(n, bank.length)));
 }
 
 export function getMatchingForUnit(unitId: UnitId): MatchingQuestion[] {
@@ -351,7 +358,7 @@ export function getExamPracticeDeck(blockId: ExamBlockId): QuizQuestion[] {
   const vocab = shuffle(mc.filter((q) => q.kind === 'vocab')).slice(0, 10);
   const restMc = shuffle(mc.filter((q) => !vocab.includes(q)));
   const pool = shuffle([...vocab, ...restMc, ...matching]);
-  return pool.slice(0, Math.min(50, pool.length)).map(shuffleQuizItem);
+  return balanceDeck(pool.slice(0, Math.min(50, pool.length)));
 }
 
 export function examBlockLabel(blockId: ExamBlockId): string {
