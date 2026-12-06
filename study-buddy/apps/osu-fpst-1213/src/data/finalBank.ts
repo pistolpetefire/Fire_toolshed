@@ -6,6 +6,7 @@ import { rowsC } from './final/bankMaterials';
 import { rowsD } from './final/bankSafety';
 import { rowsE } from './final/bankLifeBuilding';
 import { rowsF } from './final/bankSystems';
+import { rowsG } from './final/bankKeyTerms';
 
 /**
  * Reading groups from the F26 final review. Topic names follow the course outline;
@@ -66,7 +67,7 @@ export const READINGS: { key: string; label: string; weeks: '1-5' | '6-10' | '11
   { key: '16-3', label: 'FPH 16-3 · Sprinkler systems', weeks: '11-15', unitId: 'unit-15' },
 ];
 
-export const finalRows: Row[] = [...rowsA, ...rowsB, ...rowsC, ...rowsD, ...rowsE, ...rowsF];
+export const finalRows: Row[] = [...rowsA, ...rowsB, ...rowsC, ...rowsD, ...rowsE, ...rowsF, ...rowsG];
 
 /** Option order is [best, close, throwaway, throwaway]; it is shuffled when a deck is built. */
 export const finalQuestions: MCQuestion[] = finalRows.map((r, i) => {
