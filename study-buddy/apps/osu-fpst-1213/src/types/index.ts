@@ -77,6 +77,8 @@ export interface MCQuestion {
   explanation: string;
   objective?: number;
   kind?: 'concept' | 'vocab' | 'application';
+  /** Final-review reading group key. */
+  reading?: string;
 }
 
 export interface MatchingPair {

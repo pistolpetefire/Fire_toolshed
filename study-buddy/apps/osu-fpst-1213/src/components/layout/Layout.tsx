@@ -15,13 +15,15 @@ import {
   GraduationCap,
   CalendarCheck,
   BookA,
+  PenLine,
 } from 'lucide-react';
 import { useProgressContext } from '../../context/ProgressContext';
 import { p } from '../../basePath';
 
 const navItems = [
   { to: p('/'), label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: p('/plan'), label: 'Exam 1 plan', icon: CalendarCheck },
+  { to: p('/final'), label: 'Final exam', icon: CalendarCheck },
+  { to: p('/essay'), label: 'Essay · Top 50', icon: PenLine },
   { to: p('/units'), label: 'Chapters', icon: ListOrdered },
   { to: p('/syllabus'), label: 'Syllabus', icon: GraduationCap },
   { to: p('/flashcards'), label: 'Flashcards', icon: Layers },

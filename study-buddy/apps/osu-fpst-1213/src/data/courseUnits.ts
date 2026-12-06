@@ -1,4 +1,5 @@
 import type { ExamBlockId, UnitId } from '../types';
+import { TOP50 } from './top50';
 
 export interface CourseObjective {
   number: number;
@@ -36,7 +37,7 @@ export const EXAM_BLOCKS: {
     title: 'Exam 2',
     when: 'Mon Oct 26',
     unitIds: ['unit-8', 'unit-9', 'unit-10', 'unit-11'],
-    note: 'After Exam 1',
+    note: 'Fire behavior, materials, safety',
   },
   {
     id: 3,
@@ -48,9 +49,9 @@ export const EXAM_BLOCKS: {
   {
     id: 4,
     title: 'Final Exam',
-    when: 'Mon Dec 7 · Noble 108',
-    unitIds: ['unit-14', 'unit-15', 'unit-16'],
-    note: 'Wrap-up',
+    when: 'Mon Dec 7 · 8:00 a.m. · Noble 108',
+    unitIds: ['unit-14', 'unit-15'],
+    note: 'Comprehensive: 66 MC, 1 essay, 1 bonus',
   },
 ];
 
@@ -60,10 +61,10 @@ const later = (id: UnitId, number: number, chapter: string, title: string, examB
   chapter,
   title,
   shortTitle: title,
-  topics: ['After Exam 1'],
+  topics: TOP50.filter((t) => t.unitId === id).map((t) => t.title),
   examBlock,
-  ready: false,
-  objectives: [{ number: 1, text: 'Later unit.' }],
+  ready: true,
+  objectives: [{ number: 1, text: 'For each topic: what it is, why it matters, parts, function, use, limits.' }],
 });
 
 export const courseUnits: CourseUnit[] = [
@@ -178,8 +179,7 @@ export const courseUnits: CourseUnit[] = [
   later('unit-13', 13, 'Wk 12–13', 'Occupancy, construction, egress', 3),
   later('unit-14', 14, 'Wk 14', 'Fire prevention practices', 4),
   later('unit-15', 15, 'Wk 15', 'Detection, containment, suppression', 4),
-  later('unit-16', 16, 'Final', 'Wrap-up and final review', 4),
-];
+  ];
 
 export function getUnitById(id: string | undefined): CourseUnit | undefined {
   if (!id) return undefined;
@@ -191,4 +191,4 @@ export function getUnitsForExam(blockId: ExamBlockId): CourseUnit[] {
 }
 
 export const COURSE_GOAL =
-  'Exam 1 is Monday, September 14, 8:30–9:20 a.m. in NRC 108 (50 minutes, 35–40 T/F + MC + short answer). Drill OSU FPST history, the seven historical fires, WUI terms, codes, and prevention from the F26 review.';
+  'Final exam: Monday, December 7, 8:00–9:50 a.m., Noble 108 (online: due Friday, December 11, 5 p.m.). 66 multiple choice, 1 essay, 1 bonus.';

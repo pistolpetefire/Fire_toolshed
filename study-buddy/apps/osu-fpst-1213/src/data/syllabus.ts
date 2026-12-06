@@ -43,7 +43,7 @@ export const EXAM_DATES = [
   { id: 1, title: 'Exam 1', when: 'Monday, September 14, 2026 · 8:30–9:20 a.m. · NRC 108', format: 'In person · paper + green Scantron · handwritten composition book allowed', covers: 'F26 review: OSU history, fire problem, WUI, historical fires, fire technologies, codes, prevention' },
   { id: 2, title: 'Exam 2', when: 'Monday, October 26, 2026', format: 'In person', covers: 'After Exam 1' },
   { id: 3, title: 'Later unit tests', when: 'See Canvas', format: 'In person', covers: 'After Exam 2' },
-  { id: 4, title: 'Final Exam', when: 'Monday, December 7, 2026 · 8:00–9:50 a.m. · Noble 108', format: 'In person', covers: 'Comprehensive wrap-up' },
+  { id: 4, title: 'Final Exam', when: 'Monday, December 7, 2026 · 8:00–9:50 a.m. · Noble 108', format: 'In person', covers: 'Comprehensive: 66 multiple choice, 1 essay, 1 bonus. Online version due Fri Dec 11, 5 p.m.' },
 ];
 export const POLICY_HIGHLIGHTS = [
   { title: 'Reading list for Exam 1', body: 'FPHB 21st edition: 1-1, 1-3, 1-5, 1-7, 3-1, 3-3. Fire Protection & Safety job-description pages. Historical fire videos. F26 on-campus review slides.' },

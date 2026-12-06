@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { getUnitById, courseUnits, EXAM_BLOCKS } from '../data/courseUnits';
 import { getLesson } from '../data/lessons';
-import { buildUnitQuizDeck, getQuestionsForUnit, shuffle, shuffleMc } from '../data/quizQuestions';
+import { buildUnitQuizDeck, getQuestionsForUnit, shuffle, balanceDeck } from '../data/quizQuestions';
 import { useProgressContext } from '../context/ProgressContext';
 import {
   addQuizAttempt,
@@ -322,7 +322,7 @@ function QuestionCard({
 }
 
 function PracticePanel({ unitId, onQuiz }: { unitId: UnitId; onQuiz: () => void }) {
-  const bank = useMemo(() => shuffle(getQuestionsForUnit(unitId)).map(shuffleMc), [unitId]);
+  const bank = useMemo(() => balanceDeck(shuffle(getQuestionsForUnit(unitId))), [unitId]);
   const [qi, setQi] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);

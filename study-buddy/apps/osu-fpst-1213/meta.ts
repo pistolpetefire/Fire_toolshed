@@ -10,12 +10,12 @@ export const classAppMeta = {
   school: 'Oklahoma State University',
   subject: 'Fundamentals of Fire Protection and Safety (Fall 2026)',
   description:
-    'Exam 1 (Mon Sep 14, 8:30–9:20, NRC 108): OSU history, seven historical fires, WUI, codes, prevention. F26 on-campus review.',
+    'Final exam (Mon Dec 7): new questions by reading assignment, 66-question practice final, Top 50 essay prep.',
   status: 'live' as const,
   path: '/classes/osu-fpst-1213',
   color: 'red',
-  version: '0.3.0',
-  tags: ['fire protection', 'FPST', 'OSU', 'FPHB', 'codes', 'WUI', 'NFPA', 'Exam 1'],
+  version: '0.4.0',
+  tags: ['fire protection', 'FPST', 'OSU', 'FPHB', 'codes', 'WUI', 'NFPA', 'Final Exam'],
 };
 
 export type ClassAppMeta = typeof classAppMeta;

@@ -12,6 +12,9 @@ import { Exam1Guide } from './pages/Exam1Guide';
 import { StudyPlan } from './pages/StudyPlan';
 import { Settings } from './pages/Settings';
 import { Acronyms } from './pages/Acronyms';
+import { Final } from './pages/Final';
+import { Essay } from './pages/Essay';
+import { MockFinal, FinalDrill } from './pages/QuizSession';
 import { NotFound } from './pages/NotFound';
 
 /**
@@ -34,6 +37,10 @@ export default function OsuFpst1213App() {
           <Route path="quizzes/exam/1/guide" element={<Exam1Guide />} />
           <Route path="quizzes/exam/:blockId" element={<ExamPrep />} />
           <Route path="quizzes/:quizType" element={<QuizSession />} />
+          <Route path="final" element={<Final />} />
+          <Route path="final/exam" element={<MockFinal />} />
+          <Route path="final/drill/:key" element={<FinalDrill />} />
+          <Route path="essay" element={<Essay />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Route>
