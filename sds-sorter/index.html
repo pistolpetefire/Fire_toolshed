@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>SDS Sorter</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<h1>SDS Sorter</h1>
+<p class="lead">Load your safety data sheets. Products with no hazard the IBC/IFC tables cover come off the list. Everything else stays, and anything unclear is held for a person.</p>
+
+<section class="card" aria-labelledby="s1"><h2 id="s1">1. Project</h2>
+<div class="row"><label>Project name<input id="project" autocomplete="off"></label>
+<label>Code edition<select id="edition"><option>2024</option><option>2021</option></select></label>
+<label>Reviewer<input id="reviewer" autocomplete="off"></label></div></section>
+
+<section class="card" aria-labelledby="s2"><h2 id="s2">2. Load SDSs</h2>
+<p>PDF files or a ZIP of PDFs. Up to about 1,500. Nothing leaves this computer.</p>
+<input id="files" type="file" accept=".pdf,.zip,application/pdf,application/zip" multiple>
+<div class="row"><button id="sort" disabled>Sort them</button><button id="stop" class="secondary" hidden>Pause</button></div>
+<p id="status" role="status" aria-live="polite"></p></section>
+
+<section class="card" id="results" hidden aria-labelledby="s3"><h2 id="s3">3. Result</h2>
+<div class="tiles" id="tiles"></div>
+<div class="row"><button id="export-sorted">Download sorted list (Excel)</button>
+<button id="export-owner" class="secondary">Download owner workbook (Excel)</button></div>
+<p class="note">The sorted list is an internal working file. The owner workbook lists only the products still on the list.</p>
+<h3>Hazard list</h3><div id="hazard"></div>
+<h3>Needs review</h3><div id="review"></div>
+<details><h3 style="display:inline">Removed: no hazard</h3><div id="removed"></div></details></section>
+
+<footer><button id="reset" class="secondary">Clear everything stored in this browser</button></footer>
+</main><script type="module" src="app.mjs"></script></body></html>
