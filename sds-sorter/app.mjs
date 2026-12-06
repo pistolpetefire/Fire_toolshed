@@ -10,7 +10,7 @@ import {loadWorkspace, persistWorkspace, storePdf, storePages, loadPages, clearA
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-let w = freshWorkspace(), cancelled = false, busy = false;
+let w = freshWorkspace(), cancelled = false, busy = false, casBasis = '';
 
 const save = () => persistWorkspace(w);
 const status = t => { $('#status').textContent = t; };
@@ -24,9 +24,9 @@ function render() {
   const s = sorted(), c = s.counts;
   $('#results').hidden = !c.total;
   $('#tiles').innerHTML = [['hz', c.hazard, 'Hazard list'], ['rv', c.review, 'Needs review'], ['ok', c.removed, 'Removed: no hazard'], ['', c.total, 'Total files sorted']].map(([k, n, l]) => `<div class="tile ${k}"><b>${n}</b>${l}</div>`).join('');
-  $('#hazard').innerHTML = table(['Product', 'Hazards', 'SDS file'], s.hazard.map(x => [x.name, x.why, x.file]));
-  $('#review').innerHTML = table(['Product / file', 'Why it is held', 'SDS file'], [...s.review.map(x => [x.name, x.why, x.file]), ...s.notRead.map(x => [x.source, x.why, x.source])]);
-  $('#removed').innerHTML = table(['Product', 'Basis', 'SDS file'], s.removed.map(x => [x.name, x.why, x.file]));
+  $('#hazard').innerHTML = table(['Product', 'Hazards', 'H numbers', 'CAS list result', 'SDS file'], s.hazard.map(x => [x.name, x.why, x.h, x.casResult, x.file]));
+  $('#review').innerHTML = table(['Product / file', 'Why it is held', 'H numbers', 'CAS list result', 'SDS file'], [...s.review.map(x => [x.name, x.why, x.h, x.casResult, x.file]), ...s.notRead.map(x => [x.source, x.why, '', '', x.source])]);
+  $('#removed').innerHTML = table(['Product', 'CAS checked', 'CAS list result', 'H numbers', 'SDS file'], s.removed.map(x => [x.name, x.cas, x.casResult, x.h, x.file]));
   $('#sort').disabled = busy || !$('#files').files.length;
 }
 
@@ -61,7 +61,7 @@ $('#files').onchange = () => { $('#sort').disabled = busy || !$('#files').files.
 $('#sort').onclick = run;
 $('#stop').onclick = () => { cancelled = true; };
 for (const id of ['#project', '#edition', '#reviewer']) $(id).onchange = async () => { readSettings(); await save(); };
-$('#export-sorted').onclick = () => { readSettings(); download(xlsxBytes(null, sortedSheets(w, sorted(), {reviewer: w.project.reviewer})), fileSafe(w.project.name) + ' SDS Sort.xlsx', XLSX); };
+$('#export-sorted').onclick = () => { readSettings(); download(xlsxBytes(null, sortedSheets(w, sorted(), {reviewer: w.project.reviewer, basis: casBasis})), fileSafe(w.project.name) + ' SDS Sort.xlsx', XLSX); };
 $('#export-owner').onclick = async () => {
   readSettings();
   const keep = ownerRows(w, p => verdict(p).kind !== 'removed');
@@ -76,5 +76,6 @@ $('#reset').onclick = async () => {
 (async () => {
   try { const saved = await loadWorkspace(); if (saved) w = validateWorkspace(saved); } catch { w = freshWorkspace(); }
   $('#project').value = w.project.name; $('#edition').value = w.project.edition || '2024'; $('#reviewer').value = w.project.reviewer;
+  try { const t = await (await fetch(new URL('../hazardous-materials/cas-hazards.json?v=20261203m', import.meta.url))).json(); casBasis = t.source + ' (' + Object.keys(t.codes).length + ' CAS numbers)'; $('#basis').textContent = 'CAS list: ' + casBasis + '.'; } catch { $('#basis').textContent = 'The CAS hazard list did not load; reload before sorting.'; }
   render();
 })();

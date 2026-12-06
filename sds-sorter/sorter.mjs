@@ -5,6 +5,7 @@
 // Rule from the owner: a product is only removed when the SDS AND the CAS list both come back clean.
 // "Cannot read it" or "no CAS to check" always stays on the list.
 import {maqConcern} from '../hazardous-materials/client-copy.mjs?v=20261203n';
+import {casTokens, validCas} from '../hazardous-materials/cas.mjs?v=20261203h';
 
 const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 const fileName = n => clean(String(n || '').replace(/#U([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))));
@@ -29,13 +30,21 @@ export function verdict(p) {
   return {kind: 'review', why};
 }
 
+/** What each check looked at, so a person can see the basis for the sort. H numbers are those read from the SDS (IFC 2024 Table E104.2 table in the reader); CAS numbers are those run against the CAS hazard list. */
+export function facts(p) {
+  const h = [...new Set((p.hazards || []).flatMap(x => (x.fromCasTable ? '' : String(x.sdsEvidence || '')).match(/\bH\d{3}\b/g) || []))];
+  const cas = casTokens((p.cas || '') + '; ' + (p.components || '')).filter(validCas);
+  const casHits = (p.hazards || []).filter(x => x.fromCasTable).map(x => x.type + ' ' + x.classification);
+  return {h: h.join(', ') || 'none read', cas: cas.join(', ') || 'none found', casResult: casHits.length ? 'LISTED: ' + casHits.join('; ') : p.casChecked ? 'none listed' : 'not checked'};
+}
+
 /** Sort every product in a processed workspace. `left` is processAll's list of files it could not turn into products. */
 export function sortWorkspace(w, left = []) {
   const sourceOf = p => fileName((w.sources.find(s => s.id === p.sourceId) || {}).name);
   const out = {hazard: [], review: [], removed: [], notRead: left.map(x => ({source: fileName(x.source), why: x.why}))};
   for (const p of w.products) {
     const v = verdict(p);
-    out[v.kind].push({product: p, id: p.id, name: clean(p.name) || '(unnamed)', file: sourceOf(p), why: v.why});
+    out[v.kind].push({product: p, id: p.id, name: clean(p.name) || '(unnamed)', file: sourceOf(p), why: v.why, ...facts(p)});
   }
   const byName = (a, b) => a.name.localeCompare(b.name);
   for (const k of ['hazard', 'review', 'removed']) out[k].sort(byName);
@@ -47,7 +56,7 @@ const stateOf = v => { const t = String(v || '').toLowerCase(); return /aerosol/
 const hazardText = p => p.hazards.filter(h => h.type !== NONE).map(h => h.type + (h.classification && h.classification !== 'Not applicable' ? ' — ' + h.classification : '')).join('\n');
 
 /** Workbook sheets for xlsxBytes(null, sheets). Internal file: the removed log and review reasons are for the engineer, not the client. */
-export function sortedSheets(w, sorted, {reviewer = '', date = new Date().toISOString().slice(0, 10)} = {}) {
+export function sortedSheets(w, sorted, {reviewer = '', date = new Date().toISOString().slice(0, 10), basis = ''} = {}) {
   const c = sorted.counts;
   const sheet = (name, rows, widths, note) => ({name, rows, headerRows: [4], titleRows: [1], sectionRows: [], merges: ['A1:' + String.fromCharCode(64 + widths.length) + '1', 'A2:' + String.fromCharCode(64 + widths.length) + '2', 'A3:' + String.fromCharCode(64 + widths.length) + '3'], freeze: 'B5', widths});
   const head = (n, note) => [[n], [clean(w.project.name) || 'Project'], [note + (reviewer ? ' Sorted for ' + reviewer + ', ' + date + '.' : ' ' + date + '.')]];
@@ -59,23 +68,28 @@ export function sortedSheets(w, sorted, {reviewer = '', date = new Date().toISOS
       ['Needs review', c.review, 'A person decides. Stays on the list until decided. Includes files that could not be read.'],
       ['Removed (no hazard)', c.removed, 'SDS and CAS hazard list both clean. Taken off the list; kept in the Removed sheet as the audit record.'],
       ['Total', c.total, ''],
+      [''],
+      ['BASIS'],
+      ['Hazards', '', 'IBC Chapter 2 definitions; physical hazards per IBC 307.1(1); health hazards only those of IBC Table 307.1(2): corrosive, toxic, highly toxic.'],
+      ['H numbers', '', 'Read from SDS Section 2 and mapped per 2024 IFC Appendix E Table E104.2.'],
+      ['CAS list', '', basis || 'CAS hazard list'],
     ], [26, 12, 90]),
     sheet('Hazard list', [
       ...head('HAZARD LIST', 'Products that stay on the list because of a hazard.'),
-      ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'PHYSICAL STATE', 'COMPONENTS (CAS)', 'HAZARDS', 'SDS FILE'],
-      ...sorted.hazard.map(({product: p, file}) => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), stateOf(p.physicalState), clean(p.components), hazardText(p), file]),
-    ], [34, 26, 16, 16, 16, 44, 44, 44]),
+      ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'PHYSICAL STATE', 'COMPONENTS (CAS)', 'HAZARDS', 'H NUMBERS (SDS)', 'CAS LIST RESULT', 'SDS FILE'],
+      ...sorted.hazard.map(({product: p, file, h, casResult}) => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), stateOf(p.physicalState), clean(p.components), hazardText(p), h, casResult, file]),
+    ], [34, 26, 16, 16, 16, 44, 44, 20, 36, 44]),
     sheet('Needs review', [
       ...head('NEEDS REVIEW', 'Not removed. Decide each one; the reason is the first thing the reader could not settle.'),
-      ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'WHY IT IS HELD', 'HAZARDS FOUND SO FAR', 'SDS FILE'],
-      ...sorted.review.map(({product: p, file, why}) => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), why, hazardText(p), file]),
-      ...sorted.notRead.map(x => [x.source, '', '', x.why, '', x.source]),
-    ], [34, 26, 16, 70, 44, 44]),
+      ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'WHY IT IS HELD', 'HAZARDS FOUND SO FAR', 'H NUMBERS (SDS)', 'CAS LIST RESULT', 'SDS FILE'],
+      ...sorted.review.map(({product: p, file, why, h, casResult}) => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), why, hazardText(p), h, casResult, file]),
+      ...sorted.notRead.map(x => [x.source, '', '', x.why, '', '', '', x.source]),
+    ], [34, 26, 16, 70, 44, 20, 36, 44]),
     sheet('Removed (no hazard)', [
       ...head('REMOVED: NO HAZARD', 'Audit record of what was taken off the list and why. Not for the client.'),
-      ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'COMPONENTS (CAS)', 'BASIS FOR REMOVAL', 'SDS EVIDENCE', 'SDS FILE'],
-      ...sorted.removed.map(({product: p, file, why}) => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), clean(p.components) || clean(p.cas), why, clean(p.hazards[0]?.sdsEvidence), file]),
-    ], [34, 26, 16, 16, 44, 60, 60, 44]),
+      ['PRODUCT', 'MANUFACTURER', 'PRODUCT NO.', 'SDS REVISION', 'CAS CHECKED', 'CAS LIST RESULT', 'H NUMBERS (SDS)', 'BASIS FOR REMOVAL', 'SDS EVIDENCE', 'SDS FILE'],
+      ...sorted.removed.map(({product: p, file, why, cas, casResult, h}) => [clean(p.name), clean(p.manufacturer), clean(p.productNumber), clean(p.sdsRevision), cas, casResult, h, why, clean(p.hazards[0]?.sdsEvidence), file]),
+    ], [34, 26, 16, 16, 30, 24, 20, 60, 60, 44]),
   ];
   return sheets;
 }

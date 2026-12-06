@@ -85,3 +85,15 @@ test('sorted workbook builds with all four sheets', async () => {
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK');
   assert.ok(!JSON.stringify(sheets).match(/https?:|github\.io|toolshed/i), 'no link back to the tool shed in any output');
 });
+
+test('each row shows the H numbers read and what the CAS list said', async () => {
+  const {sorted} = await run([
+    ['Soap', sheet('Hand soap', 'H315 Causes skin irritation.\nH319 Causes serious eye irritation.')],
+    ['Liar', sheet('Cleaner X', 'Not classified as hazardous according to GHS.', {cas: '67-64-1'})],
+  ]);
+  const soap = sorted.removed[0];
+  assert.match(soap.h, /H315/); assert.match(soap.h, /H319/);
+  assert.equal(soap.cas, '56-81-5'); assert.equal(soap.casResult, 'none listed');
+  const liar = [...sorted.hazard, ...sorted.review].find(x => x.name === 'Cleaner X');
+  assert.match(liar.casResult, /LISTED/); assert.match(liar.cas, /67-64-1/);
+});
