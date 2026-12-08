@@ -17,3 +17,54 @@ assert.equal(checkCas(p, table), false); assert.deepEqual(p.hazards, [none], 'ne
 p = mat('Sulfuric acid (CAS 7664-93-9)', [{type: 'Corrosive', classification: 'liquid'}]);
 assert.equal(checkCas(p, table), false, 'already on the SDS');
 console.log('cas-check tests passed');
+
+// Low-concentration swallowing rule: dilute CAS hits default to not toxic.
+{
+  const {checkCas, upperPercent} = await import('./cas-check.mjs');
+  const {components} = await import('./sds-reader.mjs');
+  const eq = (a, b, why) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(why + ': ' + JSON.stringify(a)); };
+  const table = {version: 't', source: 't', codes: {'69-72-7': 'H302', '108-95-2': 'H301 H314', '7732-18-5': 'H300', '67-56-1': 'H301 H311'}};
+  const run = (components) => {
+    const p = {name: 'X', cas: '', components, questions: [], hazards: [{type: 'No applicable code hazard identified', codeReference: 'IBC'}]};
+    checkCas(p, table); return p.hazards.map(h => h.type).sort().join('|');
+  };
+  const NONE = 'No applicable code hazard identified';
+  eq(run('A (CAS 69-72-7) < 0.5%'), NONE, 'dilute H302');
+  eq(run('A (CAS 7732-18-5) 0.005%'), NONE, 'dilute H300');
+  eq(run('A (CAS 7732-18-5) 0.1%'), 'Highly toxic', 'at the limit stays');
+  eq(run('A (CAS 7732-18-5) < 0.1%'), NONE, 'below the limit clears');
+  eq(run('A (CAS 7732-18-5)'), 'Highly toxic', 'no percentage stays');
+  eq(run('A (CAS 108-95-2) 3'), 'Corrosive|Toxic', 'number without % stays');
+  eq(run('A (CAS 108-95-2) 1%'), 'Corrosive', 'corrosive is not touched');
+  eq(run('A (CAS 67-56-1) 1%'), NONE, 'dilute skin hit clears');
+  eq(run('A (CAS 108-95-2) 15%; B (CAS 69-72-7) 40%').includes('Toxic'), true, 'ingredients add up');
+  eq(upperPercent('>= 1 - < 5%'), {value: 5, below: true}, 'range upper');
+  eq(upperPercent('> 5%'), null, 'open ended');
+  eq(components('Phenol 108-95-2 >=1 - <25%')[0].conc, '>=1 - <25%', 'EU range read in full');
+  eq(components('Phenol 108-95-2 3')[0].conc, '3', 'no invented percent');
+  console.log('ok low concentration rule');
+}
+
+// Skin, corrosive, oxidizer and physical-state defaults.
+{
+  const {checkCas} = await import('./cas-check.mjs');
+  const table = {version: 't', source: 't', codes: {'67-56-1': 'H311', '1310-73-2': 'H314', '7722-84-1': 'H271', '74-98-6': 'H220', '64-17-5': 'H225', '7732-18-5': 'H330'}};
+  const run = (components, physicalState = 'Liquid', name = 'X') => {
+    const p = {name, cas: '', components, physicalState, questions: [], hazards: [{type: 'No applicable code hazard identified', codeReference: 'IBC'}]};
+    checkCas(p, table); return p.hazards.map(h => h.type === 'Oxidizer' ? h.classification.split(' (')[0] : h.type).sort().join('|');
+  };
+  const NONE = 'No applicable code hazard identified';
+  const eq = (a, b, why) => { if (a !== b) throw Error(why + ': ' + a); };
+  eq(run('A (CAS 67-56-1) 10%'), NONE, 'dilute skin');
+  eq(run('A (CAS 67-56-1) 40%'), 'Toxic', 'strong skin');
+  eq(run('A (CAS 1310-73-2) < 1%'), NONE, 'dilute corrosive');
+  eq(run('A (CAS 1310-73-2) 1 - 5%'), 'Corrosive', 'corrosive stays');
+  eq(run('A (CAS 7722-84-1) 3%'), NONE, 'weak peroxide');
+  eq(run('A (CAS 7722-84-1) 35%'), 'Class 2', 'peroxide band');
+  eq(run('A (CAS 74-98-6) 5%'), NONE, 'gas in a liquid');
+  eq(run('A (CAS 74-98-6) 5%', 'Liquid', 'Liquefied petroleum'), 'Flammable gas', 'liquefied keeps');
+  eq(run('A (CAS 64-17-5) 5%', 'Solid'), NONE, 'solvent in a solid');
+  eq(run('A (CAS 64-17-5) 5%', 'Liquid'), 'Flammable liquid', 'liquid with no flash point stays');
+  eq(run('A (CAS 7732-18-5) 0.001%'), 'Highly toxic', 'inhalation stays');
+  console.log('ok other hazard defaults');
+}

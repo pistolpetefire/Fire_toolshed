@@ -1,12 +1,82 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H} from './sds-reader.mjs?v=20261203m';
+import {H} from './sds-reader.mjs?v=20261208c';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
 const NONE = 'No applicable code hazard identified';
 const FIRE = /flammable|combustible/i;
+
+// Percentage below which an ingredient cannot make the whole product hazardous. Each group is added up on its own.
+// Toxic uses the OSHA 1910.1200 Appendix A mixture formula against the code limits (oral 500 mg/kg, skin 1000 mg/kg);
+// corrosive uses the same appendix's 1% limit. Inhalation is not defaulted: a person decides it.
+export const DILUTE = [
+  {limits: {H300: 0.1, H301: 20, H302: 60}, why: 'too dilute to make the product toxic by swallowing'},
+  {limits: {H310: 0.5, H311: 30}, why: 'too dilute to make the product toxic by skin contact'},
+  {limits: {H314: 1}, why: 'under 1%, so the product is not corrosive'},
+];
+
+// Oxidizer class by concentration for named chemicals (IFC Appendix E, E102.1.7.1). '' means not an oxidizer.
+export const OXIDIZER = {
+  '7722-84-1': v => v <= 8 ? '' : v <= 27.5 ? 'Class 1' : v <= 52 ? 'Class 2' : v <= 91 ? 'Class 3' : 'Class 4', // hydrogen peroxide
+  '7697-37-2': v => v <= 40 ? 'Class 1' : v < 86 ? 'Class 2' : null, // nitric acid; fuming grades go to a person
+  '7601-90-3': v => v < 50 ? 'Class 1' : v < 60 ? 'Class 2' : v <= 72.5 ? 'Class 3' : 'Class 4', // perchloric acid
+  '7778-54-3': v => v <= 50 ? 'Class 2' : 'Class 3', // calcium hypochlorite
+  '7758-19-2': v => v <= 40 ? 'Class 2' : 'Class 3', // sodium chlorite
+};
+
+/** Highest percentage a concentration allows, or null when the text does not give one. */
+export function upperPercent(text) {
+  const m = String(text).trim().match(/^(<=?|≤|>=?|≥)?\s*(\d+(?:\.\d+)?)\s*%?(?:\s*(?:-|to|–)\s*(<=?|≤)?\s*(\d+(?:\.\d+)?))?\s*%$/);
+  if (!m || (m[1] && /[>≥]/.test(m[1]) && !m[4])) return null;
+  const value = Number(m[4] ?? m[2]), op = m[4] ? m[3] : m[1];
+  return value <= 100 ? {value, below: op === '<'} : null;
+}
+
+/** Removes codes from the hits when the ingredients together are too dilute to matter. Returns what was removed. */
+function clearDilute(rows) {
+  const out = [];
+  for (const {limits, why} of DILUTE) {
+    const mine = rows.filter(r => r.fresh.some(c => limits[c]));
+    const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limits[c]))}));
+    if (!mine.length || parts.some(x => !x.u)) continue;
+    const sum = parts.reduce((n, x) => n + x.u.value / x.limit, 0);
+    if (sum > 1 || (sum === 1 && !parts.some(x => x.u.below))) continue;
+    for (const r of mine) {
+      out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + r.fresh.filter(c => limits[c]).join(', ') + ' ' + why);
+      r.fresh = r.fresh.filter(c => !limits[c]);
+    }
+  }
+  return out;
+}
+
+/** Removes hits that the product's physical state rules out. A name that says liquefied or cryogenic keeps its gas hits. */
+function clearByState(rows, p) {
+  const state = String(p.physicalState || ''), out = [];
+  const gas = (/^solid$/i.test(state) || /^liquid$/i.test(state)) && !/liquefied|refrigerated|cryogenic|\bLPG\b/i.test(p.name);
+  const liquid = /^(solid|gas)$/i.test(state);
+  for (const r of rows) {
+    const gone = r.fresh.filter(c => (gas && /^H(220|221|270|280)$/.test(c)) || (liquid && /^H22[4-7]$/.test(c)));
+    if (!gone.length) continue;
+    out.push(r.name + ' ' + r.cas + ': ' + gone.join(', ') + ' does not apply to a ' + state.toLowerCase() + ' product');
+    r.fresh = r.fresh.filter(c => !gone.includes(c));
+  }
+  return out;
+}
+
+/** Applies the oxidizer concentration bands: sets the class, or removes the hit where the code says it is not an oxidizer. */
+function bandOxidizers(rows) {
+  const out = [];
+  for (const r of rows) {
+    const u = upperPercent(r.conc), band = OXIDIZER[r.cas];
+    if (!u || !band || !r.fresh.some(c => /^H27[12]$/.test(c))) continue;
+    const cls = band(u.value);
+    if (cls === '') { out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): 8% or less, so not an oxidizer'); r.fresh = r.fresh.filter(c => !/^H27[12]$/.test(c)); }
+    else if (cls) r.oxidizer = cls;
+  }
+  return out;
+}
 
 /** Adds database hits to one material (mutates it). Returns true when something now needs a person. */
 export function checkCas(p, table) {
@@ -15,8 +85,8 @@ export function checkCas(p, table) {
   if (!list.length) return false;
   p.casChecked = table.version;
   const parts = String(p.components || '').split('; ');
-  const hits = [], add = new Map();
-  for (const cas of list) {
+  const hits = [], add = new Map(), rows = [];
+  for (const cas of new Set(list)) {
     const codes = (table.codes[cas] || '').split(' ').filter(c => entry(c));
     const fresh = codes.filter(c => {
       const e = entry(c);
@@ -26,17 +96,25 @@ export function checkCas(p, table) {
     const part = parts.find(x => x.includes(cas)) || '';
     const conc = part.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || 'percentage not read';
     const name = part.split(' (CAS ')[0] || p.name;
+    rows.push({cas, name, conc, fresh});
+  }
+  const cleared = [...clearByState(rows, p), ...bandOxidizers(rows), ...clearDilute(rows)];
+  if (cleared.length) p.casCleared = cleared;
+  for (const {cas, name, conc, fresh, oxidizer} of rows) {
+    if (!fresh.length) continue;
     hits.push(name + ' ' + cas + ' (' + conc + '): ' + fresh.map(c => c + ' ' + entry(c).type.toLowerCase()).join(', '));
     for (const c of fresh) {
       const e = entry(c), row = add.get(e.type) || {category: e.category, codes: new Set(), cas: new Set()};
       row.codes.add(c); row.cas.add(cas); add.set(e.type, row);
+      // Keep the most severe band when two named oxidizers are present.
+      if (e.type === 'Oxidizer' && oxidizer && !(row.band > oxidizer)) row.band = oxidizer;
     }
   }
   if (!hits.length) return false;
   const none = p.hazards.find(h => h.type === NONE);
   if (none) { p.sdsNone = none; p.hazards = p.hazards.filter(h => h !== none); }
   for (const [type, r] of add) p.hazards.push({
-    type, classification: [...r.codes].join(', ') + ' (ingredient CAS ' + [...r.cas].join(', ') + ')', category: r.category, fromCasTable: true,
+    type, classification: (r.band || [...r.codes].join(', ')) + ' (ingredient CAS ' + [...r.cas].join(', ') + ')', category: r.category, fromCasTable: true,
     sdsEvidence: 'CAS list, not the SDS: ' + [...r.cas].join(', ') + ' is listed for ' + [...r.codes].join(', ') + '.',
     codeReference: p.hazards[0]?.codeReference || none?.codeReference || 'IBC/IFC',
     rationale: table.source + '. Reviewer validation required.', databaseChecks: []

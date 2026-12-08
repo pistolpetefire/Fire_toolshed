@@ -188,8 +188,10 @@ export function components(text) {
     let name = clean(lines[i].slice(0, cm.index)).replace(/[|:]+$/, '').trim();
     if (!name || /^(?:cas|components?|ingredients?|chemical name)/i.test(name)) name = i > 0 && !/\d{2,7}-\d{2}-\d/.test(lines[i - 1]) && !/^(?:cas|components?|chemical|hazardous|ingredient|name)/i.test(lines[i - 1]) ? lines[i - 1] : '';
     const after = lines[i].slice(cm.index + cm[1].length) + ' ' + (lines[i + 1] && !/\d{2,7}-\d{2}-\d/.test(lines[i + 1]) && /^[<>≤≥~]?\s*\d/.test(lines[i + 1]) ? lines[i + 1] : '');
-    const cc = after.match(/([<>≤≥~]?\s*\d+(?:\.\d+)?\s*(?:(?:-|to|–)\s*\d+(?:\.\d+)?)?\s*%?)\s*(?:w\/w|wt\.?\s*%?|weight|by weight|%weight)?/i);
-    const conc = cc && /\d/.test(cc[1]) ? clean(cc[1]).replace(/\s*%?$/, '%') : '';
+    const cc = after.match(/((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?\s*(?:(?:-|to|–)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?\s*%?)\s*(?:w\/w|wt\.?\s*%?|weight|by weight|%weight)?/i);
+    // A lone number with no %, < or range may be a category or column number, so it is left without a % sign.
+    const raw = cc && /\d/.test(cc[1]) ? clean(cc[1]) : '';
+    const conc = !raw ? '' : /[%<>≤≥~]|\d\s*(?:-|to|–)/.test(raw) ? raw.replace(/\s*%?$/, '%') : raw;
     if (!rows.some(r => r.cas === cm[1])) rows.push({name: name || '(name not on same line)', cas: cm[1], conc});
   }
   return rows;
