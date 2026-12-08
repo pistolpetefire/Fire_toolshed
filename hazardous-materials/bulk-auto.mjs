@@ -57,15 +57,28 @@ export async function autoRead(w, getPages, table) {
 /** Materials a person still has to decide: anything with an open question, or read with no hazard result. */
 export const reviewQueue = w => w.products.filter(p => p.questions?.length || (!p.hazards?.length && p.identityStatus === 'Confirmed'));
 
-/** Record a person's decision. 'accept' keeps the proposed hazards; 'sds' drops the proposed extras (CAS list hits, H302); 'none' records that there is no code hazard. */
-export function decideReview(w, id, decision, reviewer) {
+const NONE = 'No applicable code hazard identified';
+
+/** Record a person's decision. 'pick' keeps the checked hazards (and can add Class IIIB); 'accept' keeps the proposed hazards; 'sds' drops the proposed extras (CAS list hits, H302); 'none' records that there is no code hazard. */
+export function decideReview(w, id, decision, reviewer, picks = {}) {
   const who = String(reviewer ?? '').trim();
   if (!who) throw Error('Enter your name as reviewer first.');
   const next = copy(w), p = next.products.find(x => x.id === id);
   if (!p) throw Error('Unknown material.');
   if (decision === 'accept' && !p.hazards.length) throw Error('There is no proposed hazard to accept.');
   const open = p.questions || [], before = p.hazards;
-  if (decision === 'none') p.hazards = [{type: 'No applicable code hazard identified', classification: 'Not applicable', category: 'Not applicable', sdsEvidence: 'Determined by ' + who + ' after checking the SDS.', codeReference: before[0]?.codeReference || 'IBC/IFC', rationale: 'Reviewer determination.', databaseChecks: []}];
+  const ref = before[0]?.codeReference || p.sdsNone?.codeReference || 'IBC/IFC';
+  const noHazard = () => ({type: NONE, classification: 'Not applicable', category: 'Not applicable', sdsEvidence: 'Determined by ' + who + ' after checking the SDS.', codeReference: ref, rationale: 'Reviewer determination.', databaseChecks: []});
+  let removed = decision === 'accept' ? [] : before;
+  if (decision === 'none') p.hazards = [noHazard()];
+  else if (decision === 'pick') {
+    // keep holds positions in the proposed list; the 'no hazard' line is never a checkbox.
+    const keep = new Set(picks.keep || []);
+    const kept = before.filter((h, i) => h.type !== NONE && keep.has(i));
+    removed = before.filter((h, i) => h.type !== NONE && !keep.has(i));
+    if (picks.addIIIB && !kept.some(h => /^(Flammable|Combustible) liquid$/.test(h.type))) kept.push({type: 'Combustible liquid', classification: 'Class IIIB', category: 'Physical', sdsEvidence: 'Added by ' + who + ' after checking the SDS.', codeReference: ref, rationale: 'Reviewer determination.', databaseChecks: []});
+    p.hazards = kept.length ? kept : [noHazard()];
+  }
   else if (decision === 'sds') {
     p.hazards = p.hazards.filter(h => !h.fromCasTable && !h.confirm);
     if (!p.hazards.length && p.sdsNone) p.hazards = [p.sdsNone];
@@ -73,7 +86,7 @@ export function decideReview(w, id, decision, reviewer) {
   }
   else if (decision !== 'accept') throw Error('Unknown decision.');
   p.questions = []; p.reviewedBy = who; p.reviewedAt = new Date().toISOString();
-  touch(next, 'Review decision', {id, decision, reviewer: who, questions: open, replaced: decision === 'accept' ? [] : before});
+  touch(next, 'Review decision', {id, decision, reviewer: who, questions: open, replaced: removed});
   validateWorkspace(next);
   return next;
 }

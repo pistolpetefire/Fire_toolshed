@@ -47,3 +47,22 @@ test('running it twice does not duplicate or overwrite existing hazard records',
   assert.equal(b.workspace.products.length, 1);
   assert.equal(b.workspace.products[0].hazards[0].classification, 'Class II');
 });
+
+// Per-hazard review: keep one, drop another, add Class IIIB, or keep none.
+{
+  const {decideReview} = await import('./bulk-auto.mjs');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203m');
+  const hz = (type, classification) => ({type, classification, category: 'Physical', sdsEvidence: 'x', codeReference: 'IBC/IFC', rationale: 'x', databaseChecks: []});
+  const w = freshWorkspace(), p = newProduct('MAT-1', 'X', []);
+  Object.assign(p, {identityStatus: 'Confirmed', hazards: [hz('Flammable liquid', 'Class IB'), hz('Toxic', 'liquid')], questions: ['q']});
+  w.products.push(p);
+  const types = (picks) => decideReview(w, 'MAT-1', 'pick', 'Kev', picks).products[0].hazards.map(h => h.type + ' ' + h.classification).join('|');
+  const check = (got, want) => { if (got !== want) throw Error('pick: ' + got + ' != ' + want); };
+  check(types({keep: [0]}), 'Flammable liquid Class IB');
+  check(types({keep: [1]}), 'Toxic liquid');
+  check(types({keep: []}), 'No applicable code hazard identified Not applicable');
+  check(types({keep: [], addIIIB: true}), 'Combustible liquid Class IIIB');
+  const last = decideReview(w, 'MAT-1', 'pick', 'Kev', {keep: [0]}).audit.at(-1);
+  if (!JSON.stringify(last).includes('"Toxic"')) throw Error('rejected hazard not recorded');
+  console.log('ok per-hazard decision');
+}
