@@ -65,7 +65,7 @@ console.log('cas-check tests passed');
   eq(run('A (CAS 74-98-6) 5%', 'Liquid', 'Liquefied petroleum'), 'Flammable gas', 'liquefied keeps');
   eq(run('A (CAS 64-17-5) 5%', 'Solid'), NONE, 'solvent in a solid');
   eq(run('A (CAS 64-17-5) 5%', 'Liquid'), 'Flammable liquid', 'liquid with no flash point stays');
-  eq(run('A (CAS 7732-18-5) 0.001%'), 'Highly toxic', 'inhalation stays');
+  eq(run('A (CAS 7732-18-5) 0.5%'), 'Highly toxic', 'inhalation at 0.5% stays');
   console.log('ok other hazard defaults');
 }
 
@@ -86,4 +86,27 @@ console.log('cas-check tests passed');
   eq(readSds([{number: 1, text: 'SECTION 2: Hazards\nNot classified as hazardous.\nSECTION 9: Physical and chemical properties\nPhysical state: Gel' + '\nStore in a cool dry place with ventilation and keep closed.'.repeat(6)}]).softSolid, true, 'reader flags gel');
   eq(needsRecheck({reviewedBy: '', lowRule: 2, hazards: [], casCleared: ['A 64-17-5: H225 does not apply to a solid product']}), true, 'already cleared items are rechecked');
   console.log('ok soft solids');
+}
+
+// Trace ingredients do not hold a product the SDS says is not hazardous.
+{
+  const fs = await import('node:fs');
+  const {checkCas} = await import('./cas-check.mjs');
+  const real = JSON.parse(fs.readFileSync(new URL('./cas-hazards.json', import.meta.url)));
+  const NONE = 'No applicable code hazard identified';
+  const run = (components, extra = {}) => {
+    const p = {name: 'Buffer', cas: '', physicalState: 'Liquid', components, questions: [], hazards: [{type: NONE, codeReference: 'IBC'}], ...extra};
+    checkCas(p, real); return {types: p.hazards.map(h => h.type).sort().join('|'), q: p.questions.length};
+  };
+  const eq = (a, b, why) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(why + ': ' + JSON.stringify(a)); };
+  const buffer = 'Methanol (CAS 67-56-1) <0.1%; Formaldehyde (CAS 50-00-0) <0.1%';
+  eq(run(buffer), {types: NONE, q: 0}, 'the pH buffer clears');
+  eq(run('Methanol (CAS 67-56-1) < 1%').types, 'Flammable liquid', 'no flammable default above 0.1%');
+  eq(run('Methanol (CAS 67-56-1) 5%').types, 'Flammable liquid', '5% methanol still reviewed');
+  eq(run('Formaldehyde (CAS 50-00-0) 0.5%').types.includes('Highly toxic'), true, 'H330 at 0.5% still reviewed');
+  const q = 'Ingredient hazard to confirm: Section 3 lists H330 (highly toxic), H225 (flammable liquid) for an ingredient, not shown for the product. Concentration decides.';
+  eq(run(buffer, {questions: [q]}).q, 0, 'trace ingredient codes clear');
+  eq(run('X (CAS 7732-18-5) <0.1%', {questions: [q]}).q, 1, 'codes with no known carrier stay held');
+  eq(run('Methanol (CAS 67-56-1) 5%; Formaldehyde (CAS 50-00-0) <0.1%', {questions: [q]}).q >= 1, true, 'real amounts stay held');
+  console.log('ok trace ingredients');
 }

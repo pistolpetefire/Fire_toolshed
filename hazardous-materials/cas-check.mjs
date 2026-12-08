@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261208d';
+import {H, SOFT} from './sds-reader.mjs?v=20261208e';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -10,11 +10,13 @@ const FIRE = /flammable|combustible/i;
 
 // Percentage below which an ingredient cannot make the whole product hazardous. Each group is added up on its own.
 // Toxic uses the OSHA 1910.1200 Appendix A mixture formula against the code limits (oral 500 mg/kg, skin 1000 mg/kg);
-// corrosive uses the same appendix's 1% limit. Inhalation is not defaulted: a person decides it.
+// corrosive uses the same appendix's 1% limit. Inhalation assumes the worst case, a mist, against the 20 mg/L one-hour limit
+// (4-hour point estimates times 4: H330 at 0.005 mg/L, H331 at 0.5). Gas products are not defaulted for inhalation.
 export const DILUTE = [
   {limits: {H300: 0.1, H301: 20, H302: 60}, why: 'too dilute to make the product toxic by swallowing'},
   {limits: {H310: 0.5, H311: 30}, why: 'too dilute to make the product toxic by skin contact'},
   {limits: {H314: 1}, why: 'under 1%, so the product is not corrosive'},
+  {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation', notGas: true},
 ];
 
 // Oxidizer class by concentration for named chemicals (IFC Appendix E, E102.1.7.1). '' means not an oxidizer.
@@ -35,9 +37,10 @@ export function upperPercent(text) {
 }
 
 /** Removes codes from the hits when the ingredients together are too dilute to matter. Returns what was removed. */
-function clearDilute(rows) {
+function clearDilute(rows, p) {
   const out = [];
-  for (const {limits, why} of DILUTE) {
+  for (const {limits, why, notGas} of DILUTE) {
+    if (notGas && /^(gas|aerosol)$/i.test(p.physicalState || '')) continue;
     const mine = rows.filter(r => r.fresh.some(c => limits[c]));
     const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limits[c]))}));
     if (!mine.length || parts.some(x => !x.u)) continue;
@@ -79,10 +82,43 @@ function bandOxidizers(rows) {
   return out;
 }
 
+const atMost = (u, limit) => !!u && (u.value < limit || (u.value === limit && u.below));
+const sdsSaysNone = p => p.hazards.some(h => h.type === NONE && !h.fromCasTable);
+
+/** When the SDS says the product is not hazardous, drops hits from ingredients below 0.1%. */
+function clearTrace(rows, p) {
+  if (!sdsSaysNone(p)) return [];
+  const out = [];
+  for (const r of rows) {
+    if (!r.fresh.length || !atMost(upperPercent(r.conc), 0.1)) continue;
+    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + r.fresh.join(', ') + ' below 0.1% in a product the SDS says is not hazardous');
+    r.fresh = [];
+  }
+  return out;
+}
+
+/** Drops the 'ingredient code in Section 3' hold only when the SDS says not hazardous, every code is accounted for by a listed
+ *  ingredient on the CAS list, and each ingredient carrying one is below 0.1%. */
+function clearIngredientHold(p, table) {
+  const q = p.questions.find(x => x.startsWith('Ingredient hazard to confirm'));
+  if (!q || !sdsSaysNone(p)) return [];
+  const codes = q.split('for an ingredient')[0].match(/H\d{3}/g) || [];
+  const listed = String(p.components || '').split('; ').map(x => ({cas: casTokens(x)[0], u: upperPercent(x.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || '')}));
+  const explained = codes.every(c => {
+    const carriers = listed.filter(i => (table.codes[i.cas] || '').split(' ').includes(c));
+    return carriers.length && carriers.every(i => atMost(i.u, 0.1));
+  });
+  if (!codes.length || !explained) return [];
+  p.questions = p.questions.filter(x => x !== q);
+  return ['SDS ingredient codes ' + codes.join(', ') + ': carried by ingredients below 0.1% in a product the SDS says is not hazardous'];
+}
+
 /** Adds database hits to one material (mutates it). Returns true when something now needs a person. */
 export function checkCas(p, table) {
   if (p.casChecked === table.version) return false;
   const list = casTokens(p.cas + '; ' + p.components).filter(validCas);
+  const held = clearIngredientHold(p, table);
+  if (held.length) p.casCleared = held;
   if (!list.length) return false;
   p.casChecked = table.version;
   const parts = String(p.components || '').split('; ');
@@ -99,7 +135,7 @@ export function checkCas(p, table) {
     const name = part.split(' (CAS ')[0] || p.name;
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...clearByState(rows, p), ...bandOxidizers(rows), ...clearDilute(rows)];
+  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...bandOxidizers(rows), ...clearDilute(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;
