@@ -206,3 +206,10 @@ test('"may be harmful if swallowed" is not H302, and "greater than 93 C" is Clas
   assert.ok(!sheet.hazards.some(h => h.type === 'Toxic'));
   assert.equal(sheet.hazards.find(h => h.type === 'Combustible liquid').classification, 'Class IIIB');
 });
+
+test('heading and symbol variations are read', () => {
+  const s = splitSections([{number: 1, text: '_... 2. HAZARDS IDENTIFICATION. ——\nWarning\nSECTION.3. COMPOSITION/INFORMATION ON INGREDIENTS\nSubstance/mixture :\nOil\nSECTION 9, PHYSICAL AND CHEMICAL PROPERTIES\nx'}]);
+  assert.deepEqual(Object.keys(s), ['2', '3', '9']);
+  assert.equal(Math.round(flashPoint('Flash Point (Seta Closed Cup): 53 ⁰ C (128 ⁰ F)').f), 128);
+  assert.equal(physicalStateOf('Form: Slurry'), 'Liquid');
+});

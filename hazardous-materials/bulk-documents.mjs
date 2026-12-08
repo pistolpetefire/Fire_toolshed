@@ -1,5 +1,5 @@
 import {recognize,ocrWorkers,MIN_TEXT} from './ocr.mjs?v=20261203e';
-import {unreadableText} from './sds-reader.mjs?v=20261208i';
+import {unreadableText} from './sds-reader.mjs?v=20261208j';
 import {casReference} from './cas-cache.mjs?v=20261130i';
 import {Unzip,UnzipInflate,zipSync,strToU8} from './vendor/fflate.mjs?v=20261130i';
 import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261203m';

@@ -9,7 +9,7 @@ export function despace(value) {
   const t=String(value??''),wide=(t.match(/ {3,}/g)||[]).length,single=(t.match(/(?<! ) (?! )/g)||[]).length;
   return wide>single?t.replace(/[ \t]{2,}/g,' '):t;
 }
-const clean = s => String(s ?? '').replace(/[\u00ba\u02da]/g, '\u00b0').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
+const clean = s => String(s ?? '').replace(/[\u00ba\u02da\u2070]/g, '\u00b0').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
 
 // Section headings. Real SDSs print them as "SECTION 2: Hazards", "2. Hazard(s) identification", "* 2 Hazard(s) identification",
 // "HAZARDS IDENTIFICATION 2." or with the number on its own line, so each section is also recognised by its title alone.
@@ -24,13 +24,13 @@ const TITLES = {
   11: /^toxicolog/, 12: /^ecolog/, 13: /^disposal/, 14: /^transport/, 15: /^regulat/, 16: /^otherinformation/,
 };
 const squash = t => String(t).toLowerCase().replace(/[\s\-]+/g, '');
-const NUMBERED = /^[\s*·•§\-]*(?:SECTION|SEC\.?)?\s*0?(\d{1,2})\s*[.,:\-–—)]?\s*([A-Za-z][^\n]*)$/i;
+const NUMBERED = /^[\s*·•§\-]*(?:SECTION|SEC\.?)?[\s.]*0?(\d{1,2})\s*[.,:\-–—)]?\s*([A-Za-z][^\n]*)$/i;
 const TRAILING = /^(.{6,90}?)\s+0?(\d{1,2})\.?\s*$/;
 
 /** Split text into numbered SDS sections. `pages` is [{number,text}]; returns {n:{text,page,pages}}. */
 export function splitSections(pages) {
   const lines = [];
-  for (const p of pages) for (const l of String(p.text ?? '').split('\n')) lines.push({t: l.replace(/^[\s*·•§\[\]|]+/, ''), page: p.number});
+  for (const p of pages) for (const l of String(p.text ?? '').split('\n')) lines.push({t: l.replace(/^[\s*·•§\[\]|_.…"“”‘’—–]+(?=[A-Za-z0-9])/, ''), page: p.number});
   const cands = [];
   lines.forEach((ln, i) => {
     const t = ln.t.trim();
@@ -44,11 +44,12 @@ export function splitSections(pages) {
       if (TITLES[n].test(squash(t)) && t.length < 80 && !/[.;,]$/.test(t) && (t === t.toUpperCase() || /^[A-Z]/.test(t)) && !/\d/.test(t.replace(/\(s\)/i, ''))) { cands.push({n, i, loose: true}); return; }
     }
   });
-  const nextIsHeading = c => { for (let k = c.i + 1; k < Math.min(lines.length, c.i + 4); k++) { if (!lines[k].t.trim()) continue; return cands.some(x => x.i === k && x.n !== c.n); } return false; };
+  const nextIsHeading = c => { for (let k = c.i + 1; k < Math.min(lines.length, c.i + 4); k++) { if (!lines[k].t.trim()) continue; return cands.some(x => x.i === k && x.n > c.n); } return false; }; // a contents list runs upward; a lower number is a field label
+  const second = cands.find(c => c.n === 2 && !c.loose);
   const found = {};
   let from = -1;
   for (let n = 1; n <= 16; n++) {
-    const opts = cands.filter(c => c.n === n && c.i > from && !nextIsHeading(c));
+    const opts = cands.filter(c => c.n === n && c.i > from && !nextIsHeading(c) && !(n === 1 && second && c.i > second.i));
     const pick = opts.find(c => !c.loose) || opts[0];
     if (pick) { found[n] = pick; from = pick.i; }
   }
@@ -163,7 +164,7 @@ export function physicalStateOf(text) {
     t = String(t || '').toLowerCase();
     if (/aerosol/.test(t)) return 'Aerosol';
     if (/\bgas\b/.test(t) && !/liquid/.test(t)) return 'Gas';
-    if (/liquid|fluid|solution|\boil\b/.test(t)) return 'Liquid';
+    if (/liquid|fluid|solution|slurry|\boil\b/.test(t)) return 'Liquid';
     if (/solid|powder|crystal|granul|pellet|flake|dust|paste|wax|tablet|gel\b|grease|semi-?solid|rod|wire|bar\b|sheet|metal/.test(t)) return 'Solid';
     return '';
   };

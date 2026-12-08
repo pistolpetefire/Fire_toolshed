@@ -1,10 +1,10 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
 import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203m';
-import {readSds} from './sds-reader.mjs?v=20261208i';
+import {readSds} from './sds-reader.mjs?v=20261208j';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261208i';
-import {settleOral} from './oral.mjs?v=20261208i';
+import {checkCas} from './cas-check.mjs?v=20261208j';
+import {settleOral} from './oral.mjs?v=20261208j';
 
 const copy = x => structuredClone(x);
 
@@ -23,7 +23,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 8;
+const RULES = 9;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
   && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale));
@@ -45,6 +45,7 @@ export async function autoRead(w, getPages, table, ld50) {
     const r = readSds(pages, {basis: w.project.basis, edition: w.project.edition});
     if (!r.readable) { p.readingStatus = 'Needs OCR'; attention.push({material: p.name, why: 'text not readable: OCR needed, or enter the hazards by hand'}); continue; }
     if (r.physicalState) p.physicalState = r.physicalState; // the reader's value is a clean Liquid / Solid / Gas / Aerosol; identity text can carry stray words
+    else if (r.hazards.some(h => h.type === 'Flammable aerosol')) p.physicalState = 'Aerosol';
     for (const k of ['components', 'concentration', 'ph', 'incompatibilities', 'generalNotes', 'storageInformation']) if (r[k]) p[k] = r[k];
     if (!p.cas && r.casSection3.length) p.cas = r.casSection3.join('; ');
     // Old layouts have no readable ingredient section: take every valid CAS on the sheet so the CAS list can still check them.
@@ -112,4 +113,22 @@ export async function processAll(w, getPages, table, ld50) {
   touch(next, 'Batch processing (no AI)', {confirmed: a.confirmed, read: b.read, left: a.left.length, attention: b.attention.length});
   validateWorkspace(next);
   return {workspace: next, confirmed: a.confirmed, left: a.left, read: b.read, attention: b.attention, scanned: b.scanned, hits: b.hits};
+}
+
+const OLD_FORMAT = /^(?:Older \(pre-2012\) MSDS|Hazards were read from pre-GHS R-phrases)/;
+const NOT_READ = /^(?:SDS Section [29] |No hazard statement|The PDF text is not readable)/;
+
+/** Held materials worth asking the owner to resend. Old-format sheets are pre-checked; sheets that only failed to read are not. */
+export function sdsRequests(w) {
+  return reviewQueue(w).concat(w.products.filter(p => p.readingStatus === 'Needs OCR' && !p.hazards.length)).filter((p, i, all) => all.indexOf(p) === i).flatMap(p => {
+    const date = String(p.sdsRevision || ''), short = date.match(/\b\d{1,2}[\/.-]\d{1,2}[\/.-](\d\d)\b/)?.[1];
+    const year = Number(date.match(/\b(?:19|20)\d\d\b/)?.[0]) || (short ? Number(short) + (Number(short) > 80 ? 1900 : 2000) : 0);
+    const old = (p.questions || []).some(q => OLD_FORMAT.test(q));
+    const unread = p.readingStatus === 'Needs OCR' || (p.questions || []).some(q => NOT_READ.test(q));
+    if (!old && !unread) return [];
+    const dated = year > 0 && year < 2015;
+    return [{id: p.id, product: p.name, manufacturer: p.manufacturer || '', productNumber: p.productNumber || '', revision: p.sdsRevision || '',
+      file: w.sources.find(s => s.id === p.sourceId)?.name || '', checked: old || dated,
+      why: old ? 'Old-format sheet' : dated ? 'Could not be read; dated ' + year : 'Could not be read. Open the PDF before asking for a new copy.'}];
+  });
 }

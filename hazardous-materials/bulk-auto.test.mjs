@@ -66,3 +66,16 @@ test('running it twice does not duplicate or overwrite existing hazard records',
   if (!JSON.stringify(last).includes('"Toxic"')) throw Error('rejected hazard not recorded');
   console.log('ok per-hazard decision');
 }
+
+{ // SDS request list: old-format sheets are pre-checked, unread ones are offered unchecked, other holds are left out
+  const {sdsRequests} = await import('./bulk-auto.mjs');
+  const make = (id, q, extra = {}) => ({id, name: id, questions: [q], hazards: [{type: 'x'}], reviewedBy: '', ...extra});
+  const rows = sdsRequests({sources: [], products: [
+    make('old', 'Older (pre-2012) MSDS: hazards were read from its Section 3 wording.'),
+    make('unread', 'SDS Section 2 (Hazard identification) heading was not found.', {sdsRevision: '2022-01-01'}),
+    make('metal', 'CAS database hit not shown by the SDS result.'),
+    make('y98', 'SDS Section 9 (Physical and chemical properties) heading was not found.', {sdsRevision: '2/2/98'})]});
+  const got = JSON.stringify(rows.map(r => [r.id, r.checked]));
+  if (got !== '[["old",true],["unread",false],["y98",true]]') throw Error('request list: ' + got);
+  console.log('ok sds request list');
+}
