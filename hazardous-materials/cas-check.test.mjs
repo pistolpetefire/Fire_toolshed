@@ -146,3 +146,15 @@ console.log('cas-check tests passed');
   ok(rows('Nickel 7440-02-0 60\nTungsten 7440-33-7 30\nCobalt 7440-48-4 10') === '60% 30% 10%', 'bare column adding to 100');
   ok(rows('Nickel 7440-02-0 1\nTungsten 7440-33-7 1\nCobalt 7440-48-4 5') === '1 1 5', 'footnote numbers stay bare');
 }
+
+{ // dilute cumene hydroperoxide is neither an organic peroxide nor corrosive; stronger is held
+  const real = JSON.parse(readFileSync(new URL('cas-hazards.json', import.meta.url)));
+  const make = conc => ({name: 'Threadlocker', cas: '80-15-9', components: 'Cumene hydroperoxide (CAS 80-15-9) ' + conc, physicalState: 'Liquid', questions: [], hazards: [{type: 'No applicable code hazard identified'}]});
+  const weak = make('1 - 5%');
+  checkCas(weak, real);
+  assert.ok(!weak.hazards.some(h => h.type === 'Organic peroxide' || h.type === 'Corrosive'));
+  const strong = make('10 - 20%');
+  checkCas(strong, real);
+  assert.ok(strong.hazards.some(h => h.type === 'Organic peroxide'));
+  assert.ok(strong.hazards.some(h => h.type === 'Corrosive'));
+}

@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261208h';
+import {H, SOFT} from './sds-reader.mjs?v=20261208i';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -18,6 +18,28 @@ export const DILUTE = [
   {limits: {H314: 1}, why: 'under 1%, so the product is not corrosive'},
   {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation', notGas: true},
 ];
+
+// Chemicals whose own published limit for burns differs from the general 1% (EU CLP Annex VI).
+const CORROSIVE_LIMIT = {'80-15-9': 10}; // cumene hydroperoxide: skin corrosion at 10% or more
+const limitFor = (limits, cas, c) => limits[c] && ((c === 'H314' && CORROSIVE_LIMIT[cas]) || limits[c]);
+
+// A mixture with 1.0% or less available oxygen (and 1% or less hydrogen peroxide) is not an organic peroxide
+// (OSHA 1910.1200 Appendix B.15). Cumene hydroperoxide (molecular weight 152.2) reaches that at 9.5%.
+const WEAK_PEROXIDE = {'80-15-9': 9.5};
+const weakPeroxide = (cas, u, p) => !!u && u.value <= WEAK_PEROXIDE[cas] && !casTokens(String(p.cas) + '; ' + p.components).includes('7722-84-1');
+
+/** Drops the organic peroxide hit when the peroxide is too dilute to count and nothing else in the product is a peroxide. */
+function clearPeroxide(rows, p) {
+  const mine = rows.filter(r => r.fresh.some(c => /^H24[012]$/.test(c)));
+  if (!mine.length || !mine.every(r => weakPeroxide(r.cas, upperPercent(r.conc), p))) return [];
+  return mine.map(r => {
+    r.fresh = r.fresh.filter(c => !/^H24[012]$/.test(c));
+    return r.name + ' ' + r.cas + ' (' + r.conc + '): 1% or less available oxygen, so not an organic peroxide';
+  });
+}
+
+/** A flash point of 200 °F or more on the SDS means the product is not a flammable or Class II/IIIA liquid, gel or paste included. */
+const highFlash = p => typeof p.flashPointF === 'number' && p.flashPointF >= 200 && !/^(gas|aerosol)$/i.test(p.physicalState || '');
 
 // Oxidizer class by concentration for named chemicals (IFC Appendix E, E102.1.7.1). '' means not an oxidizer.
 export const OXIDIZER = {
@@ -42,7 +64,7 @@ function clearDilute(rows, p) {
   for (const {limits, why, notGas} of DILUTE) {
     if (notGas && /^(gas|aerosol)$/i.test(p.physicalState || '')) continue;
     const mine = rows.filter(r => r.fresh.some(c => limits[c]));
-    const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limits[c]))}));
+    const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limitFor(limits, r.cas, c)))}));
     if (!mine.length || parts.some(x => !x.u)) continue;
     const sum = parts.reduce((n, x) => n + x.u.value / x.limit, 0);
     if (sum > 1 || (sum === 1 && !parts.some(x => x.u.below))) continue;
@@ -59,11 +81,12 @@ function clearByState(rows, p) {
   const state = String(p.physicalState || ''), out = [];
   const gas = (/^solid$/i.test(state) || /^liquid$/i.test(state)) && !/liquefied|refrigerated|cryogenic|\bLPG\b/i.test(p.name);
   // Gels, pastes and greases keep their flammable-liquid hits for a person to decide.
-  const liquid = /^gas$/i.test(state) || (/^solid$/i.test(state) && !p.softSolid && !SOFT.test(p.name + ' ' + (p.generalNotes || '')));
+  const liquid = /^gas$/i.test(state) || (/^solid$/i.test(state) && (p.testedSolid || (!p.softSolid && !SOFT.test(p.name + ' ' + (p.generalNotes || '')))));
+  const flash = highFlash(p) && cleanRead(p);
   for (const r of rows) {
-    const gone = r.fresh.filter(c => (gas && /^H(220|221|270|280)$/.test(c)) || (liquid && /^H22[4-7]$/.test(c)));
+    const gone = r.fresh.filter(c => (gas && /^H(220|221|270|280)$/.test(c)) || ((liquid || flash) && /^H22[4-7]$/.test(c)));
     if (!gone.length) continue;
-    out.push(r.name + ' ' + r.cas + ': ' + gone.join(', ') + ' does not apply to a ' + state.toLowerCase() + ' product');
+    out.push(r.name + ' ' + r.cas + ': ' + gone.join(', ') + (flash && !liquid ? ' ruled out by the SDS flash point of 200 °F or more' : ' does not apply to a ' + state.toLowerCase() + ' product'));
     r.fresh = r.fresh.filter(c => !gone.includes(c));
   }
   return out;
@@ -132,12 +155,13 @@ function solidMetal(p) {
 
 /** Drops powder-only metal hazards from a solid product that is not a powder. */
 function clearMetals(rows, p) {
-  if (!solidMetal(p)) return [];
-  const out = [];
+  const solid = solidMetal(p), out = [];
   for (const r of rows) {
+    // The SDS can name the ingredient as the form without the powder hazards.
+    if (!solid && !(cleanRead(p) && /\bnot\s+pow\s*der\b/i.test(r.name))) continue;
     const gone = POWDER_METALS.has(r.cas) ? r.fresh.filter(c => POWDER_CODE.test(c)) : [];
     if (!gone.length) continue;
-    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' applies to the metal as a powder, and this product is a solid');
+    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' applies to the metal as a powder, and ' + (solid ? 'this product is a solid' : 'the SDS says this is not powder'));
     r.fresh = r.fresh.filter(c => !gone.includes(c));
   }
   return out;
@@ -159,19 +183,20 @@ function clearIngredientHold(p, table) {
     if (e && p.hazards.some(h => !h.fromCasTable && h.type === e.type)) return true; // the product already carries it
     if (sdsSaysNone(p) && carriers.length && carriers.every(i => atMost(i.u, 0.1))) return true;
     if (/^H22[4-7]$/.test(c)) { // the manufacturer's flash point work on the mixture is relied on
-      if (shown(/flammable|combustible/i) || /^gas$/i.test(state) || (/^solid$/i.test(state) && !soft)) return true;
+      if (highFlash(p) || shown(/flammable|combustible/i) || /^gas$/i.test(state) || (/^solid$/i.test(state) && (p.testedSolid || !soft))) return true;
       return /^(liquid)?$/i.test(state) && !soft && !(typeof p.flashPointF === 'number' && p.flashPointF < 200)
         && !p.questions.some(x => /warns that the product is flammable/i.test(x));
     }
     if (/^H(22[0-3]|270|280)$/.test(c)) return shown(/aerosol|gas/i) || (/^(solid|liquid)$/i.test(state) && !liquefied);
     if (POWDER_CODE.test(c)) return solidMetal(p) && carriers.length > 0 && carriers.every(i => POWDER_METALS.has(i.cas));
+    if (/^H24[012]$/.test(c)) return carriers.length > 0 && carriers.every(i => weakPeroxide(i.cas, i.u, p));
     if (/^H27[12]$/.test(c)) return carriers.length > 0 && carriers.every(i => i.u && OXIDIZER[i.cas]?.(i.u.value) === '');
     const group = DILUTE.find(g => g.limits[c]);
     if (!group || (group.notGas && /^(gas|aerosol)$/i.test(state)) || !carriers.length) return false;
     // Add up every ingredient in the same group, as for CAS list hits.
     let sum = 0, below = false;
     for (const i of listed) {
-      const limits = (table.codes[i.cas] || '').split(' ').map(x => group.limits[x]).filter(Boolean);
+      const limits = (table.codes[i.cas] || '').split(' ').map(x => limitFor(group.limits, i.cas, x)).filter(Boolean);
       if (!limits.length) continue;
       if (!i.u) return false;
       sum += i.u.value / Math.min(...limits); below ||= i.u.below;
@@ -205,7 +230,7 @@ export function checkCas(p, table) {
     const name = part.split(' (CAS ')[0] || p.name;
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearDilute(rows, p)];
+  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;

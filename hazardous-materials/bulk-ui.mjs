@@ -2,12 +2,12 @@ import {clientCopy,maqConcern} from './client-copy.mjs?v=20261203n';
 import {buildOwnerWorkbook,clientFormDefaults,CLIENT_FORM_TITLE} from './owner-validation.mjs?v=20261203i';
 import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261203m';
 import {clearAll,loadWorkspace,persistWorkspace,storePdf,loadPdf,storePages,loadPages,storageEstimate} from './bulk-storage.mjs?v=20261130i';
-import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261203i';
+import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261208i';
 import {setExtractedPages} from './bulk-core.mjs?v=20261203m';
 import {validate as validateAssessment} from './core.mjs?v=20261203a';
 import {xlsxBytes} from './xlsx.mjs?v=20261130i';
 import {basisLabel} from './core.mjs?v=20261203a';
-import {processAll,reviewQueue,decideReview,needsRecheck} from './bulk-auto.mjs?v=20261208h';
+import {processAll,reviewQueue,decideReview,needsRecheck} from './bulk-auto.mjs?v=20261208i';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let w,storedRevision=null,saveChain=Promise.resolve(),busy=false,cancelled=false,sourcePage=0,productPage=0,inventoryPage=0,selectedSource='',segments=[],activeSourcePages=[],selectedProduct='',selected=new Set(),inventoryFile=null,inventoryRows=[],inventoryFingerprint='',inventoryName='',inventoryOverrides={},inventoryPreview=null,analysisPreview=null;
 const PAGE=25;
@@ -113,7 +113,7 @@ if(w.products.some(needsRecheck))await runProcessAll();}
 catch(e){message('Workspace could not open: '+e.message+'. Restore a JSON backup or allow browser storage.',true);$('#save-state').textContent='Workspace not saved.';document.querySelectorAll('button,input,select').forEach(el=>{if(!['restore','json-backup'].includes(el.id))el.disabled=true;});}
 
 async function runProcessAll(){
- const cache=new Map();const res=await fetch(new URL('cas-hazards.json?v=20261203m',import.meta.url));if(!res.ok)throw Error('The CAS hazard list did not load, so nothing was processed. Reload and retry.');const oral=await fetch(new URL('oral-ld50.json?v=20261208h',import.meta.url));if(!oral.ok)throw Error('The oral toxicity list did not load, so nothing was processed. Reload and retry.');const r=await processAll(w,async s=>{if(!cache.has(s.sha256))cache.set(s.sha256,await loadPages(s.sha256));return cache.get(s.sha256);},await res.json(),await oral.json());w=r.workspace;await save();render();
+ const cache=new Map();const res=await fetch(new URL('cas-hazards.json?v=20261203m',import.meta.url));if(!res.ok)throw Error('The CAS hazard list did not load, so nothing was processed. Reload and retry.');const oral=await fetch(new URL('oral-ld50.json?v=20261208i',import.meta.url));if(!oral.ok)throw Error('The oral toxicity list did not load, so nothing was processed. Reload and retry.');const r=await processAll(w,async s=>{if(!cache.has(s.sha256))cache.set(s.sha256,await loadPages(s.sha256));return cache.get(s.sha256);},await res.json(),await oral.json());w=r.workspace;await save();render();
  const items=[...r.left.map(x=>[x.source,x.why]),...r.attention.map(x=>[x.material,x.why])];
  $('#process-report').innerHTML='<div class="editor"><h3>Processing result</h3><p><strong>'+r.confirmed+'</strong> single-SDS files confirmed and <strong>'+r.read+'</strong> SDSs read by fixed rules (no AI). <strong>'+items.length+'</strong> need a look. Every one of them is also listed on the Outstanding items sheet of the Excel export.</p>'+(items.length?table(['File / material','Why'],items.slice(0,200).map(x=>[esc(x[0]),esc(x[1])]))+(items.length>200?'<p>First 200 shown.</p>':''):'')+(r.scanned?.length?'<p><strong>'+r.scanned.length+'</strong> were read from scanned pages. Text recognition can misread numbers, so spot-check these against the original: '+r.scanned.slice(0,200).map(esc).join('; ')+'.</p>':'')+'</div>';
  message(r.confirmed+' files confirmed, '+r.read+' SDSs read. Export the assessment Excel when ready.');

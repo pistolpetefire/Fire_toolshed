@@ -182,3 +182,27 @@ test('health hazards are only corrosive, toxic and highly toxic; H302 goes to a 
   assert.ok(harm.hazards.some(h => h.type === 'Toxic' && h.confirm));
   assert.match(harm.questions.join(' '), /H302.*1200 mg\/kg/);
 });
+
+test('European registry numbers are not read as percentages', () => {
+  assert.equal(components('Ethanol 64-17-5 200-578-6 603-002-00-5 30 - 60')[0].conc, '30 - 60%');
+  assert.equal(components('Acetone 67-64-1 01-2119471330-49 10 - 20 %')[0].conc, '10 - 20%');
+  assert.equal(components('Ethanol 64-17-5\n200-578-6\n60-100%')[0].conc, '60-100%');
+});
+
+test('a percentage column ahead of the name is read when the headings say so', () => {
+  const rows = components('% by Weight Ingredient CAS Number EC Number Index Number GHS Classification\n65-85 Methanol 67-56-1 200-659-6 603-001-00-X Flam. Liq. 2\nProprietary additive 67-63-0 200-661-7 Eye Irrit. 2');
+  assert.deepEqual(rows.map(r => [r.name, r.conc]), [['Methanol', '65-85%'], ['Proprietary additive', '']]);
+});
+
+test('percentage between name and CAS, decimal commas, wrapped registry numbers', () => {
+  const metco = components('Ingredient name % Identifiers\nnickel 94 7440-02-0\naluminium 4 - 5 7429-90-5');
+  assert.deepEqual(metco.map(r => [r.name, r.conc]), [['nickel', '94%'], ['aluminium', '4 - 5%']]);
+  assert.equal(components('Cumene hydroperoxide\n80-15-9\n0,1 - < 1 %')[0].conc, '0.1 - < 1%');
+  assert.equal(components('EDTA Na4 64-02-8 200-573-9\n607-428-\n00-2\n10 - 25%')[0].conc, '10 - 25%');
+});
+
+test('"may be harmful if swallowed" is not H302, and "greater than 93 C" is Class IIIB', () => {
+  const sheet = readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\nHighly flammable liquid and vapour\nMay be harmful if swallowed.\n${FILL}\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Liquid\nFlash point: > 93 °C`));
+  assert.ok(!sheet.hazards.some(h => h.type === 'Toxic'));
+  assert.equal(sheet.hazards.find(h => h.type === 'Combustible liquid').classification, 'Class IIIB');
+});

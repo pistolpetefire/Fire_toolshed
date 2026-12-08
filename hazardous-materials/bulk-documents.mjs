@@ -1,4 +1,5 @@
 import {recognize,ocrWorkers,MIN_TEXT} from './ocr.mjs?v=20261203e';
+import {unreadableText} from './sds-reader.mjs?v=20261208i';
 import {casReference} from './cas-cache.mjs?v=20261130i';
 import {Unzip,UnzipInflate,zipSync,strToU8} from './vendor/fflate.mjs?v=20261130i';
 import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261203m';
@@ -14,9 +15,10 @@ export async function readPdf(blob,onProgress=()=>{},cancel=()=>false,{ocr=recog
   try{pdf=await task.promise;const pages=[],jobs=new Set();let done=0;
     for(let n=1;n<=pdf.numPages;n++){if(cancel())throw Error('Reading paused. Original PDF is saved; retry this source to resume.');const page=await pdf.getPage(n),entry={text:pageLines((await page.getTextContent()).items)};pages.push(entry);
       const finish=()=>{page.cleanup();onProgress(++done,pdf.numPages);};
-      if(ocr&&typeof document!=='undefined'&&entry.text.replace(/\s/g,'').length<MIN_TEXT){
+      const garbled=unreadableText([entry]); // a font with no text mapping comes out as symbols
+      if(ocr&&typeof document!=='undefined'&&(garbled||entry.text.replace(/\s/g,'').length<MIN_TEXT)){
         const canvas=await renderPage(page);
-        const job=ocr(canvas).then(r=>{if(r.text.replace(/\s/g,'').length>entry.text.replace(/\s/g,'').length)Object.assign(entry,{text:r.text,ocr:true,confidence:Math.round(r.confidence)});},()=>{entry.ocrFailed=true;}).finally(()=>{canvas.width=canvas.height=0;jobs.delete(job);finish();});
+        const job=ocr(canvas).then(r=>{if(garbled||r.text.replace(/\s/g,'').length>entry.text.replace(/\s/g,'').length)Object.assign(entry,{text:r.text,ocr:true,confidence:Math.round(r.confidence)});},()=>{entry.ocrFailed=true;}).finally(()=>{canvas.width=canvas.height=0;jobs.delete(job);finish();});
         jobs.add(job);if(jobs.size>=parallel)await Promise.race(jobs);
       }else finish();
       await new Promise(r=>setTimeout(r,0));}

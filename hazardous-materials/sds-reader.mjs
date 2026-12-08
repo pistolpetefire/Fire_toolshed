@@ -195,19 +195,37 @@ export function productOral(text) {
   return null;
 }
 
+// European registry numbers (EC, Index, REACH) sit beside the CAS number and look like ranges, so they are removed first.
+const REGISTRY = /\b(?:\d{3}-\d{3}-\d{2}-[\dX]|01-\d{10}-\d{2}(?:-[\dX]{4})?|[2-9]\d{2}-\d{3}-\d)(?![\w-])/gi;
+// Some tables print the percentage ahead of the name. Used only when the column headings put it there.
+const PERCENT_FIRST = /(?:%|\bpercent|\bweight\b|\bwt\b|\bconcentration)[^\n]*?\b(?:ingredients?|components?|chemical name)\b[^\n]*?\bCAS\b/i;
+const LEADING = /^((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?\s*%?)?)\s+(?=[A-Za-z(])/;
+
 export function components(text) {
   const rows = [];
-  const lines = String(text ?? '').split('\n').map(clean).filter(Boolean);
+  const joined = String(text ?? '').replace(/(\d{3}-\d{3}-)\s*\n\s*(\d{2}-[\dX])\b/g, '$1$2'); // an Index number wrapped onto two lines
+  const lines = joined.split('\n').map(l => clean(clean(l).replace(REGISTRY, ' '))).filter(Boolean);
+  // "Ingredient name | % | CAS" tables put the percentage between the name and the CAS number.
+  const percentMiddle = lines.some(l => /\b(?:ingredient|component|chemical)(?: name)?\s+%\s+(?:identifiers|CAS)\b/i.test(l));
+  const percentFirst = lines.some(l => PERCENT_FIRST.test(l));
+  const percentColumn = lines.some(l => /\b(?:CAS(?:[ -]*(?:No\.?|number))?|product identifier)\s+(?:%|wt\.? ?%|weight ?%)/i.test(l));
   for (let i = 0; i < lines.length; i++) {
     const cm = lines[i].match(/\b(\d{2,7}-\d{2}-\d)\b/);
     if (!cm || !validCas(cm[1])) continue;
     let name = clean(lines[i].slice(0, cm.index)).replace(/[|:]+$/, '').trim();
+    const lead = percentFirst ? name.match(LEADING) : null;
+    if (lead) name = name.slice(lead[0].length);
+    const middle = percentMiddle ? name.match(/\s((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?)\s*%?$/) : null;
+    if (middle) name = name.slice(0, middle.index).trim();
+    name = name.replace(/\(\s*(?:CAS)?[\s-]*(?:No|number|#)?\.?\s*\)\s*$/i, '').trim();
     if (!name || /^(?:cas|components?|ingredients?|chemical name)/i.test(name)) name = i > 0 && !/\d{2,7}-\d{2}-\d/.test(lines[i - 1]) && !/^(?:cas|components?|chemical|hazardous|ingredient|name)/i.test(lines[i - 1]) ? lines[i - 1] : '';
     const after = lines[i].slice(cm.index + cm[1].length) + ' ' + (lines[i + 1] && !/\d{2,7}-\d{2}-\d/.test(lines[i + 1]) && /^[<>≤≥~]?\s*\d/.test(lines[i + 1]) ? lines[i + 1] : '');
-    const cc = after.match(/((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?\s*(?:(?:-|to|–)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?\s*%?)\s*(?:w\/w|wt\.?\s*%?|weight|by weight|%weight)?/i);
+    const dotted = after.replace(/(\d),(\d{1,4})(?!\d)/g, '$1.$2'); // European decimal comma
+    const cc = dotted.match(/((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?\s*(?:(?:-|to|–)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?\s*%?)\s*(?:w\/w|wt\.?\s*%?|weight|by weight|%weight)?/i);
     // A lone number with no %, < or range may be a category or column number, so it is left without a % sign.
-    const raw = cc && /\d/.test(cc[1]) ? clean(cc[1]) : '';
-    const conc = !raw ? '' : /[%<>≤≥~]|\d\s*(?:-|to|–)/.test(raw) ? raw.replace(/\s*%?$/, '%') : raw;
+    const raw = lead || middle ? clean((lead || middle)[1]) : !percentFirst && !percentMiddle && cc && /\d/.test(cc[1]) ? clean(cc[1]) : '';
+    const column = percentColumn && raw && dotted.trim().startsWith(raw); // the headings put the % column right after the CAS number
+    const conc = lead || middle || column ? raw.replace(/\s*%?$/, '%') : !raw ? '' : /[%<>≤≥~]|\d\s*(?:-|to|–)/.test(raw) ? raw.replace(/\s*%?$/, '%') : raw;
     if (!rows.some(r => r.cas === cm[1])) rows.push({name: name || '(name not on same line)', cas: cm[1], conc});
   }
   // A column of bare numbers that adds up to a whole composition is a percentage column.
@@ -251,7 +269,7 @@ const PHRASES = [
   [/may cause fire or explosion/i, 'H271'], [/may intensify fire/i, 'H272'],
   [/(?<!harmful or )fatal if swallowed(?! and enters)/i, 'H300'], [/fatal in contact with skin/i, 'H310'], [/fatal if inhaled/i, 'H330'],
   [/toxic if swallowed/i, 'H301'], [/toxic in contact with skin/i, 'H311'], [/toxic if inhaled/i, 'H331'],
-  [/causes severe skin burns/i, 'H314'], [/contains gas under pressure/i, 'H280'], [/harmful if swallowed/i, 'H302'],
+  [/causes severe skin burns/i, 'H314'], [/contains gas under pressure/i, 'H280'], [/(?<!may be )harmful if swallowed/i, 'H302'], // "May be harmful" is H303
   [/causes skin irritation/i, 'H315'], [/causes serious eye irritation/i, 'H319'], [/may cause an allergic skin reaction/i, 'H317'],
 ];
 const RPHRASE = {12: 'H224', 11: 'H225', 10: 'H226', 8: 'H272', 34: 'H314', 35: 'H314', 22: 'H302', 25: 'H301', 28: 'H300', 21: 'H312', 24: 'H311', 27: 'H310', 20: 'H332', 23: 'H331', 26: 'H330', 36: 'H319', 37: 'H335', 38: 'H315', 41: 'H318', 43: 'H317', 42: 'H334', 40: 'H351', 45: 'H350', 49: 'H350', 48: 'H373', 62: 'H361', 63: 'H361'};
@@ -318,7 +336,8 @@ export function readSds(pages0, opts = {}) {
       oldWhere = m ? 'Section 3' : 'Emergency Overview';
     }
   }
-  const s2 = S[2]?.text ?? '', s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = S[9]?.text ?? '', s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
+  // "OSHA Defined Hazards: (Pyrophoric gas, Simple asphyxiant, Combustible dust)" names the categories on a form; it assigns none.
+  const s2 = (S[2]?.text ?? '').replace(/OSHA[- ]defined hazards?\s*:?\s*\([^)]*\)/gi, ' '), s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = S[9]?.text ?? '', s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
   const questions = [];
   const where = (n) => (n === 2 && oldHazards ? oldWhere : 'Section ' + n) + ' (p.' + (S[n]?.page ?? '?') + ')';
   const fullText = pages.map(p => p.text).join('\n');
@@ -338,6 +357,8 @@ export function readSds(pages0, opts = {}) {
   const notHazard = (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
     : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non-?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health/i).test(s2);
   const fp = flashPoint(s9), bp = boilingPointF(s9);
+  // IFC 202 puts Class IIIB at 200 °F (93 °C), so "greater than 93 °C" is Class IIIB.
+  if (fp && fp.op === '>' && fp.f >= 199.4 && fp.f < 200) fp.f = 200;
   const state = physicalStateOf(s9) || physicalStateOf(s2) || '';
   const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[23]$/.test(c));
   const isLiquid = !isAerosol && (/liquid/i.test(state) || (!state && codes.some(c => /^H22[4-7]$/.test(c))));
@@ -362,7 +383,7 @@ export function readSds(pages0, opts = {}) {
     if (fp && fp.f !== null && (isLiquid || flamCode)) {
       const f = fp.f;
       const evd = where(9) + ': ' + fp.text + (bp !== null ? '; boiling point about ' + Math.round(bp) + ' °F' : '');
-      const edge = fp.op === '>' ? ' (reported as a minimum or lower bound)' : fp.op === '<' ? ' (reported as an upper bound)' : '';
+      const edge = fp.op === '>' ? ' (reported as a minimum or lower bound, so the stricter class is taken)' : fp.op === '<' ? ' (reported as an upper bound)' : '';
       let typ, cls;
       if (f < 100) {
         typ = 'Flammable liquid';
@@ -371,7 +392,6 @@ export function readSds(pages0, opts = {}) {
         else cls = 'Class IC';
       } else { typ = 'Combustible liquid'; cls = f < 140 ? 'Class II' : f < 200 ? 'Class IIIA' : 'Class IIIB'; }
       if (fp.op === '<' && f >= 100) questions.push('Flash point is reported only as an upper bound; confirm the class.');
-      if (fp.op === '>' && f < 200 && f >= 100) questions.push('Flash point is reported only as a lower bound (">" or "minimum"); the class could be higher than ' + cls + '. Confirm.');
       mk(typ, cls, 'Physical', evidence(flamCode ? [flamCode] : []) + '. ' + evd,
         'Flash point ' + Math.round(f) + ' °F' + edge + ' places the liquid in ' + typ.toLowerCase() + ' ' + cls + ' by the IFC 202 flash point and boiling point ranges, whatever its GHS category.');
     } else if (flamCode) {
@@ -412,7 +432,7 @@ export function readSds(pages0, opts = {}) {
     }
     if (type === 'Corrosive') { cls = /liquid|solution|fluid/i.test(state) ? 'liquid' : /solid|powder/i.test(state) ? 'solid' : cls; if (cls === cls0) questions.push('Corrosive hazard: the physical state was not read, so liquid or solid could not be chosen.'); }
     if (type === 'Toxic' || type === 'Highly toxic') {
-      const st = /liquid|solution|fluid/i.test(state) ? 'liquid' : /solid|powder|paste|grease/i.test(state) ? 'solid' : '';
+      const st = /liquid|solution|fluid/i.test(state) || (isAerosol && /physical state\s*:?\s*liquid/i.test(s9)) ? 'liquid' : /solid|powder|paste|grease/i.test(state) ? 'solid' : '';
       if (st) cls = st; else questions.push(type + ': the physical state was not read, so liquid or solid could not be chosen.');
       why += ' Acute toxicity Category ' + (type === 'Toxic' ? '3' : '1 or 2') + ' is taken as ' + type.toLowerCase() + '; confirm against the LD50/LC50 limits in the IFC definition.';
     }
@@ -447,6 +467,10 @@ export function readSds(pages0, opts = {}) {
   // hazard section that hints at more (or any other open question) still does.
   const irritantOnly = codes.length && codes.every(c => /^H(315|317|319|320|334|335)$/.test(c)) && hazards.every(h => h.type === 'No applicable code hazard identified')
     && !/\bfatal\b|\btoxic\b|poison|corrosi|\bburns?\b|cancer|carcinogen|mutagen|reproduct|damage|necrosis|\bfire\b|flammab|explos/i.test(s2);
+  // A sheet that states outright the product is not hazardous, with only irritant wording beside it, needs no wording check.
+  const statedNone = /\b(?:material|product|mixture|substance) is not (?:classified as )?hazardous\b/i.test(s2) && codes.every(c => /^H(315|316|317|319|320|335)$/.test(c))
+    && hazards.every(h => h.type === 'No applicable code hazard identified' || /^(?:Flammable|Combustible) liquid$/.test(h.type));
+  if (statedNone) for (let i = questions.length - 1; i >= 0; i--) if (/standard hazard wording only/.test(questions[i])) questions.splice(i, 1);
   if (irritantOnly) for (let i = questions.length - 1; i >= 0; i--) if (/^Older \(pre-2012\) MSDS|standard hazard wording only/.test(questions[i])) questions.splice(i, 1);
   const comps = components(s3);
   // A code hazard named for an ingredient but not shown for the product turns on concentration, so a person decides it.
@@ -461,6 +485,8 @@ export function readSds(pages0, opts = {}) {
     ph: phOf(s9),
     physicalState: state,
     softSolid: SOFT.test(s9),
+    // ASTM D4359 is the code's own test for whether a material is a liquid or a solid.
+    testedSolid: /\bis a solid\b[^\n]{0,20}ASTM\s*D\s*-?\s*4359/i.test(s9),
     powderForm: /\b(?:powder(?:ed|s)?|pulver|granul\w*|flakes?|thermal spray)\b/i.test(s9 + '\n' + (S[1]?.text ?? '')),
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
