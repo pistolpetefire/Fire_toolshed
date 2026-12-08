@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261208g';
+import {H, SOFT} from './sds-reader.mjs?v=20261208h';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -113,20 +113,74 @@ function clearFlammable(rows, p) {
   return out;
 }
 
-/** Drops the 'ingredient code in Section 3' hold only when the SDS says not hazardous, every code is accounted for by a listed
- *  ingredient on the CAS list, and each ingredient carrying one is below 0.1%. */
+// The EU list gives these metals their fire and water-reaction codes as powders; solid wire, rod and parts are not powders.
+const POWDER_METALS = new Set(['7429-90-5', '7439-95-4', '7440-66-6', '7440-67-7']); // aluminium, magnesium, zinc, zirconium
+const POWDER_CODE = /^H(228|250|260|261)$/;
+const FINE = /powder|pulver|dust|granul|flake|thermal spray|\bmetco\b|\bamdry\b|diamalloy|colmonoy|filings|turnings|chips|shavings|ribbon|\bfoil\b|\bshot\b|\bgrit\b|paste|slurry|paint|primer|enamel|spray|braz\w* (?:tape|paste|preform)|tape preform/i;
+const UNSURE = /Section 2 \(Hazard identification\) heading|^No hazard statement|pre-2012|pre-GHS|standard hazard wording only/;
+
+/** The SDS hazard section was read and gave a result. */
+const cleanRead = p => !p.questions.some(q => UNSURE.test(q)) && p.hazards.some(h => !h.fromCasTable && !h.calculated);
+
+function solidMetal(p) {
+  if (!cleanRead(p) || p.powderForm || p.softSolid) return false;
+  const words = [p.name, p.manufacturer, p.physicalState, p.components, p.generalNotes].join(' ');
+  if (FINE.test(words) || SOFT.test(words)) return false;
+  // "Solid" on an SDS also covers powders, so the product name has to show a solid form.
+  return /^(solid.*)?$/i.test(String(p.physicalState || '')) && /\b(?:wires?|rods?|electrodes?|ingots?|plates?|bars?|bar stock|sheet metal|castings?)\b/i.test(p.name);
+}
+
+/** Drops powder-only metal hazards from a solid product that is not a powder. */
+function clearMetals(rows, p) {
+  if (!solidMetal(p)) return [];
+  const out = [];
+  for (const r of rows) {
+    const gone = POWDER_METALS.has(r.cas) ? r.fresh.filter(c => POWDER_CODE.test(c)) : [];
+    if (!gone.length) continue;
+    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' applies to the metal as a powder, and this product is a solid');
+    r.fresh = r.fresh.filter(c => !gone.includes(c));
+  }
+  return out;
+}
+
+/** Drops the 'ingredient code in Section 3' hold when every code is settled by the same rules used for CAS list hits. */
 function clearIngredientHold(p, table) {
   const q = p.questions.find(x => x.startsWith('Ingredient hazard to confirm'));
-  if (!q || !sdsSaysNone(p)) return [];
+  if (!q || !cleanRead(p)) return [];
   const codes = q.split('for an ingredient')[0].match(/H\d{3}/g) || [];
   const listed = String(p.components || '').split('; ').map(x => ({cas: casTokens(x)[0], u: upperPercent(x.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || '')}));
-  const explained = codes.every(c => {
-    const carriers = listed.filter(i => (table.codes[i.cas] || '').split(' ').includes(c));
-    return carriers.length && carriers.every(i => atMost(i.u, 0.1));
-  });
-  if (!codes.length || !explained) return [];
+  const carriersOf = c => listed.filter(i => (table.codes[i.cas] || '').split(' ').includes(c));
+  const shown = re => p.hazards.some(h => !h.fromCasTable && re.test(h.type));
+  const state = String(p.physicalState || '');
+  const soft = p.softSolid || SOFT.test(p.name + ' ' + (p.generalNotes || ''));
+  const liquefied = /liquefied|refrigerated|cryogenic|\bLPG\b/i.test(p.name);
+  const settled = c => {
+    const e = entry(c), carriers = carriersOf(c);
+    if (e && p.hazards.some(h => !h.fromCasTable && h.type === e.type)) return true; // the product already carries it
+    if (sdsSaysNone(p) && carriers.length && carriers.every(i => atMost(i.u, 0.1))) return true;
+    if (/^H22[4-7]$/.test(c)) { // the manufacturer's flash point work on the mixture is relied on
+      if (shown(/flammable|combustible/i) || /^gas$/i.test(state) || (/^solid$/i.test(state) && !soft)) return true;
+      return /^(liquid)?$/i.test(state) && !soft && !(typeof p.flashPointF === 'number' && p.flashPointF < 200)
+        && !p.questions.some(x => /warns that the product is flammable/i.test(x));
+    }
+    if (/^H(22[0-3]|270|280)$/.test(c)) return shown(/aerosol|gas/i) || (/^(solid|liquid)$/i.test(state) && !liquefied);
+    if (POWDER_CODE.test(c)) return solidMetal(p) && carriers.length > 0 && carriers.every(i => POWDER_METALS.has(i.cas));
+    if (/^H27[12]$/.test(c)) return carriers.length > 0 && carriers.every(i => i.u && OXIDIZER[i.cas]?.(i.u.value) === '');
+    const group = DILUTE.find(g => g.limits[c]);
+    if (!group || (group.notGas && /^(gas|aerosol)$/i.test(state)) || !carriers.length) return false;
+    // Add up every ingredient in the same group, as for CAS list hits.
+    let sum = 0, below = false;
+    for (const i of listed) {
+      const limits = (table.codes[i.cas] || '').split(' ').map(x => group.limits[x]).filter(Boolean);
+      if (!limits.length) continue;
+      if (!i.u) return false;
+      sum += i.u.value / Math.min(...limits); below ||= i.u.below;
+    }
+    return sum < 1 || (sum === 1 && below);
+  };
+  if (!codes.length || !codes.every(settled)) return [];
   p.questions = p.questions.filter(x => x !== q);
-  return ['SDS ingredient codes ' + codes.join(', ') + ': carried by ingredients below 0.1% in a product the SDS says is not hazardous'];
+  return ['SDS ingredient codes ' + codes.join(', ') + ': the product result and the ingredient percentages settle them'];
 }
 
 /** Adds database hits to one material (mutates it). Returns true when something now needs a person. */
@@ -151,7 +205,7 @@ export function checkCas(p, table) {
     const name = part.split(' (CAS ')[0] || p.name;
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...bandOxidizers(rows), ...clearDilute(rows, p)];
+  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearDilute(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;

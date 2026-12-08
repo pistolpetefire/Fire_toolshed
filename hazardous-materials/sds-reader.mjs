@@ -210,6 +210,9 @@ export function components(text) {
     const conc = !raw ? '' : /[%<>≤≥~]|\d\s*(?:-|to|–)/.test(raw) ? raw.replace(/\s*%?$/, '%') : raw;
     if (!rows.some(r => r.cas === cm[1])) rows.push({name: name || '(name not on same line)', cas: cm[1], conc});
   }
+  // A column of bare numbers that adds up to a whole composition is a percentage column.
+  const total = rows.reduce((n, r) => n + (/^\d+(?:\.\d+)?$/.test(r.conc) ? Number(r.conc) : NaN), 0);
+  if (rows.length > 1 && total >= 90 && total <= 101) for (const r of rows) r.conc += '%';
   return rows;
 }
 
@@ -458,6 +461,7 @@ export function readSds(pages0, opts = {}) {
     ph: phOf(s9),
     physicalState: state,
     softSolid: SOFT.test(s9),
+    powderForm: /\b(?:powder(?:ed|s)?|pulver|granul\w*|flakes?|thermal spray)\b/i.test(s9 + '\n' + (S[1]?.text ?? '')),
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
     casSection3: comps.map(c => c.cas),

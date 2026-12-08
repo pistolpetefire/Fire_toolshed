@@ -110,6 +110,39 @@ console.log('cas-check tests passed');
   const q = 'Ingredient hazard to confirm: Section 3 lists H330 (highly toxic), H225 (flammable liquid) for an ingredient, not shown for the product. Concentration decides.';
   eq(run(buffer, {questions: [q]}).q, 0, 'trace ingredient codes clear');
   eq(run('X (CAS 7732-18-5) <0.1%', {questions: [q]}).q, 1, 'codes with no known carrier stay held');
-  eq(run('Methanol (CAS 67-56-1) 5%; Formaldehyde (CAS 50-00-0) <0.1%', {questions: [q]}).q >= 1, true, 'real amounts stay held');
+  eq(run('Methanol (CAS 67-56-1) 5%; Formaldehyde (CAS 50-00-0) 0.5%', {questions: [q]}).q >= 1, true, 'real amounts stay held');
   console.log('ok trace ingredients');
+}
+
+// Powder-only metal hazards, ingredient-code holds, and bare percentage columns.
+{
+  const {checkCas} = await import('./cas-check.mjs');
+  const {components} = await import('./sds-reader.mjs');
+  const table = JSON.parse((await import('node:fs')).readFileSync(new URL('cas-hazards.json', import.meta.url)));
+  const ok = (v, why) => { if (!v) throw Error(why); };
+  const none = () => ({type: 'No applicable code hazard identified', codeReference: 'IBC'});
+  const run = o => { const p = {name: 'X', manufacturer: '', cas: '', physicalState: 'Solid', questions: [], hazards: [none()], ...o}; checkCas(p, table); return p; };
+  const al = 'Aluminum (CAS 7429-90-5) 5%';
+  ok(!run({name: 'MIG welding wire', components: al}).questions.length, 'solid wire is not pyrophoric');
+  ok(!run({name: 'Rod stock', physicalState: '', components: al}).questions.length, 'rod with no state read');
+  ok(run({name: 'NiCrAlY GA', components: al}).hazards.some(h => h.type === 'Pyrophoric'), 'solid with no article form stays');
+  for (const o of [{name: 'Aluminum powder'}, {name: 'Amdry 8670'}, {powderForm: true}, {physicalState: ''}, {physicalState: 'Liquid'},
+    {hazards: []}, {questions: ['SDS Section 2 (Hazard identification) heading was not found.']}])
+    ok(run({components: al, ...o}).hazards.some(h => h.type === 'Pyrophoric'), 'metal hazard kept: ' + JSON.stringify(o));
+  ok(run({components: 'Sodium (CAS 7440-23-5) 5%'}).hazards.some(h => h.type === 'Water-reactive'), 'sodium is reactive as a solid');
+
+  const hold = (codes, o) => run({physicalState: 'Liquid', questions: ['Ingredient hazard to confirm: Section 3 lists ' + codes + ' for an ingredient, not shown for the product.'], ...o})
+    .questions.some(q => q.startsWith('Ingredient'));
+  const corrosive = [{type: 'Corrosive', codeReference: 'IBC'}];
+  ok(!hold('H302 (toxic)', {hazards: corrosive, components: 'Ethylene glycol (CAS 107-21-1) 10%'}), 'dilute ingredient code');
+  ok(hold('H302 (toxic)', {hazards: corrosive, components: 'Ethylene glycol (CAS 107-21-1) 90%'}), 'concentrated stays');
+  ok(hold('H302 (toxic)', {hazards: corrosive, components: 'Ethylene glycol (CAS 107-21-1)'}), 'unread percentage stays');
+  ok(!hold('H225 (flammable liquid)', {hazards: corrosive, components: 'Ethanol (CAS 64-17-5) 10%'}), 'mixture flash point trusted');
+  ok(hold('H225 (flammable liquid)', {hazards: corrosive, flashPointF: 90, components: ''}), 'low flash point stays');
+  ok(hold('H225 (flammable liquid)', {hazards: [], components: ''}), 'no product result stays');
+  ok(hold('H314 (corrosive)', {components: 'Sodium hydroxide (CAS 1310-73-2) 5%'}), 'corrosive over 1% stays');
+
+  const rows = t => components(t).map(c => c.conc).join(' ');
+  ok(rows('Nickel 7440-02-0 60\nTungsten 7440-33-7 30\nCobalt 7440-48-4 10') === '60% 30% 10%', 'bare column adding to 100');
+  ok(rows('Nickel 7440-02-0 1\nTungsten 7440-33-7 1\nCobalt 7440-48-4 5') === '1 1 5', 'footnote numbers stay bare');
 }
