@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H} from './sds-reader.mjs?v=20261208c';
+import {H, SOFT} from './sds-reader.mjs?v=20261208d';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -55,7 +55,8 @@ function clearDilute(rows) {
 function clearByState(rows, p) {
   const state = String(p.physicalState || ''), out = [];
   const gas = (/^solid$/i.test(state) || /^liquid$/i.test(state)) && !/liquefied|refrigerated|cryogenic|\bLPG\b/i.test(p.name);
-  const liquid = /^(solid|gas)$/i.test(state);
+  // Gels, pastes and greases keep their flammable-liquid hits for a person to decide.
+  const liquid = /^gas$/i.test(state) || (/^solid$/i.test(state) && !p.softSolid && !SOFT.test(p.name + ' ' + (p.generalNotes || '')));
   for (const r of rows) {
     const gone = r.fresh.filter(c => (gas && /^H(220|221|270|280)$/.test(c)) || (liquid && /^H22[4-7]$/.test(c)));
     if (!gone.length) continue;

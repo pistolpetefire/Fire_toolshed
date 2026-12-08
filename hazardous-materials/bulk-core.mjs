@@ -50,7 +50,7 @@ export function setExtractedPages(w,sourceId,pages) {
   s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60||(!!p.ocr&&p.confidence<60),...(p.ocr?{ocr:true}:{})}));s.pageCount=pages.length;
   s.status=s.pages.some(p=>p.needsOcr)?'Needs OCR / range review':'Review page ranges';s.error='';touch(w,'Source text extracted',sourceId);
 }
-import {despace} from './sds-reader.mjs?v=20261208c';
+import {despace} from './sds-reader.mjs?v=20261208d';
 import {validCas,dashCas} from './cas.mjs?v=20261203h';
 import {semanticChecks} from './semantic.mjs?v=20261130i';
 export {validCas};

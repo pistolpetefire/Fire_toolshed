@@ -7,7 +7,7 @@ import {setExtractedPages} from './bulk-core.mjs?v=20261203m';
 import {validate as validateAssessment} from './core.mjs?v=20261203a';
 import {xlsxBytes} from './xlsx.mjs?v=20261130i';
 import {basisLabel} from './core.mjs?v=20261203a';
-import {processAll,reviewQueue,decideReview,needsRecheck} from './bulk-auto.mjs?v=20261208c';
+import {processAll,reviewQueue,decideReview,needsRecheck} from './bulk-auto.mjs?v=20261208d';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let w,storedRevision=null,saveChain=Promise.resolve(),busy=false,cancelled=false,sourcePage=0,productPage=0,inventoryPage=0,selectedSource='',segments=[],activeSourcePages=[],selectedProduct='',selected=new Set(),inventoryFile=null,inventoryRows=[],inventoryFingerprint='',inventoryName='',inventoryOverrides={},inventoryPreview=null,analysisPreview=null;
 const PAGE=25;

@@ -154,6 +154,9 @@ export function phOf(text) {
   return '';
 }
 
+// Soft materials are labelled Solid but may flow enough to be liquids under the code.
+export const SOFT = /\b(?:gels?|gelatinous|paste|grease|semi-?solid|cream|putty|mastic|caulk(?:ing)?|sealant|thixotropic)\b/i;
+
 export function physicalStateOf(text) {
   const lines = String(text ?? '').split('\n').map(clean);
   const kind = t => {
@@ -441,6 +444,7 @@ export function readSds(pages0, opts = {}) {
     concentration: comps.filter(c => c.conc).map(c => c.conc).join('; '),
     ph: phOf(s9),
     physicalState: state,
+    softSolid: SOFT.test(s9),
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
     casSection3: comps.map(c => c.cas),

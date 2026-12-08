@@ -68,3 +68,22 @@ console.log('cas-check tests passed');
   eq(run('A (CAS 7732-18-5) 0.001%'), 'Highly toxic', 'inhalation stays');
   console.log('ok other hazard defaults');
 }
+
+// Gels, pastes and greases are not treated as plain solids.
+{
+  const {checkCas} = await import('./cas-check.mjs');
+  const {readSds} = await import('./sds-reader.mjs');
+  const {needsRecheck} = await import('./bulk-auto.mjs');
+  const table = {version: 't', source: 't', codes: {'64-17-5': 'H225'}};
+  const run = (extra) => {
+    const p = {name: 'X', cas: '', components: 'A (CAS 64-17-5) 40%', physicalState: 'Solid', questions: [], hazards: [], ...extra};
+    checkCas(p, table); return p.hazards.map(h => h.type).join('|');
+  };
+  const eq = (a, b, why) => { if (a !== b) throw Error(why + ': ' + a); };
+  eq(run({}), '', 'plain solid clears');
+  eq(run({softSolid: true}), 'Flammable liquid', 'soft by SDS');
+  eq(run({name: 'Pipe joint paste'}), 'Flammable liquid', 'soft by name');
+  eq(readSds([{number: 1, text: 'SECTION 2: Hazards\nNot classified as hazardous.\nSECTION 9: Physical and chemical properties\nPhysical state: Gel' + '\nStore in a cool dry place with ventilation and keep closed.'.repeat(6)}]).softSolid, true, 'reader flags gel');
+  eq(needsRecheck({reviewedBy: '', lowRule: 2, hazards: [], casCleared: ['A 64-17-5: H225 does not apply to a solid product']}), true, 'already cleared items are rechecked');
+  console.log('ok soft solids');
+}
