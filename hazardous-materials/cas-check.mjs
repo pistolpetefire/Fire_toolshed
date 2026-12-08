@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261208e';
+import {H, SOFT} from './sds-reader.mjs?v=20261208f';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -13,8 +13,8 @@ const FIRE = /flammable|combustible/i;
 // corrosive uses the same appendix's 1% limit. Inhalation assumes the worst case, a mist, against the 20 mg/L one-hour limit
 // (4-hour point estimates times 4: H330 at 0.005 mg/L, H331 at 0.5). Gas products are not defaulted for inhalation.
 export const DILUTE = [
-  {limits: {H300: 0.1, H301: 20, H302: 60}, why: 'too dilute to make the product toxic by swallowing'},
-  {limits: {H310: 0.5, H311: 30}, why: 'too dilute to make the product toxic by skin contact'},
+  {limits: {H300: 0.1, H301: 10, H302: 60}, why: 'too dilute to make the product toxic by swallowing'},
+  {limits: {H310: 0.5, H311: 20}, why: 'too dilute to make the product toxic by skin contact'},
   {limits: {H314: 1}, why: 'under 1%, so the product is not corrosive'},
   {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation', notGas: true},
 ];
@@ -97,6 +97,22 @@ function clearTrace(rows, p) {
   return out;
 }
 
+/** A product the SDS classifies with no code hazard is not a flammable liquid because an ingredient is one: the manufacturer's flash
+ *  point work on the mixture is relied on. Not applied to gels and pastes, aerosols, old-format sheets, or a flash point under 200 °F. */
+function clearFlammable(rows, p) {
+  if (!sdsSaysNone(p) || !/^(liquid)?$/i.test(p.physicalState || '') || p.softSolid || SOFT.test(p.name + ' ' + (p.generalNotes || ''))) return [];
+  if (typeof p.flashPointF === 'number' && p.flashPointF < 200) return [];
+  if (p.questions.some(q => /pre-2012|pre-GHS|standard hazard wording only|warns that the product is flammable/i.test(q))) return [];
+  const out = [];
+  for (const r of rows) {
+    const gone = r.fresh.filter(c => /^H22[4-7]$/.test(c));
+    if (!gone.length) continue;
+    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' not counted because the SDS says the product is not hazardous');
+    r.fresh = r.fresh.filter(c => !gone.includes(c));
+  }
+  return out;
+}
+
 /** Drops the 'ingredient code in Section 3' hold only when the SDS says not hazardous, every code is accounted for by a listed
  *  ingredient on the CAS list, and each ingredient carrying one is below 0.1%. */
 function clearIngredientHold(p, table) {
@@ -135,7 +151,7 @@ export function checkCas(p, table) {
     const name = part.split(' (CAS ')[0] || p.name;
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...bandOxidizers(rows), ...clearDilute(rows, p)];
+  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...bandOxidizers(rows), ...clearDilute(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;
