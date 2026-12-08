@@ -182,6 +182,19 @@ export function physicalStateOf(text) {
 }
 
 /** Section 3 components: name, CAS and concentration from table lines. */
+/** The product's own oral acute toxicity estimate from Section 11, or null. Ingredient values are never taken. */
+export function productOral(text) {
+  const own = String(text ?? '').split(/^\s*(?:components?|ingredients?|substances?)\b|\b\d{2,7}-\d\d-\d\b/im)[0].split('\n');
+  for (let i = 0; i < own.length; i++) {
+    if (!/\bATE\s*\(?\s*mix|acute toxicity estimate|\bATE\b[^\n]{0,12}\boral\b/i.test(own[i])) continue;
+    if (!/\boral\b/i.test((own[i - 1] || '') + ' ' + own[i]) || /dermal|inhal/i.test(own[i])) continue;
+    const m = own[i].match(/([<>≤≥]?)\s*=?\s*(\d[\d.,]*)\s*mg\s*\/\s*kg/i);
+    if (!m || /[<≤]/.test(m[1]) || !/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/.test(m[2])) continue;
+    return {value: Number(m[2].replace(/,/g, '')), over: /[>≥]/.test(m[1])};
+  }
+  return null;
+}
+
 export function components(text) {
   const rows = [];
   const lines = String(text ?? '').split('\n').map(clean).filter(Boolean);
@@ -448,6 +461,8 @@ export function readSds(pages0, opts = {}) {
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
     casSection3: comps.map(c => c.cas),
+    productOral: productOral(S[11]?.text),
+    secretIngredient: s3.split('\n').some(l => /trade secret|proprietary|confidential/i.test(l) && !/\d{2,7}-\d\d-\d|percentage|concentration|exact|withheld|has been/i.test(l)),
     flashPointF: fp?.f ?? null, boilingPointF: bp,
     readable: !garbled && !sparse,
   };

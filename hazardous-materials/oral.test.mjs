@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {settleOral, mixtureOral} from './oral.mjs';
+import {productOral} from './sds-reader.mjs';
+import {checkCas} from './cas-check.mjs';
+const load = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
+const table = load('cas-hazards.json'), ld50 = load('oral-ld50.json');
+assert.ok(Object.keys(ld50.mgkg).length > 11000);
+assert.equal(ld50.mgkg['111-76-2'], 1325);
+
+const q = 'H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less.';
+const mat = components => ({name: 'X', cas: '', components, physicalState: 'Liquid', questions: [q], reviewedBy: '',
+  hazards: [{type: 'Toxic', classification: 'liquid', confirm: true, codeReference: 'IFC', rationale: 'Read by fixed rules'}]});
+const run = (components, read = {}) => { const p = mat(components); settleOral(p, read, table, ld50); return p; };
+const types = p => p.hazards.map(h => h.type).join('|');
+
+// Ethylene glycol: labelled H302, measured rat value far above the limit. The CAS check must not bring toxic back.
+let p = run('Ethylene glycol (CAS 107-21-1) 90-100%');
+assert.equal(types(p), 'No applicable code hazard identified'); assert.deepEqual(p.questions, []); assert.ok(p.hazards[0].calculated);
+checkCas(p, table); assert.ok(!p.hazards.some(h => /toxic/i.test(h.type)));
+
+// Glutaraldehyde at 100% has a low measured value, so a person decides.
+p = run('Glutaraldehyde (CAS 111-30-8) 100%');
+assert.equal(types(p), 'Toxic'); assert.match(p.questions[0], /Not settled by calculation: the calculated value is about/);
+// Nothing listed explains the warning.
+assert.match(run('Ethanol (CAS 64-17-5) 1-5%').questions[0], /do not explain/);
+// A large share with no data and no listing stays held.
+assert.match(run('Ethylene glycol (CAS 107-21-1) 30%; Mystery (CAS 9999999-99-9) 40%').questions[0], /no measured value/);
+assert.match(run('').questions[0], /no ingredients/);
+assert.match(run('Ethylene glycol (CAS 107-21-1) 50%', {secretIngredient: true}).questions[0], /trade secret/);
+
+// The product value on the SDS wins.
+p = run('Glutaraldehyde (CAS 111-30-8) 100%', {productOral: {value: 1200, over: false}});
+assert.deepEqual(p.questions, []); assert.ok(p.oralSafe);
+p = run('Ethylene glycol (CAS 107-21-1) 50%', {productOral: {value: 450, over: false}});
+assert.equal(types(p), 'Toxic'); assert.deepEqual(p.questions, []); assert.ok(!p.hazards[0].confirm);
+
+assert.deepEqual(productOral('Acute oral toxicity : Acute toxicity estimate: > 2,000 mg/kg'), {value: 2000, over: true});
+assert.deepEqual(productOral('ATEmix (oral) 1234 mg/kg'), {value: 1234, over: false});
+assert.equal(productOral('Components:\nAcute oral toxicity : Acute toxicity estimate: 500 mg/kg'), null);
+assert.equal(productOral('107-21-1\nATE oral 500 mg/kg'), null);
+assert.equal(productOral('ATE (dermal) 1100 mg/kg'), null);
+assert.equal(productOral('ATEmix (oral) 1.923 mg/kg'), null);
+console.log('oral tests passed');

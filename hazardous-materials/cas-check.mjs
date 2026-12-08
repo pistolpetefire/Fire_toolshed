@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
 // clears one, and a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261208f';
+import {H, SOFT} from './sds-reader.mjs?v=20261208g';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -83,7 +83,7 @@ function bandOxidizers(rows) {
 }
 
 const atMost = (u, limit) => !!u && (u.value < limit || (u.value === limit && u.below));
-const sdsSaysNone = p => p.hazards.some(h => h.type === NONE && !h.fromCasTable);
+const sdsSaysNone = p => p.hazards.some(h => h.type === NONE && !h.fromCasTable && !h.calculated);
 
 /** When the SDS says the product is not hazardous, drops hits from ingredients below 0.1%. */
 function clearTrace(rows, p) {
@@ -133,14 +133,14 @@ function clearIngredientHold(p, table) {
 export function checkCas(p, table) {
   if (p.casChecked === table.version) return false;
   const list = casTokens(p.cas + '; ' + p.components).filter(validCas);
-  const held = clearIngredientHold(p, table);
+  const held = [...(p.oralNote ? [p.oralNote] : []), ...clearIngredientHold(p, table)];
   if (held.length) p.casCleared = held;
   if (!list.length) return false;
   p.casChecked = table.version;
   const parts = String(p.components || '').split('; ');
   const hits = [], add = new Map(), rows = [];
   for (const cas of new Set(list)) {
-    const codes = (table.codes[cas] || '').split(' ').filter(c => entry(c));
+    const codes = (table.codes[cas] || '').split(' ').filter(c => entry(c) && !(p.oralSafe && /^H30[0-2]$/.test(c)));
     const fresh = codes.filter(c => {
       const e = entry(c);
       return !p.hazards.some(h => !h.fromCasTable && (h.type === e.type || (FIRE.test(e.type) && FIRE.test(h.type))));

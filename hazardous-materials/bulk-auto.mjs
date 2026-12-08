@@ -1,9 +1,10 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
 import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261203m';
-import {readSds} from './sds-reader.mjs?v=20261208f';
+import {readSds} from './sds-reader.mjs?v=20261208g';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261208f';
+import {checkCas} from './cas-check.mjs?v=20261208g';
+import {settleOral} from './oral.mjs?v=20261208g';
 
 const copy = x => structuredClone(x);
 
@@ -22,14 +23,14 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 5;
+const RULES = 6;
 /** An undecided CAS hit from before the current concentration rules, on a record this app read itself, is read again. */
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
-  && (p.hazards.some(h => h.fromCasTable) || !!p.questions?.some(q => q.startsWith('Ingredient hazard to confirm')) || !!p.casCleared?.length)
+  && (p.hazards.some(h => h.fromCasTable) || !!p.questions?.some(q => q.startsWith('Ingredient hazard to confirm') || q.startsWith('H302 (harmful')) || !!p.casCleared?.length)
   && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale));
 
 /** Read every material that has readable text and no hazard record yet. */
-export async function autoRead(w, getPages, table) {
+export async function autoRead(w, getPages, table, ld50) {
   let read = 0;
   const attention = [];
   const scanned = [];
@@ -52,12 +53,13 @@ export async function autoRead(w, getPages, table) {
     p.hazards = r.hazards;
     p.softSolid = !!r.softSolid;
     p.flashPointF = r.flashPointF;
-    p.lowRule = RULES; delete p.sdsNone; delete p.casChecked; delete p.casCleared;
+    p.lowRule = RULES; delete p.sdsNone; delete p.casChecked; delete p.casCleared; delete p.oralSafe; delete p.oralNote;
     if (mine.some(pg => pg.ocr)) { scanned.push(p.name); for (const h of p.hazards) h.sdsEvidence += ' [Read from a scanned page; compare with the original.]'; }
     p.questions = r.questions;
     p.reviewedBy = ''; p.reviewedAt = '';
+    if (table && ld50) { settleOral(p, r, table, ld50); if (p.oralNote) p.casCleared = [p.oralNote]; }
     read++;
-    if (r.questions.length || !r.hazards.length) attention.push({material: p.name, why: r.questions[0] || 'no hazards found'});
+    if (p.questions.length || !p.hazards.length) attention.push({material: p.name, why: p.questions[0] || 'no hazards found'});
   }
   const hits = [];
   if (table) for (const p of w.products) if (checkCas(p, table)) { hits.push(p.name); if (!attention.some(a => a.material === p.name)) attention.push({material: p.name, why: p.questions.at(-1)}); }
@@ -102,10 +104,10 @@ export function decideReview(w, id, decision, reviewer, picks = {}) {
 }
 
 /** The one-step flow. Returns a summary; mutates a copy only, so a failure leaves the workspace untouched. */
-export async function processAll(w, getPages, table) {
+export async function processAll(w, getPages, table, ld50) {
   const next = copy(w);
   const a = confirmClean(next);
-  const b = await autoRead(next, getPages, table);
+  const b = await autoRead(next, getPages, table, ld50);
   touch(next, 'Batch processing (no AI)', {confirmed: a.confirmed, read: b.read, left: a.left.length, attention: b.attention.length});
   validateWorkspace(next);
   return {workspace: next, confirmed: a.confirmed, left: a.left, read: b.read, attention: b.attention, scanned: b.scanned, hits: b.hits};
