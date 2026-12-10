@@ -2,7 +2,7 @@ import {recognize,ocrWorkers,MIN_TEXT} from './ocr.mjs?v=20261203e';
 import {unreadableText} from './sds-reader.mjs?v=20261208j';
 import {casReference} from './cas-cache.mjs?v=20261130i';
 import {Unzip,UnzipInflate,zipSync,strToU8} from './vendor/fflate.mjs?v=20261130i';
-import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261203m';
+import {registerSource,receipt,setExtractedPages,suggestSegments,touch} from './bulk-core.mjs?v=20261210a';
 export const MAX_PDF_BYTES=100*1024*1024;
 export const MAX_ZIP_EXPANSION=1024*1024*1024;
 let pdfLibrary;
@@ -34,7 +34,7 @@ export async function intakeFiles(w,files,pkg,{storePdf,storePages=async()=>{},s
       // A scan loaded before the app could read pictures is read again when it is uploaded again, if nothing was classified from it yet.
       const reread=result.duplicate&&s.pages.some(p=>p.needsOcr)&&!linked.some(p=>p.hazards.length);
       if(result.duplicate&&s.pageCount&&!reread)return true;s.status='Reading';await save();onProgress('Reading '+path);
-      setExtractedPages(w,s.id,await reader(new Blob([bytes],{type:'application/pdf'}),(n,total)=>onProgress(path+' - page '+n+' / '+total),cancel));s.suggestions=suggestSegments(s);await storePages(sha256,s.pages);
+      setExtractedPages(w,s.id,await reader(new Blob([bytes],{type:'application/pdf'}),(n,total)=>onProgress(path+' - page '+n+' / '+total),cancel));s.suggestions=suggestSegments(s,(w.products||[]).map(p=>p.manufacturer));await storePages(sha256,s.pages);
       if(reread&&linked.length){s.status='Ranges confirmed';for(const p of linked)p.readingStatus=s.pages.slice(p.pageStart-1,p.pageEnd).some(x=>x.needsOcr)?'Needs OCR':'Text available';}s.pages=s.pages.map(({text,...p})=>p);await save();
     }catch(e){s.status='Failed';s.error=e.message;touch(w,'Source read failed',{id:s.id,error:e.message});await save();}return true;
   };

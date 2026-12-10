@@ -57,3 +57,13 @@ test('revision and manufacturer cleanup: label and bullet stripped, text without
   assert.equal(out.manufacturer, 'Special Metals');
   assert.ok(!/revision/i.test(out.sdsRevision));
 });
+
+test('file-name guess keeps a multi-word maker together', async () => {
+  const {identityFromFileName: f} = await import('./bulk-core.mjs');
+  assert.deepEqual(f('LOCTITE_495_Henkel_Corporation.pdf'), {name:'LOCTITE 495', manufacturer:'Henkel Corporation'});
+  assert.deepEqual(f('Marsh_Blue_Spray_Stencil_Ink_MSSC__LLC.pdf'), {name:'Marsh Blue Spray Stencil Ink', manufacturer:'MSSC LLC'});
+  assert.deepEqual(f('Methanol_Fisher_Scientific.pdf'), {name:'Methanol Fisher Scientific', manufacturer:''});
+  assert.deepEqual(f('MOBIL_SHC_634_EXXON_MOBIL_CORPORATION.pdf', ['Exxon Mobil Corporation']), {name:'MOBIL SHC 634', manufacturer:'Exxon Mobil Corporation'});
+  const g = f('MOBIL_SHC_634_EXXON_MOBIL_CORPORATION.pdf');
+  assert.notEqual(g.manufacturer, 'CORPORATION');
+});

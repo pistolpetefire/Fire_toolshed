@@ -89,12 +89,36 @@ export function extractIdentity(value) {
     physicalState:after([/^(?:General Physical Form|Physical state)(?:\s*:\s*|\s{2,})(.*)$/i]),
     cas:casMain.length?casMain.join('; ')+(casOther.length?' | outside Section 3: '+casOther.join('; '):''):casOther.join('; ')};
 }
+const MAKER_SUFFIX=/^(?:corporation|corp|incorporated|inc|llc|l\.l\.c|ltd|limited|co|company|pty|plc|gmbh|ag|sa|bv|b\.v|nv|as|a-s|ab|oy|lp|llp|group|us|usa|canada|north|america|international|industries)\.?$/i;
 // Product name and maker from a file name such as "LOCTITE 495_Henkel Corporation.pdf" (also "#U00ae" escapes left by some zip tools).
-export function identityFromFileName(name) {
+// Names with no spaces use "_" for spaces ("MOBIL_SHC_634_EXXON_MOBIL_CORPORATION.pdf"), so the maker is found by its company ending
+// ("Corporation", "Inc", "LLC"...) plus the word before it, never by the last "_" alone. With no company ending the maker is left blank.
+export function identityFromFileName(name, knownMakers=[]) {
   const base=String(name||'').split(/[\\/]/).pop().replace(/\.pdf$/i,'').replace(/#U([0-9a-f]{4})/gi,(m,h)=>String.fromCharCode(parseInt(h,16)));
   if(/^[0-9a-f]{32,}$/i.test(base))return {name:'',manufacturer:''};
-  const i=base.lastIndexOf('_');
-  return i>0?{name:base.slice(0,i).trim(),manufacturer:base.slice(i+1).trim()}:{name:base.trim(),manufacturer:''};
+  if(/\s/.test(base)){const i=base.lastIndexOf('_');return i>0?{name:base.slice(0,i).trim(),manufacturer:base.slice(i+1).trim()}:{name:base.trim(),manufacturer:''};}
+  // A maker already read from another sheet in this workspace settles where the name ends ("EXXON MOBIL CORPORATION").
+  const nk0=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,''),flat=nk0(base);
+  for(const m of [...new Set(knownMakers.map(x=>String(x||'').trim()).filter(x=>nk0(x).length>=4))].sort((a,b)=>nk0(b).length-nk0(a).length)){
+    const mk=nk0(m);if(!flat.endsWith(mk)||flat.length===mk.length)continue;
+    const ws=base.split('_').filter(Boolean);let acc='',k=ws.length;
+    while(k>0&&acc.length<mk.length){k--;acc=nk0(ws[k])+acc;}
+    if(acc===mk&&k>0)return {name:ws.slice(0,k).join(' ').replace(/\s+/g,' ').trim(),manufacturer:m};
+  }
+  // "__" stands for ", " or " - ": keep it as a break the maker cannot cross unless it joins a company ending ("MSSC__LLC").
+  const raw=base.split('_'),words=[];let gap=false;
+  for(const t of raw){if(t===''){gap=true;continue;}words.push({t,gap});gap=false;}
+  const join=ws=>ws.map((w,i)=>(i&&w.gap&&!MAKER_SUFFIX.test(w.t)?', ':i?' ':'')+w.t).join('').replace(/,\s*,/g,',');
+  let end=words.length;
+  if(!end||!MAKER_SUFFIX.test(words[end-1].t))return {name:join(words).replace(/^,\s*/,''),manufacturer:''};
+  let k=end-1;
+  while(k>0&&MAKER_SUFFIX.test(words[k-1].t)&&!/\d/.test(words[k-1].t))k--;
+  // The word in front of the company ending (a trailing "__" before it keeps it with the maker too).
+  if(k>0&&!/\d/.test(words[k-1].t))k--;
+  if(k===0)return {name:join(words),manufacturer:''};
+  const maker=words.slice(k).map((w,i)=>(i?(w.gap&&!MAKER_SUFFIX.test(w.t)?', ':' '):'')+w.t).join('');
+  const nm=join(words.slice(0,k));
+  return {name:nm.replace(/[\s,]+$/,'').trim(),manufacturer:maker.trim()};
 }
 const SUSPECT_NAME=/^(?:revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
 const cleanName=n=>String(n||'').replace(/\s+(?:Address|Manufacturer)\s*:.*$/i,'').replace(/^[\s•·]+/,'').replace(/^Product (?:name|identifier)\s*:?\s*/i,'').replace(/\s+(?:IDH number|Reference number|Product (?:code|number)|Item number)\b.*$/i,'').replace(/\s{2,}/g,' ').trim();
@@ -102,7 +126,7 @@ const cleanMaker=m=>String(m||'').replace(/^[\s•·\-:\/]+/,'').replace(/^(?:su
 const cleanPn=n=>{const v=String(n||'').replace(/^[A-Za-z ]{0,12}:\s*/,'').trim();if(!v||/^(?:none|n\/?a|not (?:applicable|available)|-+)\.?$/i.test(v))return '';const parts=v.split(/\s*[,;]\s*/).filter(Boolean);return (parts.length>3?parts.slice(0,3).join('; ')+'; ...':parts.join('; ')).slice(0,60);};
 const cleanRev=r=>{let v=String(r||'').replace(/^[\s\/:•\-]+/,'').replace(/^(?:date of (?:issue|preparation|revision)|revision date|revised|issue date)\s*:?\s*/i,'').replace(/\s+(?:date of issue|date of previous|version|revision (?:number|no)|supersedes|print date)\b.*$/i,'').replace(/\s*\/\s*/g,'/').replace(/\s{2,}/g,' ').trim();if(!/\d/.test(v))return '';return v.slice(0,30);};
 const SUSPECT_MAKER=/^(?:supplier|address|telephone|emergency|section|relevant|\d)/i;
-export function suggestSegments(source) {
+export function suggestSegments(source, knownMakers=[]) {
   const starts=[1],firstName=n=>norm(extractIdentity(source.pages.slice(n-1,n+1).map(p=>p.text).join('\n')).name);
   let currentName=source.pages.length?firstName(1):'';
   for(const p of source.pages){const t=p.text;if(p.number===1||/table of contents/i.test(t))continue;
@@ -114,7 +138,7 @@ export function suggestSegments(source) {
   }
   return starts.map((start,i)=>{const end=(starts[i+1]||source.pageCount+1)-1;const id={start,end,kind:'SDS',reason:'',...extractIdentity(source.pages.slice(start-1,end).map(p=>p.text).join('\n'))};
     id.name=cleanName(id.name);id.manufacturer=cleanMaker(id.manufacturer);id.productNumber=cleanPn(id.productNumber);id.sdsRevision=cleanRev(id.sdsRevision);
-    if(starts.length===1&&source.name){const f=identityFromFileName(source.name);const nk=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,'');if(f.name&&id.name&&nk(f.name).startsWith(nk(id.name))&&nk(f.name).length>nk(id.name).length)id.name=f.name;if((SUSPECT_NAME.test(id.name)||id.name.length<3||/^[0-9a-f]{32,}$/i.test(id.name))&&f.name)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
+    if(starts.length===1&&source.name){const f=identityFromFileName(source.name,knownMakers);const nk=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,'');if(f.name&&f.manufacturer&&id.name&&nk(f.name).startsWith(nk(id.name))&&nk(f.name).length>nk(id.name).length)id.name=f.name;if((SUSPECT_NAME.test(id.name)||id.name.length<3||/^[0-9a-f]{32,}$/i.test(id.name))&&f.name)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
     return id;});
 }
 export function confirmSegments(w,sourceId,segments) {
