@@ -27,7 +27,9 @@ export function mixtureOral(p, table, ld50) {
     let value = ld50.mgkg[i.cas];
     if (!value && (codes.includes('H300') || codes.includes('H301'))) return {safe: false, why: i.name + ' ' + i.cas + ' is listed as toxic by swallowing and has no measured value'};
     if (!value && codes.includes('H302')) value = 300; // low end of Category 4
-    if (value) { measured += percent / value; used.push(i.name + ' ' + (upperPercent(i.conc) ? i.conc : '(percentage not read, taken as 100%)') + ' at ' + value + ' mg/kg'); }
+    let bound = false;
+    if (!value && !codes.length && ld50.over?.[i.cas]) { value = ld50.over[i.cas]; bound = true; } // a study found it above this; the bound is the safe side
+    if (value) { measured += percent / value; used.push(i.name + ' ' + (upperPercent(i.conc) ? i.conc : '(percentage not read, taken as 100%)') + ' at ' + (bound ? 'more than ' : '') + value + ' mg/kg'); }
     else if (!codes.length) { unknown += percent; missing.push(i.name + ' ' + i.cas); }
     const worst = Math.min(...listed, value || Infinity);
     if (worst < Infinity) label += percent / worst;

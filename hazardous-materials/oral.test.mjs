@@ -6,7 +6,11 @@ import {checkCas} from './cas-check.mjs';
 const load = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 const table = load('cas-hazards.json'), ld50 = load('oral-ld50.json');
 assert.ok(Object.keys(ld50.mgkg).length > 11000);
-assert.equal(ld50.mgkg['111-76-2'], 1325);
+assert.equal(ld50.mgkg['111-76-2'], 1325); // CATMoS values are never changed by ToxValDB
+assert.ok(Object.keys(ld50.mgkg).length > 14900);
+assert.equal(ld50.mgkg['7631-86-9'], 3584.28);   // amorphous silica, from ToxValDB (ECHA IUCLID)
+assert.equal(ld50.over['100-10-7'], 2000);      // only a lower bound exists for this one
+assert.ok(!('100-10-7' in ld50.mgkg) && !Object.keys(ld50.over).some(c => c in ld50.mgkg));
 
 const q = 'H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less.';
 const mat = components => ({name: 'X', cas: '', components, physicalState: 'Liquid', questions: [q], reviewedBy: '',
@@ -18,6 +22,10 @@ const types = p => p.hazards.map(h => h.type).join('|');
 let p = run('Ethylene glycol (CAS 107-21-1) 90-100%');
 assert.equal(types(p), 'No applicable code hazard identified'); assert.deepEqual(p.questions, []); assert.ok(p.hazards[0].calculated);
 checkCas(p, table); assert.ok(!p.hazards.some(h => /toxic/i.test(h.type)));
+
+// An ingredient with only a "more than" bound is counted at that bound and the result says so.
+let m = mixtureOral({components: 'Mystery (CAS 100-10-7) 60%; Ethylene glycol (CAS 107-21-1) 40%'}, table, ld50);
+assert.ok(m.safe && m.used.some(x => /more than 2000 mg\/kg/.test(x)), JSON.stringify(m));
 
 // Glutaraldehyde at 100% has a low measured value, so a person decides.
 p = run('Glutaraldehyde (CAS 111-30-8) 100%');

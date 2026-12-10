@@ -4,7 +4,7 @@ import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261
 import {readSds} from './sds-reader.mjs?v=20261208j';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {checkCas} from './cas-check.mjs?v=20261208j';
-import {settleOral} from './oral.mjs?v=20261208j';
+import {settleOral} from './oral.mjs?v=20261210a';
 
 const copy = x => structuredClone(x);
 
