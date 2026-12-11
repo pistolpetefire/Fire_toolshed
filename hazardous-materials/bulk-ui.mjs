@@ -1,13 +1,13 @@
 import {clientCopy,maqConcern} from './client-copy.mjs?v=20261203n';
 import {buildOwnerWorkbook,clientFormDefaults,CLIENT_FORM_TITLE} from './owner-validation.mjs?v=20261210a';
-import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261211e';
+import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261211f';
 import {clearAll,loadWorkspace,persistWorkspace,storePdf,loadPdf,storePages,loadPages,storageEstimate} from './bulk-storage.mjs?v=20261130i';
-import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261211e';
-import {setExtractedPages} from './bulk-core.mjs?v=20261211e';
+import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261211f';
+import {setExtractedPages} from './bulk-core.mjs?v=20261211f';
 import {validate as validateAssessment} from './core.mjs?v=20261203a';
 import {xlsxBytes} from './xlsx.mjs?v=20261130i';
 import {basisLabel} from './core.mjs?v=20261203a';
-import {processAll,reviewQueue,decideReview,needsRecheck,sdsRequests} from './bulk-auto.mjs?v=20261211e';
+import {processAll,reviewQueue,decideReview,needsRecheck,sdsRequests} from './bulk-auto.mjs?v=20261211f';
 import {projectChecklist} from './auto-rules.mjs?v=20261211e';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let w,storedRevision=null,saveChain=Promise.resolve(),busy=false,cancelled=false,sourcePage=0,productPage=0,inventoryPage=0,selectedSource='',segments=[],activeSourcePages=[],selectedProduct='',selected=new Set(),inventoryFile=null,inventoryRows=[],inventoryFingerprint='',inventoryName='',inventoryOverrides={},inventoryPreview=null,analysisPreview=null;

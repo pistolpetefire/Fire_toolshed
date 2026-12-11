@@ -263,3 +263,15 @@ test('rule R8: NFPA or HMIS flammability 4 with no flash point is Class IA; a fl
   assert.equal(sheet('').hazards.find(h => h.type === 'Flammable liquid')?.classification, 'Class IA');
   assert.equal(sheet('Flash point: 20 °C (68 °F)\nBoiling point: 90 °C').hazards.find(h => h.type === 'Flammable liquid')?.classification, 'Class IB');
 });
+
+test('percentages: CAS-first rows with a trailing percentage, bare numbers that add up to 100, and an ingredient table printed far from its heading', () => {
+  let rows = components('CAS number   %   Chemical name\n13463-67-7 Titanium dioxide   10 - 30\n21645-51-2 Aluminum hydroxide   0.5 - 1.5');
+  assert.deepEqual(rows.map(r => [r.name, r.conc]), [['Titanium dioxide', '10 - 30%'], ['Aluminum hydroxide', '0.5 - 1.5%']]);
+  rows = components('nickel   65   7440-02-0\nchromium   15   7440-47-3\ncobalt   10   7440-48-4\ntantalum   3.5   7440-25-7\naluminum   3.5   7429-90-5\nboron   2.5   7440-42-8');
+  assert.deepEqual(rows.map(r => r.conc), ['65%', '15%', '10%', '3.5%', '3.5%', '2.5%']);
+  assert.equal(rows[0].name, 'nickel');
+  rows = components('nickel   30   7440-02-0\nchromium   15   7440-47-3');
+  assert.ok(rows.every(r => !r.conc), 'numbers that do not add up to a whole composition are not percentages');
+  const sheet = readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\nNot classified as hazardous\nSECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS\nIngredients are listed per 29CFR 1910.1200.\nSECTION 4: FIRST AID MEASURES\nRinse.\nChemical Name   Synonyms   Trade Secret   CAS-No   Weight %\nEthanol   -   No   64-17-5   1 - 5\nSECTION 5: FIRE-FIGHTING MEASURES\nWater spray.`));
+  assert.match(sheet.components, /64-17-5\) 1 - 5%/);
+});

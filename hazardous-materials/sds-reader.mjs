@@ -29,6 +29,20 @@ const TRAILING = /^(.{6,90}?)\s+0?(\d{1,2})\.?\s*$/;
 
 const PROPERTY_LABEL = /flash\s*point|physical\s*state|appearance|boiling\s*point|\bpH\b|\bform\b|vapou?r\s*pressure/i;
 const STRONG_LABEL = /flash\s*point|physical\s*state|appearance/i;
+/** Section 3 text. Some layouts print the ingredient table far from its heading (after Section 5, say). When Section 3 holds no CAS number, the table is taken from the
+ *  line headed "Chemical name ... CAS ... %" to the next section heading. */
+function ingredientText(S, pages) {
+  const own = S[3]?.text ?? '';
+  if (/\b\d{2,7}-\d{2}-\d\b/.test(own)) return own;
+  const lines = pages.flatMap(p => String(p.text).split('\n'));
+  const at = lines.findIndex(l => /\b(?:chemical|ingredient|component|substance)s?(?: name)?\b.*\bCAS\b.*(?:%|weight|conc)/i.test(l) || /\bCAS\b.*(?:%|weight).*\b(?:chemical|ingredient|component|substance)/i.test(l));
+  if (at < 0) return own;
+  let end = at + 1;
+  while (end < lines.length && end < at + 60 && !/^\W{0,4}(?:SECTION|\d{1,2}\s*[.:)-]\s*[A-Z][A-Za-z ,/&-]{4,})/i.test(lines[end].trim())) end++;
+  const table = lines.slice(at, end).join('\n');
+  return /\b\d{2,7}-\d{2}-\d\b/.test(table) ? own + '\n' + table : own;
+}
+
 /** Section 9 text. Some layouts print the properties table after the Section 10 to 13 text, so a Section 9 with no property labels borrows
  *  that text when it carries a flash point, physical state or appearance label. */
 function propertyText(S, all) {
@@ -301,13 +315,24 @@ export function components(text) {
     const cc = dotted.match(/((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?\s*(?:(?:-|to|–)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?\s*%?)\s*(?:w\/w|wt\.?\s*%?|weight|by weight|%weight)?/i);
     // A lone number with no %, < or range may be a category or column number, so it is left without a % sign.
     const raw = lead || middle ? clean((lead || middle)[1]) : !percentFirst && !percentMiddle && cc && /\d/.test(cc[1]) ? clean(cc[1]) : '';
-    const column = percentColumn && raw && dotted.trim().startsWith(raw); // the headings put the % column right after the CAS number
-    const conc = lead || middle || column ? raw.replace(/\s*%?$/, '%') : !raw ? '' : /[%<>≤≥~]|\d\s*(?:-|to|–)/.test(raw) ? raw.replace(/\s*%?$/, '%') : raw;
+    let column = percentColumn && raw && dotted.trim().startsWith(raw); // the headings put the % column right after the CAS number
+    let tailRaw = '';
+    if (percentColumn && !column && !name) { // "CAS number  %  Chemical name" tables print the number first, then the name, then the percentage
+      const tail = dotted.trim().match(/^([A-Za-z(\[][^]*?)\s+((?:[<>≤≥~]\s*)?\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?)\s*%?$/);
+      if (tail) { name = clean(tail[1]); tailRaw = clean(tail[2]); }
+    }
+    const conc = tailRaw ? tailRaw.replace(/\s*%?$/, '%') : lead || middle || column ? raw.replace(/\s*%?$/, '%') : !raw ? '' : /[%<>≤≥~]|\d\s*(?:-|to|–)/.test(raw) ? raw.replace(/\s*%?$/, '%') : raw;
     if (!rows.some(r => r.cas === cm[1])) rows.push({name: name || '(name not on same line)', cas: cm[1], conc});
   }
   // A column of bare numbers that adds up to a whole composition is a percentage column.
   const total = rows.reduce((n, r) => n + (/^\d+(?:\.\d+)?$/.test(r.conc) ? Number(r.conc) : NaN), 0);
   if (rows.length > 1 && total >= 90 && total <= 101) for (const r of rows) r.conc += '%';
+  // "nickel 65 7440-02-0": the number sits at the end of the name. When every such number adds up to a whole composition it is the percentage.
+  const trailing = rows.map(r => r.conc ? null : r.name.match(/^(.*\S)\s+(\d+(?:\.\d+)?)$/));
+  if (rows.length > 1 && trailing.every(Boolean)) {
+    const sum = trailing.reduce((n, m) => n + Number(m[2]), 0);
+    if (sum >= 90 && sum <= 101.5) rows.forEach((r, i) => { r.name = trailing[i][1]; r.conc = trailing[i][2] + '%'; });
+  }
   return rows;
 }
 
@@ -414,7 +439,7 @@ export function readSds(pages0, opts = {}) {
     }
   }
   // "OSHA Defined Hazards: (Pyrophoric gas, Simple asphyxiant, Combustible dust)" names the categories on a form; it assigns none.
-  const s2 = (S[2]?.text ?? '').replace(/OSHA[- ]defined hazards?\s*:?\s*\([^)]*\)/gi, ' '), s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = propertyText(S, pages.map(p => p.text).join('\n')).replace(/(?<![\d.])(\d) (\d{1,2}(?:\.\d)?)(?=\s*°)/g, '$1$2'), s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
+  const s2 = (S[2]?.text ?? '').replace(/OSHA[- ]defined hazards?\s*:?\s*\([^)]*\)/gi, ' '), s3 = ingredientText(S, pages), s7 = S[7]?.text ?? '', s9 = propertyText(S, pages.map(p => p.text).join('\n')).replace(/(?<![\d.])(\d) (\d{1,2}(?:\.\d)?)(?=\s*°)/g, '$1$2'), s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
   const questions = [];
   const where = (n) => (n === 2 && oldHazards ? oldWhere : 'Section ' + n) + ' (p.' + (S[n]?.page ?? '?') + ')';
   const fullText = pages.map(p => p.text).join('\n');
