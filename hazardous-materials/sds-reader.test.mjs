@@ -213,3 +213,28 @@ test('heading and symbol variations are read', () => {
   assert.equal(Math.round(flashPoint('Flash Point (Seta Closed Cup): 53 ⁰ C (128 ⁰ F)').f), 128);
   assert.equal(physicalStateOf('Form: Slurry'), 'Liquid');
 });
+
+test('a real heading followed at once by another heading is kept, and "Hazard Information" / "Hazardous Composition" / "Physical Properties" are headings', () => {
+  const s = splitSections([{number: 1, text: 'SECTION 2: HAZARD INFORMATION\nWarning\nSECTION 3: HAZARDOUS COMPOSITION\nOil\nSECTION 9: PHYSICAL PROPERTIES\nx'}]);
+  assert.deepEqual(Object.keys(s), ['2', '3', '9']);
+});
+
+test('small-caps headings with a box dash are read', () => {
+  const s = splitSections([{number: 1, text: 'S ECTION 2 C H AZARDS I DENTIFICATION\nWarning\nS ECTION 3 C C OMPOSITION\nOil'}]);
+  assert.deepEqual(Object.keys(s), ['2', '3']);
+});
+
+test('a properties table printed after Section 10 is used for the flash point and state', () => {
+  const sheet = readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\nNot classified as hazardous\n${FILL}\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nSECTION 10: STABILITY AND REACTIVITY\nStable.\nPhysical state: Liquid\nFlash point: 240 °C`));
+  assert.equal(sheet.hazards.find(h => h.type === 'Combustible liquid')?.classification, 'Class IIIB');
+});
+
+test('one-field-per-line ingredient tables keep each percentage with its CAS number', () => {
+  const rows = components('Components:\nCAS: 7429-90-5\nEINECS: 231-072-3\naluminum\nsubstance with a Community workplace exposure limit\n34 - 39 %\nCAS: 7732-18-5\nEINECS: 231-791-2\nwater   3 - 12 %\nCAS: 7704-34-9\nEINECS: 231-722-6\nsulfur\nSkin Irrit. 2, H315\n<0.05%');
+  assert.deepEqual(rows.map(r => [r.name, r.cas, r.conc]), [['aluminum', '7429-90-5', '34 - 39%'], ['water', '7732-18-5', '3 - 12%'], ['sulfur', '7704-34-9', '<0.05%']]);
+});
+
+test('"2 01 °F" spaced digits and "WHMIS Exempt" / "no substances ... hazardous" are read', () => {
+  const sheet = readSds(pg(`SECTION 2: HAZARD IDENTIFICATION\nThe product contains no substances which at their given concentration, are considered to be hazardous to health.\n${FILL}\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Liquid\nFlash point: > 93 °C (> 2 01 °F)`));
+  assert.ok(!sheet.questions.some(q => /No hazard statement/.test(q)));
+});

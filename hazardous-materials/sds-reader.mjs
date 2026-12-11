@@ -16,16 +16,27 @@ const clean = s => String(s ?? '').replace(/[\u00ba\u02da\u2070]/g, '\u00b0').re
 // Titles are tested on a collapsed form (no spaces or hyphens, lower case) because PDF text often breaks words ("IDENTIFI CATION").
 const TITLES = {
   1: /^(?:identification|productidentif|productandcompany|chemicalproduct|companyandproduct|substance\/mixture)/,
-  2: /^(?:hazards?(?:\(s\))?(?:identif|indentif)|identificationofthehazards?|hazards?(?:summary|overview|classification))/,
-  3: /^(?:composition|informationoningredients|informationonin|ingredients|hazardous(?:ingredients|components))/,
+  2: /^(?:hazards?(?:\(s\))?(?:identif|indentif)|hazards?information|identificationofthehazards?|hazards?(?:summary|overview|classification))/,
+  3: /^(?:composition|informationoningredients|informationonin|ingredients|hazardous(?:ingredients|components|composition))/,
   4: /^firstaid/, 5: /^firefighting/, 6: /^accidental(?:release|spill)|^releasemeasures/,
   7: /^handling(?:and|&|,)storage/, 8: /^exposurecontrols|^personalprotect/,
-  9: /^physical(?:and|&|\/|,)chemical/, 10: /^stability(?:and|&)reactiv/,
+  9: /^physical(?:and|&|\/|,)chemical|^physicalproperties/, 10: /^stability(?:and|&)reactiv|^reactivitydata/,
   11: /^toxicolog/, 12: /^ecolog/, 13: /^disposal/, 14: /^transport/, 15: /^regulat/, 16: /^otherinformation/,
 };
 const squash = t => String(t).toLowerCase().replace(/[\s\-]+/g, '');
-const NUMBERED = /^[\s*·•§\-]*(?:SECTION|SEC\.?)?[\s.]*0?(\d{1,2})\s*[.,:\-–—)]?\s*([A-Za-z][^\n]*)$/i;
+const NUMBERED = /^[\s*·•§\-]*(?:SECTION|SEC\.?)?[\s.]*0?(\d{1,2})\s*[.,:\-–—─‐‑‒―−)]?\s*([A-Za-z][^\n]*)$/i;
 const TRAILING = /^(.{6,90}?)\s+0?(\d{1,2})\.?\s*$/;
+
+const PROPERTY_LABEL = /flash\s*point|physical\s*state|appearance|boiling\s*point|\bpH\b|\bform\b|vapou?r\s*pressure/i;
+const STRONG_LABEL = /flash\s*point|physical\s*state|appearance/i;
+/** Section 9 text. Some layouts print the properties table after the Section 10 to 13 text, so a Section 9 with no property labels borrows
+ *  that text when it carries a flash point, physical state or appearance label. */
+function propertyText(S) {
+  const own = S[9]?.text ?? '';
+  if (!S[9] || PROPERTY_LABEL.test(own)) return own;
+  const after = [10, 11, 12, 13].map(n => S[n]?.text ?? '').join('\n');
+  return STRONG_LABEL.test(after) ? own + '\n' + after : own;
+}
 
 /** Split text into numbered SDS sections. `pages` is [{number,text}]; returns {n:{text,page,pages}}. */
 export function splitSections(pages) {
@@ -33,7 +44,8 @@ export function splitSections(pages) {
   for (const p of pages) for (const l of String(p.text ?? '').split('\n')) lines.push({t: l.replace(/^[\s*·•§\[\]|_.…"“”‘’—–]+(?=[A-Za-z0-9])/, ''), page: p.number});
   const cands = [];
   lines.forEach((ln, i) => {
-    const t = ln.t.trim();
+    let t = ln.t.trim();
+    if (/^S ECTION\b/.test(t)) t = t.replace(/\b([A-Z]) (?=[A-Z]{2,})/g, '$1').replace(/^(SECTION\s+\d+)\s+C\s+/, '$1 - '); // small-capital headings print as "S ECTION 3 C C OMPOSITION" (the dash comes out as a C)
     if (!t || t.length > 110 || /\bwas (?:modified|added|deleted)\b/i.test(t)) return;
     let m = t.match(NUMBERED);
     if (m && TITLES[Number(m[1])]?.test(squash(m[2]))) { cands.push({n: Number(m[1]), i}); return; }
@@ -44,7 +56,8 @@ export function splitSections(pages) {
       if (TITLES[n].test(squash(t)) && t.length < 80 && !/[.;,]$/.test(t) && (t === t.toUpperCase() || /^[A-Z]/.test(t)) && !/\d/.test(t.replace(/\(s\)/i, ''))) { cands.push({n, i, loose: true}); return; }
     }
   });
-  const nextIsHeading = c => { for (let k = c.i + 1; k < Math.min(lines.length, c.i + 4); k++) { if (!lines[k].t.trim()) continue; return cands.some(x => x.i === k && x.n > c.n); } return false; }; // a contents list runs upward; a lower number is a field label
+  // a contents list runs upward and the real heading comes again later; a heading with no later twin is a real section whose text is empty or sits elsewhere
+  const nextIsHeading = c => { for (let k = c.i + 1; k < Math.min(lines.length, c.i + 4); k++) { if (!lines[k].t.trim()) continue; return cands.some(x => x.i === k && x.n > c.n) && cands.some(x => x.n === c.n && x.i > c.i && !x.loose); } return false; }; // a lower number is a field label
   const second = cands.find(c => c.n === 2 && !c.loose);
   const found = {};
   let from = -1;
@@ -202,10 +215,36 @@ const REGISTRY = /\b(?:\d{3}-\d{3}-\d{2}-[\dX]|01-\d{10}-\d{2}(?:-[\dX]{4})?|[2-
 const PERCENT_FIRST = /(?:%|\bpercent|\bweight\b|\bwt\b|\bconcentration)[^\n]*?\b(?:ingredients?|components?|chemical name)\b[^\n]*?\bCAS\b/i;
 const LEADING = /^((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?\s*%?)?)\s+(?=[A-Za-z(])/;
 
+// EU-style tables printed one field per line: "CAS: 7429-90-5", "EINECS: ...", the name, a note or classification line, then the percentage.
+const VCAS = /^CAS:?\s*(\d{2,7}-\d{2}-\d)\b\s*(.*)$/i;
+const VPCT = /((?:[<>]=?|[\u2264\u2265~])?\s*\d+(?:[.,]\d+)?\s*(?:(?:-|to|\u2013)\s*(?:<=?|\u2264)?\s*\d+(?:[.,]\d+)?)?\s*%)/;
+function verticalComponents(lines) {
+  const at = lines.map((l, i) => VCAS.test(l) ? i : -1).filter(i => i >= 0);
+  if (at.length < 1 || !at.some(i => /^(?:EINECS|EC\b|Index|ELINCS)/i.test(lines[i + 1] || ''))) return null;
+  const rows = [];
+  at.forEach((i, k) => {
+    const [, cas, rest] = lines[i].match(VCAS);
+    if (!validCas(cas) || rows.some(r => r.cas === cas)) return;
+    const end = Math.min(at[k + 1] ?? lines.length, i + 8);
+    const body = [rest, ...lines.slice(i + 1, end).filter(l => !/^(?:EINECS|EC\b|Index|ELINCS|Additional information|SECTION)/i.test(l))];
+    let stop = body.findIndex((l, j) => j > 0 && /^(?:Additional information|SECTION)/i.test(lines[i + j] || ''));
+    const use = (stop >= 0 ? body.slice(0, stop) : body).map(l => l.trim()).filter(Boolean);
+    const joined = use.join(' ');
+    const pm = joined.replace(/(\d),(\d)/g, '$1.$2').match(VPCT);
+    const note = /^(?:substance with|[A-Z][a-z]+\.? ?\d?[a-z]?,? ?H\d{3}|Skin|Eye|Flam|Aquatic|Acute|STOT|Carc|Repr|Press|Ox\.|Self|Water|Met\.|Asp|Resp|Muta|Org\.|Expl|Unst)/;
+    let name = use.find(l => !note.test(l) && !/^[<>~\d]/.test(l)) || '';
+    name = name.replace(VPCT, '').replace(/\s+/g, ' ').trim();
+    rows.push({name: name || '(name not on same line)', cas, conc: pm ? clean(pm[1]).replace(/\s*%?$/, '%') : ''});
+  });
+  return rows.length ? rows : null;
+}
+
 export function components(text) {
   const rows = [];
   const joined = String(text ?? '').replace(/(\d{3}-\d{3}-)\s*\n\s*(\d{2}-[\dX])\b/g, '$1$2'); // an Index number wrapped onto two lines
   const lines = joined.split('\n').map(l => clean(clean(l).replace(REGISTRY, ' '))).filter(Boolean);
+  const vertical = verticalComponents(lines);
+  if (vertical) return vertical;
   // "Ingredient name | % | CAS" tables put the percentage between the name and the CAS number.
   const percentMiddle = lines.some(l => /\b(?:ingredient|component|chemical)(?: name)?\s+%\s+(?:identifiers|CAS)\b/i.test(l));
   const percentFirst = lines.some(l => PERCENT_FIRST.test(l));
@@ -338,7 +377,7 @@ export function readSds(pages0, opts = {}) {
     }
   }
   // "OSHA Defined Hazards: (Pyrophoric gas, Simple asphyxiant, Combustible dust)" names the categories on a form; it assigns none.
-  const s2 = (S[2]?.text ?? '').replace(/OSHA[- ]defined hazards?\s*:?\s*\([^)]*\)/gi, ' '), s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = S[9]?.text ?? '', s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
+  const s2 = (S[2]?.text ?? '').replace(/OSHA[- ]defined hazards?\s*:?\s*\([^)]*\)/gi, ' '), s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = propertyText(S).replace(/(?<![\d.])(\d) (\d{1,2}(?:\.\d)?)(?=\s*°)/g, '$1$2'), s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
   const questions = [];
   const where = (n) => (n === 2 && oldHazards ? oldWhere : 'Section ' + n) + ' (p.' + (S[n]?.page ?? '?') + ')';
   const fullText = pages.map(p => p.text).join('\n');
@@ -356,7 +395,7 @@ export function readSds(pages0, opts = {}) {
   if (!found.size && S[2] && S[1] && !garbled && !sparse && !oldHazards) found = gatherHazards(S[1].text + '\n' + s2);
   const codes = [...found.keys()];
   const notHazard = (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
-    : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non-?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health/i).test(s2);
+    : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non-?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt/i).test(s2);
   const fp = flashPoint(s9), bp = boilingPointF(s9);
   // IFC 202 puts Class IIIB at 200 °F (93 °C), so "greater than 93 °C" is Class IIIB.
   if (fp && fp.op === '>' && fp.f >= 199.4 && fp.f < 200) fp.f = 200;
@@ -450,7 +489,7 @@ export function readSds(pages0, opts = {}) {
 
   // "No hazard" is concluded only when Section 2 says so. Silence is a question, never a conclusion.
   if (!hazards.length && !sparse && !garbled && S[2]) {
-    const sentence = s2.split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non-?hazardous|no hazards?\b|not a hazard/i.test(l));
+    const sentence = s2.split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non-?hazardous|no hazards?\b|not a hazard|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt/i.test(l));
     if (notHazard && !codes.length && sentence) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', where(2) + ': ' + sentence, 'Section 2 states the product is not classified as hazardous.');
     else if (codes.length && codes.every(c => NOT_LISTED.test(c))) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', evidence(codes), 'The statements read (' + codes.join(', ') + ') are not corrosive, toxic or highly toxic (IBC Table 307.1(2)) and are not a physical hazard.');
     else if (!codes.length) questions.push('No hazard statement, GHS class or hazard wording could be read from Section 2, and it does not say "not hazardous". Check the SDS by hand.');
