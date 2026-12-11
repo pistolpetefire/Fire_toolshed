@@ -73,6 +73,14 @@ export function splitSections(pages) {
     const slice = lines.slice(found[n].i + 1, end);
     out[n] = {text: slice.map(l => l.t).join('\n'), page: lines[found[n].i].page, pages: [...new Set(slice.map(l => l.page))]};
   });
+  // Some sheets print a run of headings (Sections 1, 2, 3 ...) and then all their body text in one block after the last of them.
+  // A Section 2 or 9 with no text of its own takes the first non-empty block that follows its run of empty headings.
+  for (const n of [2, 9]) {
+    const at = keys.indexOf(n);
+    if (at < 0 || out[n].text.trim().length) continue;
+    const next = keys.slice(at + 1).find(k => out[k].text.trim().length >= 40);
+    if (next && keys.slice(at + 1, keys.indexOf(next)).every(k => !out[k].text.trim().length)) out[n] = {...out[next], stacked: true};
+  }
   return out;
 }
 
@@ -364,7 +372,7 @@ export function readSds(pages0, opts = {}) {
   let oldHazards = false, oldWhere = '';
   if (!S[2]) {
     const all = pages.map(p => p.text).join('\n');
-    const head = /^\W*(?:SECTION\s*)?(?:3|III)\s*[.:)\-–—]?\s*HAZARDS?\s+IDENTIFICATION[^\n]*/im;
+    const head = /^\W*(?:SECTION\s*)?(?:3|III)\s*[.:)\-–—]*\s*HAZARDS?\s+IDENTIFICATION[^\n]*/im;
     const m = all.match(new RegExp(head.source + '\\n([\\s\\S]*?)(?=^\\W*(?:SECTION\\s*)?(?:4|IV)\\s*[.:)\\-–—]?\\s*FIRST)', 'im'));
     // Older still: no hazard section at all, only an "Emergency Overview" block ahead of the ingredients.
     const o = m ? null : all.match(/^\W*EMERGENCY\s+OVERVIEW\b[:\s]*([\s\S]{0,2500}?)(?=^\W*SECTION\s*\d)/im);

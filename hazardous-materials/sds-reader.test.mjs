@@ -238,3 +238,8 @@ test('"2 01 °F" spaced digits and "WHMIS Exempt" / "no substances ... hazardous
   const sheet = readSds(pg(`SECTION 2: HAZARD IDENTIFICATION\nThe product contains no substances which at their given concentration, are considered to be hazardous to health.\n${FILL}\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Liquid\nFlash point: > 93 °C (> 2 01 °F)`));
   assert.ok(!sheet.questions.some(q => /No hazard statement/.test(q)));
 });
+
+test('a Section 2 heading stacked directly above Section 3 takes the block of text printed after the run', () => {
+  const sheet = readSds(pg(`SECTION 1: IDENTIFICATION\nSection 2: Hazard(s) Identification\nSection 3: Composition\nProduct Name: Test powder\nCarcinogenicity   GHS Category 2\n${FILL}\nSection 4: First Aid`));
+  assert.ok(sheet.hazards.length || !sheet.questions.some(q => /No hazard statement/.test(q)));
+});
