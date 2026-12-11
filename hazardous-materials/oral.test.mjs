@@ -6,7 +6,9 @@ import {checkCas} from './cas-check.mjs';
 const load = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 const table = load('cas-hazards.json'), ld50 = load('oral-ld50.json');
 assert.ok(Object.keys(ld50.mgkg).length > 11000);
-assert.equal(ld50.mgkg['111-76-2'], 1325); // CATMoS values are never changed by ToxValDB
+assert.equal(ld50.mgkg['111-76-2'], 470); // CATMoS said 1325; an ECHA study at 470 is under the 500 limit, so the lower value is used
+assert.equal(ld50.lowered['111-76-2'], 1325);
+assert.equal(ld50.mgkg['100-00-5'], 51);  // CATMoS values that no study contradicts are unchanged
 assert.ok(Object.keys(ld50.mgkg).length > 14900);
 assert.equal(ld50.mgkg['7631-86-9'], 3584.28);   // amorphous silica, from ToxValDB (ECHA IUCLID)
 assert.equal(ld50.over['100-10-7'], 2000);      // only a lower bound exists for this one
