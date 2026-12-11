@@ -7,6 +7,8 @@
 //  R3  Class IA ruled out. IA needs a boiling point under 100 F. A mixture cannot boil below its most volatile ingredient, so when every
 //      ingredient was read and none is a GHS Category 1 flammable liquid (H224), the class is IB.
 //  R4  Combustible dust is an owner action item (test data or a dust hazard analysis), not a classification a reviewer can settle from an SDS.
+//  R7  Older or wording-only SDS. The hazards read from its wording stand; the "verify them" question is not sent to a person. Not for the pre-2012 form
+//      whose layout is not read, and not when anything else is open on the sheet.
 //  R5  Project-wide notes (permit date, local amendments, quantities, validation) belong to the project, not to each material.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 
@@ -69,6 +71,14 @@ export function applyAutoRules(p, table) {
     if (ia) p.questions.push('Flash point is below 73 °F but no boiling point was read: Class IA (boiling point below 100 °F) was not ruled out. Confirm the boiling point.');
     log('R2', 'Flash point ' + Math.round(p.flashPointF) + ' °F with no state: counted as a liquid, ' + cls + '.');
   } else if (fpQ.length) p.questions.push(...fpQ); // no flash point number to work from: leave the question
+
+  // R7: older or wording-only SDS (accepted by the owner). The R-phrase, wording and old-layout cautions are dropped when the read found a result and nothing else is open.
+  const OLD_VERIFY = /^(?:Older \(pre-2012\) MSDS: hazards were read from|Hazards were recognised from standard hazard wording only|Hazards were read from pre-GHS R-phrases)/;
+  if (p.questions.some(q => OLD_VERIFY.test(q)) && p.hazards.length && p.questions.every(q => OLD_VERIFY.test(q) || PROJECT_NOTE.test(q))) {
+    const gone = drop(OLD_VERIFY);
+    for (const h of p.hazards) if (!/Rule R7/.test(h.rationale || '')) h.rationale = (h.rationale || '') + ' Rule R7: read from older or wording-only SDS text and accepted; the owner validates the SDS date.';
+    log('R7', 'Hazards read from older or wording-only SDS text are accepted: ' + gone.length + ' verify question(s) not sent to a person.');
+  }
 
   // R3
   const iaQ = p.questions.filter(q => /^Flash point is below \d+ °F but no boiling point was read/.test(q));

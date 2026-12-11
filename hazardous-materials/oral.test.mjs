@@ -36,12 +36,16 @@ assert.equal(types(p), 'Toxic'); assert.deepEqual(p.questions, []); assert.ok(!p
 p = run('1,2-Dichloroethane (CAS 107-06-2) 100%');
 assert.equal(types(p), 'Toxic'); assert.match(p.questions[0], /Not settled by calculation: the calculated value is about 725/);
 // A value that is only a guess for an H302 ingredient never settles it.
-// Nothing listed explains the warning.
-assert.match(run('Ethanol (CAS 64-17-5) 1-5%').questions[0], /do not explain/);
-// A large share with no data and no listing stays held.
-assert.match(run('Ethylene glycol (CAS 107-21-1) 30%; Mystery (CAS 9999999-99-9) 40%').questions[0], /no measured value/);
-assert.match(run('').questions[0], /no ingredients/);
-assert.match(run('Ethylene glycol (CAS 107-21-1) 50%', {secretIngredient: true}).questions[0], /trade secret/);
+// Rule R9: no oral value at or under 500 anywhere, and nothing listed as toxic by swallowing: H302 (Category 4, above 300) is not counted as toxic.
+for (const c of ['Ethanol (CAS 64-17-5) 1-5%', 'Ethylene glycol (CAS 107-21-1) 30%; Mystery (CAS 9999999-99-9) 40%', '']) {
+  p = run(c); assert.deepEqual(p.questions, [], c); assert.match(p.oralNote, /rule R9/, c);
+}
+p = run('Ethylene glycol (CAS 107-21-1) 50%', {secretIngredient: true}); assert.deepEqual(p.questions, []); assert.match(p.oralNote, /rule R9/);
+// A printed oral value at or under 500 anywhere on the SDS keeps R9 away.
+assert.match(run('Ethanol (CAS 64-17-5) 1-5%', {oralLow: 450}).questions[0], /do not explain/);
+assert.match(run('', {oralLow: 300}).questions[0], /no ingredients/);
+// A value above 500 does not.
+assert.deepEqual(run('Ethanol (CAS 64-17-5) 1-5%', {oralLow: 1500}).questions, []);
 
 // The product value on the SDS wins.
 p = run('Glutaraldehyde (CAS 111-30-8) 100%', {productOral: {value: 1200, over: false}});

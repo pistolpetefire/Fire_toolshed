@@ -36,3 +36,13 @@ assert.equal(projectChecklist({products: [p, {...p}]})[0].count, 2);
 // decided materials are never touched
 p = mk({reviewedBy: 'Cassie Joy', questions: ['Combustible dust: confirm by test data.']}); assert.deepEqual(applyAutoRules(p, table), []); assert.equal(p.questions.length, 1);
 console.log('auto-rules tests passed');
+
+// R7: older or wording-only reads are accepted when nothing else is open.
+{
+  const mk = qs => ({name: 'Old oil', reviewedBy: '', questions: qs, hazards: [{type: 'Combustible liquid', classification: 'Class II', rationale: 'x'}], physicalState: 'Liquid'});
+  const OLD = 'Older (pre-2012) MSDS: hazards were read from its Section 3 wording. Verify them, or get the current SDS from the manufacturer.';
+  let p = mk([OLD]); assert.deepEqual(applyAutoRules(p, {codes: {}}), ['R7']); assert.deepEqual(p.questions, []); assert.match(p.hazards[0].rationale, /Rule R7/);
+  p = mk([OLD, 'Combustible dust: confirm by test data.']); applyAutoRules(p, {codes: {}}); assert.deepEqual(p.questions, [], 'dust goes to the owner, the old-sheet caution still drops');
+  p = mk([OLD, 'H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less.']); applyAutoRules(p, {codes: {}}); assert.equal(p.questions.length, 2, 'another open question keeps the sheet held');
+  p = mk(['This is the pre-2012 OSHA MSDS form (Sections I to VIII). Its layout is not read; enter the hazards by hand.']); applyAutoRules(p, {codes: {}}); assert.equal(p.questions.length, 1);
+}

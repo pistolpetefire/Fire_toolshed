@@ -257,3 +257,9 @@ test('more "not hazardous" wordings, product oral values and a missing Section 9
   const sheet = readSds(pg(`SECTION 1: IDENTIFICATION\nSECTION 2: HAZARDS IDENTIFICATION\nNot classified as hazardous\n${FILL}\nPhysical state: Liquid\nFlash point: 120 °C`));
   assert.ok(!sheet.questions.some(q => /Section 9/.test(q)));
 });
+
+test('rule R8: NFPA or HMIS flammability 4 with no flash point is Class IA; a flash point wins', () => {
+  const sheet = extra => readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\nExtremely flammable liquid. Keep away from flames.\nHMIS Hazard Rating:   Health: 1   Fire:   4   Reactivity: 0\n${FILL}\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Liquid\n${extra}`));
+  assert.equal(sheet('').hazards.find(h => h.type === 'Flammable liquid')?.classification, 'Class IA');
+  assert.equal(sheet('Flash point: 20 °C (68 °F)\nBoiling point: 90 °C').hazards.find(h => h.type === 'Flammable liquid')?.classification, 'Class IB');
+});

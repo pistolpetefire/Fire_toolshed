@@ -218,6 +218,17 @@ export function productOral(text) {
   return loneOral(text);
 }
 
+/** The lowest oral LD50 or ATE number printed anywhere in Section 11 (any species or bound), or null when none is printed. */
+function lowestOral(text) {
+  let low = null;
+  for (const raw of String(text ?? '').split('\n')) {
+    const l = clean(raw);
+    if (!/LD\s*50|\bATE\b/i.test(l) || !/\b(?:oral|ingestion)\b/i.test(l) || /dermal|skin|inhal/i.test(l)) continue;
+    for (const m of l.matchAll(/(\d[\d.,]*)\s*mg\s*\/\s*kg/gi)) { const v = Number(m[1].replace(/,/g, '')); if (Number.isFinite(v) && (low === null || v < low)) low = v; }
+  }
+  return low;
+}
+
 /** One exact rat oral LD50 in all of Section 11, between 300 and 2000 mg/kg. A sheet that says H302 (Category 4: 300 to 2000) and prints one number in that
  *  range is giving the number behind its own classification; a value outside the range belongs to an ingredient, and several values cannot be told apart. */
 function loneOral(text) {
@@ -466,6 +477,10 @@ export function readSds(pages0, opts = {}) {
       questions.push('No flash point was read from Section 9, so the ' + t.toLowerCase() + ' class was taken from ' + g + ' and is approximate (' + (flamCode === 'H225' ? 'Class IB or IC' : flamCode === 'H226' ? 'Class IC or II' : c) + '). Confirm the flash point and boiling point.');
       mk(t, c, 'Physical', evidence([flamCode]), 'No flash point was found, so the class comes from the GHS category and may be one class off.');
     }
+  } else if (!flamCode && !isAerosol && !/^(solid|gas)$/i.test(state) && !fp && /^(?:liquid|)$/i.test(state)
+    && /(?:\bHMIS\b|\bNFPA\b|hazard\s*rating)[\s\S]{0,160}?(?:\bfire\b|flammability)\s*[:=]?\s*(?:F\s*=\s*)?4\b|(?:\bfire\b|flammability)\s*[:=]?\s*(?:F\s*=\s*)?4\b[\s\S]{0,80}?(?:\bHMIS\b|\bNFPA\b)/i.test(pages.map(p => p.text).join('\n'))) {
+    // Rule R8: an NFPA or HMIS flammability rating of 4 is a flash point under 73 °F and a boiling point under 100 °F, which is Class IA. Used only when no flash point was read.
+    mk('Flammable liquid', 'Class IA', 'Physical', 'NFPA or HMIS flammability rating 4; no flash point was read.', 'Flammability 4 means a flash point under 73 °F and a boiling point under 100 °F, which is Class IA. No flash point was read, so the strictest class is taken (rule R8).');
   } else if (flamCode && isAerosol) {
     questions.push('Flammable-liquid statement on an aerosol product: aerosols are classified by their own rules, not by flash point.');
   }
@@ -558,6 +573,7 @@ export function readSds(pages0, opts = {}) {
     hazards, questions,
     casSection3: comps.map(c => c.cas),
     productOral: productOral(S[11]?.text),
+    oralLow: lowestOral(S[11]?.text),
     secretIngredient: s3.split('\n').some(l => /trade secret|proprietary|confidential/i.test(l) && !/\d{2,7}-\d\d-\d|percentage|concentration|exact|withheld|has been/i.test(l)),
     flashPointF: fp?.f ?? null, boilingPointF: bp,
     readable: !garbled && !sparse,

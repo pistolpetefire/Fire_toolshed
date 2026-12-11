@@ -1,7 +1,7 @@
 // Settles "harmful if swallowed" (H302) with numbers. The fire code's toxic limit is a rat oral LD50 of 500 mg/kg or less.
 // Order: the product value printed on the SDS, then the OSHA 1910.1200 Appendix A mixture formula using measured rat values
 // (oral-ld50.json). Anything the numbers cannot settle stays with a person.
-import {upperPercent} from './cas-check.mjs?v=20261211d';
+import {upperPercent} from './cas-check.mjs?v=20261211e';
 
 const NONE = 'No applicable code hazard identified';
 const WATER = '7732-18-5';
@@ -74,5 +74,9 @@ export function settleOral(p, read, table, ld50) {
     p.oralNote = 'H302 counted as toxic: calculated mixture value about ' + why.ate + ' mg/kg.';
     return;
   }
+  // Rule R9: H302 is GHS Category 4 (above 300 mg/kg). With no oral value at or under 500 anywhere on the SDS or in the ingredient data, and no ingredient listed as toxic
+  // by swallowing, it is not counted as toxic. A calculated value close to the limit, or any printed value at or under 500, stays with a person.
+  if (!why.ate && /^(?:no measured value|the listed ingredients do not explain|no ingredients with CAS numbers|Section 3 has a trade secret)/.test(why.why) && !(read.oralLow !== null && read.oralLow !== undefined && read.oralLow <= LIMIT))
+    return notToxic('H302 is Category 4, above 300 mg/kg, and no oral value at or under 500 mg/kg was found on the SDS or in the ingredient data (rule R9).');
   p.questions = p.questions.map(x => x === q ? q + ' Not settled by calculation: ' + why.why + '.' : x);
 }
