@@ -17,7 +17,7 @@ export function mixtureOral(p, table, ld50) {
     name: x.split(' (CAS ')[0], cas: x.match(/\(CAS ([^)]*)\)/)?.[1], conc: x.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || ''
   })).filter(x => x.cas);
   if (!parts.length) return {safe: false, why: 'no ingredients with CAS numbers were read'};
-  let measured = 0, label = 0, unknown = 0;
+  let measured = 0, label = 0, unknown = 0, assumed = false;
   const used = [], missing = [];
   for (const i of parts) {
     if (i.cas === WATER) continue;
@@ -26,7 +26,7 @@ export function mixtureOral(p, table, ld50) {
     const listed = codes.map(c => POINT[c]).filter(Boolean);
     let value = ld50.mgkg[i.cas];
     if (!value && (codes.includes('H300') || codes.includes('H301'))) return {safe: false, why: i.name + ' ' + i.cas + ' is listed as toxic by swallowing and has no measured value'};
-    if (!value && codes.includes('H302')) value = 300; // low end of Category 4
+    if (!value && codes.includes('H302')) { value = 300; assumed = true; } // low end of Category 4; a guess, not a measurement
     let bound = false;
     if (!value && !codes.length && ld50.over?.[i.cas]) { value = ld50.over[i.cas]; bound = true; } // a study found it above this; the bound is the safe side
     if (value) { measured += percent / value; used.push(i.name + ' ' + (upperPercent(i.conc) ? i.conc : '(percentage not read, taken as 100%)') + ' at ' + (bound ? 'more than ' : '') + value + ' mg/kg'); }
@@ -36,7 +36,7 @@ export function mixtureOral(p, table, ld50) {
   }
   if (unknown > 10) return {safe: false, why: 'no measured value for ' + missing.join(', ')};
   const ate = measured ? Math.round(100 / measured) : Infinity;
-  if (ate <= CLEAR) return {safe: false, ate, why: 'the calculated value is about ' + ate + ' mg/kg, too close to or under the 500 limit (' + used.join('; ') + ')'};
+  if (ate <= CLEAR) return {safe: false, ate, assumed, why: 'the calculated value is about ' + ate + ' mg/kg, too close to or under the 500 limit (' + used.join('; ') + ')'};
   if (!label || 100 / label > LABEL) return {safe: false, why: 'the listed ingredients do not explain the H302 warning'};
   return {safe: true, ate, used};
 }
@@ -68,5 +68,11 @@ export function settleOral(p, read, table, ld50) {
   }
   const why = read.secretIngredient ? {safe: false, why: 'Section 3 has a trade secret ingredient with no CAS number'} : mixtureOral(p, table, ld50);
   if (why.safe) return notToxic('calculated mixture value ' + (why.ate === Infinity ? 'far above' : 'about ' + why.ate + ' mg/kg, above') + ' the 500 mg/kg limit' + (why.used.length ? ' (' + why.used.join('; ') + ')' : '') + '.');
+  if (why.ate <= LIMIT && !why.assumed && row) { // measured values alone put it at or under 500 mg/kg: toxic, and no person needs to decide
+    drop(); delete row.confirm;
+    row.rationale += ' Calculated mixture value about ' + why.ate + ' mg/kg from measured rat values, at or under the 500 mg/kg limit (OSHA 1910.1200 Appendix A).';
+    p.oralNote = 'H302 counted as toxic: calculated mixture value about ' + why.ate + ' mg/kg.';
+    return;
+  }
   p.questions = p.questions.map(x => x === q ? q + ' Not settled by calculation: ' + why.why + '.' : x);
 }

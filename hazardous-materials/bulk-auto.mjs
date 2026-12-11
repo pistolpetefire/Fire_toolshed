@@ -117,6 +117,7 @@ export async function processAll(w, getPages, table, ld50) {
 
 const OLD_FORMAT = /^(?:Older \(pre-2012\) MSDS|Hazards were read from pre-GHS R-phrases)/;
 const NO_FLASH = /^No flash point was read from Section 9/;
+const H302_OPEN = /^H302 \(harmful if swallowed\).*Not settled by calculation: (?!the calculated value)/s; // unsettled for lack of data, not because the numbers came out close
 const NO_FLASH_FIRM = /\(H225\)/; // GHS Category 2 means a flash point under 73 F, so the class is firm enough to leave unchecked
 const NOT_READ = /^(?:SDS Section [29] |No hazard statement|The PDF text is not readable)/;
 
@@ -128,10 +129,11 @@ export function sdsRequests(w) {
     const old = (p.questions || []).some(q => OLD_FORMAT.test(q));
     const unread = p.readingStatus === 'Needs OCR' || (p.questions || []).some(q => NOT_READ.test(q));
     const noFlash = (p.questions || []).find(q => NO_FLASH.test(q));
-    if (!old && !unread && !noFlash) return [];
+    const oral = (p.questions || []).some(q => H302_OPEN.test(q));
+    if (!old && !unread && !noFlash && !oral) return [];
     const dated = year > 0 && year < 2015;
     return [{id: p.id, product: p.name, manufacturer: p.manufacturer || '', productNumber: p.productNumber || '', revision: p.sdsRevision || '',
-      file: w.sources.find(s => s.id === p.sourceId)?.name || '', checked: old || dated || (!!noFlash && !NO_FLASH_FIRM.test(noFlash) && !unread),
-      why: old ? 'Old-format sheet' : noFlash && !unread ? 'No flash point on the SDS; the class is an estimate. Ask the manufacturer for the flash point and boiling point.' : dated ? 'Could not be read; dated ' + year : 'Could not be read. Open the PDF before asking for a new copy.'}];
+      file: w.sources.find(s => s.id === p.sourceId)?.name || '', checked: old || dated || (!!noFlash && !NO_FLASH_FIRM.test(noFlash) && !unread) || (oral && !unread),
+      why: old ? 'Old-format sheet' : oral && !unread && !noFlash ? 'SDS says harmful if swallowed and the numbers cannot settle it. Ask the manufacturer for the oral LD50 or acute toxicity estimate of the product.' : noFlash && !unread ? 'No flash point on the SDS; the class is an estimate. Ask the manufacturer for the flash point and boiling point.' : dated ? 'Could not be read; dated ' + year : 'Could not be read. Open the PDF before asking for a new copy.'}];
   });
 }

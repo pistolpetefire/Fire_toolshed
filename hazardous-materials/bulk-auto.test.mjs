@@ -76,8 +76,10 @@ test('running it twice does not duplicate or overwrite existing hazard records',
     make('metal', 'CAS database hit not shown by the SDS result.'),
     make('fp226', 'No flash point was read from Section 9, so the flammable liquid class was taken from GHS Category 3 (H226) and is approximate (Class IC or II).'),
     make('fp225', 'No flash point was read from Section 9, so the flammable liquid class was taken from GHS Category 2 (H225) and is approximate (Class IB or IC).'),
+    make('oral', 'H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less. No oral LD50 was read from Section 11. Not settled by calculation: the listed ingredients do not explain the H302 warning.'),
+    make('close', 'H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less. Not settled by calculation: the calculated value is about 725 mg/kg, too close to or under the 500 limit (x).'),
     make('y98', 'SDS Section 9 (Physical and chemical properties) heading was not found.', {sdsRevision: '2/2/98'})]});
   const got = JSON.stringify(rows.map(r => [r.id, r.checked]));
-  if (got !== '[["old",true],["unread",false],["fp226",true],["fp225",false],["y98",true]]') throw Error('request list: ' + got);
+  if (got !== '[["old",true],["unread",false],["fp226",true],["fp225",false],["oral",true],["y98",true]]') throw Error('request list: ' + got);
   console.log('ok sds request list');
 }

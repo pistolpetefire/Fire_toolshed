@@ -27,9 +27,13 @@ checkCas(p, table); assert.ok(!p.hazards.some(h => /toxic/i.test(h.type)));
 let m = mixtureOral({components: 'Mystery (CAS 100-10-7) 60%; Ethylene glycol (CAS 107-21-1) 40%'}, table, ld50);
 assert.ok(m.safe && m.used.some(x => /more than 2000 mg\/kg/.test(x)), JSON.stringify(m));
 
-// Glutaraldehyde at 100% has a low measured value, so a person decides.
+// Glutaraldehyde at 100%: the measured values alone put it under 500, so it is toxic and nobody needs to decide.
 p = run('Glutaraldehyde (CAS 111-30-8) 100%');
-assert.equal(types(p), 'Toxic'); assert.match(p.questions[0], /Not settled by calculation: the calculated value is about/);
+assert.equal(types(p), 'Toxic'); assert.deepEqual(p.questions, []); assert.ok(!p.hazards[0].confirm); assert.match(p.oralNote, /counted as toxic/);
+// Between 500 and 900 a person still decides.
+p = run('1,2-Dichloroethane (CAS 107-06-2) 100%');
+assert.equal(types(p), 'Toxic'); assert.match(p.questions[0], /Not settled by calculation: the calculated value is about 725/);
+// A value that is only a guess for an H302 ingredient never settles it.
 // Nothing listed explains the warning.
 assert.match(run('Ethanol (CAS 64-17-5) 1-5%').questions[0], /do not explain/);
 // A large share with no data and no listing stays held.
