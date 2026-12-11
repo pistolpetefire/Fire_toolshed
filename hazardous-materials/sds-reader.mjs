@@ -208,13 +208,30 @@ export function physicalStateOf(text) {
 export function productOral(text) {
   const own = String(text ?? '').split(/^\s*(?:components?|ingredients?|substances?)\b|\b\d{2,7}-\d\d-\d\b/im)[0].split('\n');
   for (let i = 0; i < own.length; i++) {
-    if (!/\bATE\s*\(?\s*mix|acute toxicity estimate|\bATE\b[^\n]{0,12}\boral\b/i.test(own[i])) continue;
+    if (!/\bATE\s*\(?\s*mix|acute toxicity estimate|\bATE\b[^\n]{0,12}\boral\b|\boral\b[^\n]{0,30}\bATE\b/i.test(own[i])) continue;
     if (!/\boral\b/i.test((own[i - 1] || '') + ' ' + own[i]) || /dermal|inhal/i.test(own[i])) continue;
     const m = own[i].match(/([<>≤≥]?)\s*=?\s*(\d[\d.,]*)\s*mg\s*\/\s*kg/i);
     if (!m || /[<≤]/.test(m[1]) || !/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/.test(m[2])) continue;
     return {value: Number(m[2].replace(/,/g, '')), over: /[>≥]/.test(m[1])};
   }
-  return null;
+  return loneOral(text);
+}
+
+/** One exact rat oral LD50 in all of Section 11, between 300 and 2000 mg/kg. A sheet that says H302 (Category 4: 300 to 2000) and prints one number in that
+ *  range is giving the number behind its own classification; a value outside the range belongs to an ingredient, and several values cannot be told apart. */
+function loneOral(text) {
+  const seen = new Set();
+  for (const raw of String(text ?? '').split('\n')) {
+    const l = clean(raw);
+    if (!/LD\s*50/i.test(l) || !/\b(?:oral|ingestion)\b/i.test(l) || /dermal|skin|inhal|rabbit|mouse|guinea/i.test(l)) continue;
+    if (!/\brat\b/i.test(l)) { seen.add('?'); continue; }
+    const m = l.match(/([<>≤≥]?)\s*=?\s*(\d[\d.,]*)\s*(?:mg\s*\/\s*kg|mg\/kg)/i);
+    if (!m || m[1]) { seen.add('?'); continue; }
+    seen.add(m[2].replace(/,/g, ''));
+  }
+  if (seen.size !== 1) return null;
+  const v = Number([...seen][0]);
+  return v >= 300 && v <= 2000 ? {value: v, over: false, lone: true} : null;
 }
 
 // European registry numbers (EC, Index, REACH) sit beside the CAS number and look like ranges, so they are removed first.
@@ -324,7 +341,7 @@ const RPHRASE = {12: 'H224', 11: 'H225', 10: 'H226', 8: 'H272', 34: 'H314', 35: 
 const NEG = /(?:\bnot\b|\bnon[- ]|\bno\b|\bnor\b|\bwithout\b)[^.\n]{0,25}$/i;
 
 const OLD_PHRASES = [
-  [/harmful if inhaled/i, 'H332'], [/harmful (?:or fatal )?if (?:swallowed|ingested|inhaled or ingested)/i, 'H302'],
+  [/harmful if inhaled/i, 'H332'], [/(?<!may be )harmful (?:or fatal )?if (?:swallowed|ingested|inhaled or ingested)/i, 'H302'],
   [/may cause (?:an )?allergic (?:skin )?(?:and respiratory )?(?:skin )?reaction/i, 'H317'], [/may cause cancer/i, 'H350'],
   [/(?:causes?|may cause) (?:severe |serious )?(?:eye[^.]{0,40}irritation|irritation (?:of|to) (?:the )?eyes)/i, 'H319'],
   [/may irritate (?:the )?eyes/i, 'H319'],

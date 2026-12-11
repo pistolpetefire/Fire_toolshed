@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It adds hazards for a person to decide. It clears one only by a
 // stated rule (the concentration limits below, or Rule R1 where the SDS classifies the whole product); a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261211b';
+import {H, SOFT} from './sds-reader.mjs?v=20261211c';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -178,15 +178,27 @@ function solidMetal(p) {
   return /^(solid.*)?$/i.test(String(p.physicalState || '')) && /\b(?:wires?|rods?|electrodes?|ingots?|plates?|bars?|bar stock|sheet metal|castings?)\b/i.test(p.name);
 }
 
+/** Rule R6: a metal powder carried in a liquid or sprayed coating. The powder codes (flammable solid, pyrophoric, water-reactive) describe the dry metal. IFC 5001.2.1
+ *  classifies the mixture as a whole, and a product the SDS reads as a liquid or aerosol, with no powder hazard of its own, is not that dry powder. Not for pastes,
+ *  powders or soft solids, not when the SDS itself gives the product a powder hazard, and not above 50% metal. */
+const POWDER_OWN = /^(Flammable solid|Pyrophoric|Self-heating|Water-reactive|Combustible dust|Explosive)$/;
+function liquidCarrier(p, pct) {
+  if (!cleanRead(p) || p.powderForm || p.softSolid || pct === null || pct > 50) return false;
+  if (!/^(liquid|aerosol)$/i.test(String(p.physicalState || '').trim())) return false;
+  if (/paste|powder|dust|slurry|pellet|granul/i.test(p.name)) return false;
+  return !p.hazards.some(h => !h.fromCasTable && POWDER_OWN.test(h.type));
+}
+
 /** Drops powder-only metal hazards from a solid product that is not a powder. */
 function clearMetals(rows, p) {
   const solid = solidMetal(p), out = [];
   for (const r of rows) {
     // The SDS can name the ingredient as the form without the powder hazards.
-    if (!solid && !(cleanRead(p) && /\bnot\s+pow\s*der\b/i.test(r.name))) continue;
+    const liquid = liquidCarrier(p, upperPercent(r.conc)?.value ?? null);
+    if (!solid && !liquid && !(cleanRead(p) && /\bnot\s+pow\s*der\b/i.test(r.name))) continue;
     const gone = POWDER_METALS.has(r.cas) ? r.fresh.filter(c => POWDER_CODE.test(c)) : [];
     if (!gone.length) continue;
-    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' applies to the metal as a powder, and ' + (solid ? 'this product is a solid' : 'the SDS says this is not powder'));
+    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' applies to the metal as a powder, and ' + (solid ? 'this product is a solid' : liquid ? 'this product is a ' + String(p.physicalState).toLowerCase() + ' with the metal suspended in it (rule R6)' : 'the SDS says this is not powder'));
     r.fresh = r.fresh.filter(c => !gone.includes(c));
   }
   return out;
@@ -213,7 +225,7 @@ function clearIngredientHold(p, table) {
         && !p.questions.some(x => /warns that the product is flammable/i.test(x));
     }
     if (/^H(22[0-3]|270|280)$/.test(c)) return shown(/aerosol|gas/i) || (/^(solid|liquid)$/i.test(state) && !liquefied);
-    if (POWDER_CODE.test(c)) return solidMetal(p) && carriers.length > 0 && carriers.every(i => POWDER_METALS.has(i.cas));
+    if (POWDER_CODE.test(c)) return carriers.length > 0 && carriers.every(i => POWDER_METALS.has(i.cas)) && (solidMetal(p) || carriers.every(i => liquidCarrier(p, i.u?.value ?? null)));
     if (/^H24[012]$/.test(c)) return carriers.length > 0 && carriers.every(i => weakPeroxide(i.cas, i.u, p));
     if (/^H27[12]$/.test(c)) return carriers.length > 0 && carriers.every(i => i.u && OXIDIZER[i.cas]?.(i.u.value) === '');
     if (carriers.length && carriers.every(i => r1Allows(c, i.u?.value ?? null, p, i.cas))) return true; // Rule R1

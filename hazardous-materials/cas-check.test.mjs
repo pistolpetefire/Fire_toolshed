@@ -126,9 +126,11 @@ console.log('cas-check tests passed');
   ok(!run({name: 'MIG welding wire', components: al}).questions.length, 'solid wire is not pyrophoric');
   ok(!run({name: 'Rod stock', physicalState: '', components: al}).questions.length, 'rod with no state read');
   ok(run({name: 'NiCrAlY GA', components: al}).hazards.some(h => h.type === 'Pyrophoric'), 'solid with no article form stays');
-  for (const o of [{name: 'Aluminum powder'}, {name: 'Amdry 8670'}, {powderForm: true}, {physicalState: ''}, {physicalState: 'Liquid'},
+  for (const o of [{name: 'Aluminum powder'}, {name: 'Amdry 8670'}, {powderForm: true}, {physicalState: ''}, {physicalState: 'Solid', name: 'Aluminum flake'}, {physicalState: 'Liquid', name: 'Aluminum paste'}, {physicalState: 'Liquid', components: 'Aluminum (CAS 7429-90-5) 60%'},
+    {physicalState: 'Liquid', hazards: [{type: 'Flammable solid', classification: 'Category 2'}]},
     {hazards: []}, {questions: ['SDS Section 2 (Hazard identification) heading was not found.']}])
     ok(run({components: al, ...o}).hazards.some(h => h.type === 'Pyrophoric'), 'metal hazard kept: ' + JSON.stringify(o));
+  ok(!run({name: 'Silver paint', components: al, physicalState: 'Liquid', hazards: [{type: 'Flammable liquid', classification: 'Class IB', calculated: false}]}).hazards.some(h => h.type === 'Pyrophoric'), 'rule R6: aluminum suspended in a liquid coating is not the dry powder');
   ok(run({components: 'Sodium (CAS 7440-23-5) 5%'}).hazards.some(h => h.type === 'Water-reactive'), 'sodium is reactive as a solid');
 
   const hold = (codes, o) => run({physicalState: 'Liquid', questions: ['Ingredient hazard to confirm: Section 3 lists ' + codes + ' for an ingredient, not shown for the product.'], ...o})
