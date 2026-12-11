@@ -16,7 +16,7 @@ const clean = s => String(s ?? '').replace(/[\u00ba\u02da\u2070]/g, '\u00b0').re
 // Titles are tested on a collapsed form (no spaces or hyphens, lower case) because PDF text often breaks words ("IDENTIFI CATION").
 const TITLES = {
   1: /^(?:identification|productidentif|productandcompany|chemicalproduct|companyandproduct|substance\/mixture)/,
-  2: /^(?:hazards?(?:\(s\))?(?:identif|indentif)|hazards?information|identificationofthehazards?|hazards?(?:summary|overview|classification))/,
+  2: /^(?:hazards?(?:\(s\))?(?:identif|indentif|identific)|hazards?information|identificationof(?:the)?hazards?|hazards?(?:summary|overview|classification))/,
   3: /^(?:composition|informationoningredients|informationonin|ingredients|hazardous(?:ingredients|components|composition))/,
   4: /^firstaid/, 5: /^firefighting/, 6: /^accidental(?:release|spill)|^releasemeasures/,
   7: /^handling(?:and|&|,)storage/, 8: /^exposurecontrols|^personalprotect/,
@@ -24,16 +24,17 @@ const TITLES = {
   11: /^toxicolog/, 12: /^ecolog/, 13: /^disposal/, 14: /^transport/, 15: /^regulat/, 16: /^otherinformation/,
 };
 const squash = t => String(t).toLowerCase().replace(/[\s\-]+/g, '');
-const NUMBERED = /^[\s*·•§\-]*(?:SECTION|SEC\.?)?[\s.]*0?(\d{1,2})\s*[.,:\-–—─‐‑‒―−)]?\s*([A-Za-z][^\n]*)$/i;
+const NUMBERED = /^[\s*·•§#\-]*(?:SECTION|SEC\.?)?[\s.:]*0?(\d{1,2})\s*[.,:\-–—─‐‑‒―−)]*\s*([A-Za-z][^\n]*)$/i;
 const TRAILING = /^(.{6,90}?)\s+0?(\d{1,2})\.?\s*$/;
 
 const PROPERTY_LABEL = /flash\s*point|physical\s*state|appearance|boiling\s*point|\bpH\b|\bform\b|vapou?r\s*pressure/i;
 const STRONG_LABEL = /flash\s*point|physical\s*state|appearance/i;
 /** Section 9 text. Some layouts print the properties table after the Section 10 to 13 text, so a Section 9 with no property labels borrows
  *  that text when it carries a flash point, physical state or appearance label. */
-function propertyText(S) {
+function propertyText(S, all) {
   const own = S[9]?.text ?? '';
-  if (!S[9] || PROPERTY_LABEL.test(own)) return own;
+  if (!S[9]) return all && STRONG_LABEL.test(all) ? all : own; // no Section 9 heading at all: the labeled lines are read from wherever they sit
+  if (PROPERTY_LABEL.test(own)) return own;
   const after = [10, 11, 12, 13].map(n => S[n]?.text ?? '').join('\n');
   return STRONG_LABEL.test(after) ? own + '\n' + after : own;
 }
@@ -41,7 +42,7 @@ function propertyText(S) {
 /** Split text into numbered SDS sections. `pages` is [{number,text}]; returns {n:{text,page,pages}}. */
 export function splitSections(pages) {
   const lines = [];
-  for (const p of pages) for (const l of String(p.text ?? '').split('\n')) lines.push({t: l.replace(/^[\s*·•§\[\]|_.…"“”‘’—–]+(?=[A-Za-z0-9])/, ''), page: p.number});
+  for (const p of pages) for (const l of String(p.text ?? '').split('\n')) lines.push({t: l.replace(/Ɵ/g, 'ti').replace(/^\s*[IVX|]\s+(?=Sec(?:tion)?\b)/, '').replace(/^\s*Sec\s+tion\b/i, 'Section').replace(/^[\s*·•§#\[\]|_.…"“”‘’—–]+(?=[A-Za-z0-9])/, ''), page: p.number});
   const cands = [];
   lines.forEach((ln, i) => {
     let t = ln.t.trim();
@@ -402,7 +403,7 @@ export function readSds(pages0, opts = {}) {
     }
   }
   // "OSHA Defined Hazards: (Pyrophoric gas, Simple asphyxiant, Combustible dust)" names the categories on a form; it assigns none.
-  const s2 = (S[2]?.text ?? '').replace(/OSHA[- ]defined hazards?\s*:?\s*\([^)]*\)/gi, ' '), s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = propertyText(S).replace(/(?<![\d.])(\d) (\d{1,2}(?:\.\d)?)(?=\s*°)/g, '$1$2'), s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
+  const s2 = (S[2]?.text ?? '').replace(/OSHA[- ]defined hazards?\s*:?\s*\([^)]*\)/gi, ' '), s3 = S[3]?.text ?? '', s7 = S[7]?.text ?? '', s9 = propertyText(S, pages.map(p => p.text).join('\n')).replace(/(?<![\d.])(\d) (\d{1,2}(?:\.\d)?)(?=\s*°)/g, '$1$2'), s10 = S[10]?.text ?? '', s14 = S[14]?.text ?? '';
   const questions = [];
   const where = (n) => (n === 2 && oldHazards ? oldWhere : 'Section ' + n) + ' (p.' + (S[n]?.page ?? '?') + ')';
   const fullText = pages.map(p => p.text).join('\n');
@@ -413,14 +414,14 @@ export function readSds(pages0, opts = {}) {
   const oldForm = !S[2] && /^\s*Section\s+(?:I|II|III|IV|V|VI|VII|VIII)\b/im.test(fullText);
   if (!sparse && !garbled && oldForm) questions.push('This is the pre-2012 OSHA MSDS form (Sections I to VIII). Its layout is not read; enter the hazards by hand.');
   else if (!sparse && !garbled && !S[2]) questions.push('SDS Section 2 (Hazard identification) heading was not found. Enter the hazards by hand or check the document.');
-  if (!sparse && !garbled && !S[9] && !oldForm) questions.push('SDS Section 9 (Physical and chemical properties) heading was not found. Flash point, pH and state could not be read.');
+  if (!sparse && !garbled && !S[9] && !oldForm && !(STRONG_LABEL.test(s9) && (flashPoint(s9) || physicalStateOf(s9)))) questions.push('SDS Section 9 (Physical and chemical properties) heading was not found. Flash point, pH and state could not be read.');
 
   let found = (garbled || sparse) ? new Map() : gatherHazards(s2);
   // Some layouts (two-column Oerlikon sheets) put the classification list ahead of the Section 2 title in the text order.
   if (!found.size && S[2] && S[1] && !garbled && !sparse && !oldHazards) found = gatherHazards(S[1].text + '\n' + s2);
   const codes = [...found.keys()];
   const notHazard = (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
-    : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non-?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt/i).test(s2);
+    : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non[- ]?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i).test(s2);
   const fp = flashPoint(s9), bp = boilingPointF(s9);
   // IFC 202 puts Class IIIB at 200 °F (93 °C), so "greater than 93 °C" is Class IIIB.
   if (fp && fp.op === '>' && fp.f >= 199.4 && fp.f < 200) fp.f = 200;
@@ -514,7 +515,7 @@ export function readSds(pages0, opts = {}) {
 
   // "No hazard" is concluded only when Section 2 says so. Silence is a question, never a conclusion.
   if (!hazards.length && !sparse && !garbled && S[2]) {
-    const sentence = s2.split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non-?hazardous|no hazards?\b|not a hazard|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt/i.test(l));
+    const sentence = s2.split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non[- ]?hazardous|no hazards?\b|not a hazard|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i.test(l));
     if (notHazard && !codes.length && sentence) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', where(2) + ': ' + sentence, 'Section 2 states the product is not classified as hazardous.');
     else if (codes.length && codes.every(c => NOT_LISTED.test(c))) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', evidence(codes), 'The statements read (' + codes.join(', ') + ') are not corrosive, toxic or highly toxic (IBC Table 307.1(2)) and are not a physical hazard.');
     else if (!codes.length) questions.push('No hazard statement, GHS class or hazard wording could be read from Section 2, and it does not say "not hazardous". Check the SDS by hand.');

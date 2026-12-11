@@ -1,7 +1,7 @@
 // Settles "harmful if swallowed" (H302) with numbers. The fire code's toxic limit is a rat oral LD50 of 500 mg/kg or less.
 // Order: the product value printed on the SDS, then the OSHA 1910.1200 Appendix A mixture formula using measured rat values
 // (oral-ld50.json). Anything the numbers cannot settle stays with a person.
-import {upperPercent} from './cas-check.mjs?v=20261211c';
+import {upperPercent} from './cas-check.mjs?v=20261211d';
 
 const NONE = 'No applicable code hazard identified';
 const WATER = '7732-18-5';

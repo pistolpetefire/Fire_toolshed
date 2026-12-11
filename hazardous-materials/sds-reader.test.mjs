@@ -243,3 +243,17 @@ test('a Section 2 heading stacked directly above Section 3 takes the block of te
   const sheet = readSds(pg(`SECTION 1: IDENTIFICATION\nSection 2: Hazard(s) Identification\nSection 3: Composition\nProduct Name: Test powder\nCarcinogenicity   GHS Category 2\n${FILL}\nSection 4: First Aid`));
   assert.ok(sheet.hazards.length || !sheet.questions.some(q => /No hazard statement/.test(q)));
 });
+
+test('more "not hazardous" wordings, product oral values and a missing Section 9 heading', () => {
+  const none = text => readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\n${text}\n${FILL}\nSECTION 3: COMPOSITION\nWater 7732-18-5 100%`)).questions.some(q => /No hazard statement/.test(q));
+  for (const t of ['This product does not meet the criteria for classification in any hazard class.', 'Classification   Non hazardous', 'Not dangerous according to Directive 67/548/EEC', 'determined to not be classifiable as hazardous.', 'Hazard Statements:   None'])
+    assert.equal(none(t), false, t);
+  assert.ok(!readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\nMAY BE HARMFUL IF SWALLOWED.\nNot classified as hazardous\n${FILL}`)).hazards.some(h => h.type === 'Toxic'));
+  const swallowed = lines => readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\nH302 Harmful if swallowed.\n${FILL}\nSECTION 11: TOXICOLOGICAL INFORMATION\n${lines}`)).productOral;
+  assert.deepEqual(swallowed('Toxicological data: LD50 (Oral, Rat): 625 mg/kg\nLD50 (Dermal, Rabbit): 2110 mg/kg'), {value: 625, over: false, lone: true});
+  assert.equal(swallowed('LD50 Oral Rat 11400 mg/kg'), null);
+  assert.equal(swallowed('LD50 Oral Rat 600 mg/kg\nLD50 Oral Rat 900 mg/kg'), null);
+  assert.equal(swallowed('Information on the product: Acute oral toxicity: ATE: 523.56 mg/kg,').value, 523.56);
+  const sheet = readSds(pg(`SECTION 1: IDENTIFICATION\nSECTION 2: HAZARDS IDENTIFICATION\nNot classified as hazardous\n${FILL}\nPhysical state: Liquid\nFlash point: 120 °C`));
+  assert.ok(!sheet.questions.some(q => /Section 9/.test(q)));
+});
