@@ -1,5 +1,5 @@
-// CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It only adds hazards for a person to decide; it never
-// clears one, and a CAS that is not listed says nothing about safety.
+// CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It adds hazards for a person to decide. It clears one only by a
+// stated rule (the concentration limits below, or Rule R1 where the SDS classifies the whole product); a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {H, SOFT} from './sds-reader.mjs?v=20261208j';
 
@@ -136,6 +136,31 @@ function clearFlammable(rows, p) {
   return out;
 }
 
+// Rule R1 (IFC 5001.2.1: a mixture is classified by the hazards of the mixture as a whole, by its SDS). Where the SDS hazard section was read
+// cleanly and classifies the product, an ingredient's flammable liquid, flammable solid, aerosol, gas or corrosive-to-metals code that the product
+// does not carry is not counted. Never for toxic, corrosive, explosive, water-reactive, pyrophoric, oxidizing or peroxide ingredients (a silent SDS is
+// not a finding there; those keep their own rules), and not where the ingredient is 25% or more, or its percentage was not read.
+const R1_NEVER = /^(Explosive|Toxic|Highly toxic|Corrosive|Water-reactive|Pyrophoric|Self-heating|Organic peroxide|Oxidizer|Oxidizing gas|Cryogenic fluid)$/; // corrosive keeps the 1% rule: a 1-5% corrosive can sit in a product the SDS leaves unclassified only by the 5% GHS cut-off, and an SDS-read cannot show that
+function r1Allows(c, pct, p, cas) {
+  const e = entry(c);
+  if (!e || R1_NEVER.test(e.type) || !cleanRead(p)) return false;
+  if (POWDER_CODE.test(c) && POWDER_METALS.has(cas)) return false; // metal powders keep the form rules below: an SDS that is silent about powder is not a finding that there is none
+  if (/gas|aerosol|cryogenic/i.test(e.type) && (/^(gas|aerosol)$/i.test(String(p.physicalState || '')) || /liquefied|refrigerated|cryogenic|\bLPG\b/i.test(p.name))) return false; // a gas product keeps its gas hazards
+  if (pct === null || pct >= 25) return false; // a large or unknown share that the SDS result does not show is a conflict for a person
+  return true;
+}
+function clearBySdsClass(rows, p) {
+  const out = [];
+  for (const r of rows) {
+    const pct = upperPercent(r.conc)?.value ?? null;
+    const gone = r.fresh.filter(c => r1Allows(c, pct, p, r.cas));
+    if (!gone.length) continue;
+    out.push('Rule R1, ' + r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' not counted; the SDS classifies the product as a whole (IFC 5001.2.1)');
+    r.fresh = r.fresh.filter(c => !gone.includes(c));
+  }
+  return out;
+}
+
 // The EU list gives these metals their fire and water-reaction codes as powders; solid wire, rod and parts are not powders.
 const POWDER_METALS = new Set(['7429-90-5', '7439-95-4', '7440-66-6', '7440-67-7']); // aluminium, magnesium, zinc, zirconium
 const POWDER_CODE = /^H(228|250|260|261)$/;
@@ -191,6 +216,7 @@ function clearIngredientHold(p, table) {
     if (POWDER_CODE.test(c)) return solidMetal(p) && carriers.length > 0 && carriers.every(i => POWDER_METALS.has(i.cas));
     if (/^H24[012]$/.test(c)) return carriers.length > 0 && carriers.every(i => weakPeroxide(i.cas, i.u, p));
     if (/^H27[12]$/.test(c)) return carriers.length > 0 && carriers.every(i => i.u && OXIDIZER[i.cas]?.(i.u.value) === '');
+    if (carriers.length && carriers.every(i => r1Allows(c, i.u?.value ?? null, p, i.cas))) return true; // Rule R1
     const group = DILUTE.find(g => g.limits[c]);
     if (!group || (group.notGas && /^(gas|aerosol)$/i.test(state)) || !carriers.length) return false;
     // Add up every ingredient in the same group, as for CAS list hits.
@@ -230,7 +256,7 @@ export function checkCas(p, table) {
     const name = part.split(' (CAS ')[0] || p.name;
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p)];
+  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p), ...clearBySdsClass(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;

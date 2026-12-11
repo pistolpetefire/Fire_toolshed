@@ -3,8 +3,9 @@
 import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261210a';
 import {readSds} from './sds-reader.mjs?v=20261208j';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261208j';
+import {checkCas} from './cas-check.mjs?v=20261210a';
 import {settleOral} from './oral.mjs?v=20261210a';
+import {applyAutoRules} from './auto-rules.mjs?v=20261210a';
 
 const copy = x => structuredClone(x);
 
@@ -23,7 +24,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 9;
+const RULES = 10;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
   && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale));
@@ -65,6 +66,10 @@ export async function autoRead(w, getPages, table, ld50) {
   }
   const hits = [];
   if (table) for (const p of w.products) if (checkCas(p, table)) { hits.push(p.name); if (!attention.some(a => a.material === p.name)) attention.push({material: p.name, why: p.questions.at(-1)}); }
+  if (table) for (const p of w.products) {
+    const fired = applyAutoRules(p, table);
+    if (fired.length && !p.questions.length && p.hazards.length) { const i = attention.findIndex(a => a.material === p.name); if (i >= 0) attention.splice(i, 1); }
+  }
   return {read, attention, scanned, hits};
 }
 

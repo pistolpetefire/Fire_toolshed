@@ -158,3 +158,19 @@ console.log('cas-check tests passed');
   assert.ok(strong.hazards.some(h => h.type === 'Organic peroxide'));
   assert.ok(strong.hazards.some(h => h.type === 'Corrosive'));
 }
+
+// Rule R1: the SDS classifies the product as a whole, so a small ingredient flammable code the product does not carry is not counted.
+{
+  const {checkCas} = await import('./cas-check.mjs');
+  const table = JSON.parse((await import('node:fs')).readFileSync(new URL('cas-hazards.json', import.meta.url)));
+  const run = (components, o = {}) => { const p = {name: 'X', manufacturer: '', cas: '', physicalState: 'Liquid', questions: [], hazards: [{type: 'Corrosive', classification: 'liquid', codeReference: 'IFC'}], components, ...o}; checkCas(p, table); return p; };
+  let p = run('Phosphoric acid (CAS 7664-38-2) 10-30%; 2-Propanol (CAS 67-63-0) 0.1-1.0%');
+  if (p.questions.length || !p.casCleared?.some(x => /^Rule R1.*H225/.test(x))) throw Error('R1 should clear a small flammable ingredient: ' + JSON.stringify(p.casCleared));
+  p = run('Phosphoric acid (CAS 7664-38-2) 10-30%; 2-Propanol (CAS 67-63-0) 40%');
+  if (!p.hazards.some(h => h.type === 'Flammable liquid')) throw Error('R1 must not clear a 40% flammable ingredient');
+  p = run('Phosphoric acid (CAS 7664-38-2) 10-30%; 2-Propanol (CAS 67-63-0)');
+  if (!p.hazards.some(h => h.type === 'Flammable liquid')) throw Error('R1 must not clear an unread percentage');
+  p = run('Phosphoric acid (CAS 7664-38-2) 10-30%; 2-Propanol (CAS 67-63-0) 1%', {questions: ['No hazard statement, GHS class or hazard wording could be read from Section 2.']});
+  if (!p.hazards.some(h => h.type === 'Flammable liquid')) throw Error('R1 needs a clean Section 2 read');
+  console.log('ok rule R1');
+}
