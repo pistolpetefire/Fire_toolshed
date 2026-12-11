@@ -116,6 +116,8 @@ export async function processAll(w, getPages, table, ld50) {
 }
 
 const OLD_FORMAT = /^(?:Older \(pre-2012\) MSDS|Hazards were read from pre-GHS R-phrases)/;
+const NO_FLASH = /^No flash point was read from Section 9/;
+const NO_FLASH_FIRM = /\(H225\)/; // GHS Category 2 means a flash point under 73 F, so the class is firm enough to leave unchecked
 const NOT_READ = /^(?:SDS Section [29] |No hazard statement|The PDF text is not readable)/;
 
 /** Held materials worth asking the owner to resend. Old-format sheets are pre-checked; sheets that only failed to read are not. */
@@ -125,10 +127,11 @@ export function sdsRequests(w) {
     const year = Number(date.match(/\b(?:19|20)\d\d\b/)?.[0]) || (short ? Number(short) + (Number(short) > 80 ? 1900 : 2000) : 0);
     const old = (p.questions || []).some(q => OLD_FORMAT.test(q));
     const unread = p.readingStatus === 'Needs OCR' || (p.questions || []).some(q => NOT_READ.test(q));
-    if (!old && !unread) return [];
+    const noFlash = (p.questions || []).find(q => NO_FLASH.test(q));
+    if (!old && !unread && !noFlash) return [];
     const dated = year > 0 && year < 2015;
     return [{id: p.id, product: p.name, manufacturer: p.manufacturer || '', productNumber: p.productNumber || '', revision: p.sdsRevision || '',
-      file: w.sources.find(s => s.id === p.sourceId)?.name || '', checked: old || dated,
-      why: old ? 'Old-format sheet' : dated ? 'Could not be read; dated ' + year : 'Could not be read. Open the PDF before asking for a new copy.'}];
+      file: w.sources.find(s => s.id === p.sourceId)?.name || '', checked: old || dated || (!!noFlash && !NO_FLASH_FIRM.test(noFlash) && !unread),
+      why: old ? 'Old-format sheet' : noFlash && !unread ? 'No flash point on the SDS; the class is an estimate. Ask the manufacturer for the flash point and boiling point.' : dated ? 'Could not be read; dated ' + year : 'Could not be read. Open the PDF before asking for a new copy.'}];
   });
 }
