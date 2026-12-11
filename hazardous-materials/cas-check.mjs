@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It adds hazards for a person to decide. It clears one only by a
 // stated rule (the concentration limits below, or Rule R1 where the SDS classifies the whole product); a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261211f';
+import {H, SOFT} from './sds-reader.mjs?v=20261211g';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -189,16 +189,31 @@ function liquidCarrier(p, pct) {
   return !p.hazards.some(h => !h.fromCasTable && POWDER_OWN.test(h.type));
 }
 
+/** Rule R6, alloys: aluminium, magnesium, zinc or zirconium at 15% or less inside an alloy whose other metals make up at least half of it. The metal is bound in the alloy, not
+ *  free powder, so the dry-powder codes (flammable solid, pyrophoric, water-reactive) are not counted. Same conditions as the liquid case: the SDS read cleanly and gives the
+ *  product no powder hazard of its own. */
+const ALLOY_BASE = new Set(['7440-02-0', '7439-89-6', '7440-47-3', '7440-48-4', '7440-50-8', '7440-32-6', '7439-98-7', '7440-33-7', '7440-25-7', '7440-03-1', '7439-96-5', '7440-62-2', '7440-58-6', '7440-15-5']);
+function alloyBound(p, cas, pct) {
+  if (!cleanRead(p) || !POWDER_METALS.has(cas) || pct === null || pct > 15) return false;
+  if (!/^(solid)?$/i.test(String(p.physicalState || '').trim())) return false;
+  if (/paste|grease|slurry|compound|aerosol|spray|paint|primer|battery|cell\b/i.test(p.name)) return false;
+  if (p.hazards.some(h => !h.fromCasTable && POWDER_OWN.test(h.type))) return false;
+  const listed = String(p.components || '').split('; ').map(x => ({cas: casTokens(x)[0], u: upperPercent(x.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || '')}));
+  const base = listed.filter(i => ALLOY_BASE.has(i.cas));
+  return base.length >= 2 && base.every(i => i.u) && base.reduce((n, i) => n + i.u.value, 0) >= 50;
+}
+
 /** Drops powder-only metal hazards from a solid product that is not a powder. */
 function clearMetals(rows, p) {
   const solid = solidMetal(p), out = [];
   for (const r of rows) {
     // The SDS can name the ingredient as the form without the powder hazards.
     const liquid = liquidCarrier(p, upperPercent(r.conc)?.value ?? null);
-    if (!solid && !liquid && !(cleanRead(p) && /\bnot\s+pow\s*der\b/i.test(r.name))) continue;
+    const alloy = alloyBound(p, r.cas, upperPercent(r.conc)?.value ?? null);
+    if (!solid && !liquid && !alloy && !(cleanRead(p) && /\bnot\s+pow\s*der\b/i.test(r.name))) continue;
     const gone = POWDER_METALS.has(r.cas) ? r.fresh.filter(c => POWDER_CODE.test(c)) : [];
     if (!gone.length) continue;
-    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' applies to the metal as a powder, and ' + (solid ? 'this product is a solid' : liquid ? 'this product is a ' + String(p.physicalState).toLowerCase() + ' with the metal suspended in it (rule R6)' : 'the SDS says this is not powder'));
+    out.push(r.name + ' ' + r.cas + ' (' + r.conc + '): ' + gone.join(', ') + ' applies to the metal as a powder, and ' + (solid ? 'this product is a solid' : alloy ? 'the metal is bound in an alloy of other metals (rule R6)' : liquid ? 'this product is a ' + String(p.physicalState).toLowerCase() + ' with the metal suspended in it (rule R6)' : 'the SDS says this is not powder'));
     r.fresh = r.fresh.filter(c => !gone.includes(c));
   }
   return out;
@@ -225,7 +240,7 @@ function clearIngredientHold(p, table) {
         && !p.questions.some(x => /warns that the product is flammable/i.test(x));
     }
     if (/^H(22[0-3]|270|280)$/.test(c)) return shown(/aerosol|gas/i) || (/^(solid|liquid)$/i.test(state) && !liquefied);
-    if (POWDER_CODE.test(c)) return carriers.length > 0 && carriers.every(i => POWDER_METALS.has(i.cas)) && (solidMetal(p) || carriers.every(i => liquidCarrier(p, i.u?.value ?? null)));
+    if (POWDER_CODE.test(c)) return carriers.length > 0 && carriers.every(i => POWDER_METALS.has(i.cas)) && (solidMetal(p) || carriers.every(i => liquidCarrier(p, i.u?.value ?? null) || alloyBound(p, i.cas, i.u?.value ?? null)));
     if (/^H24[012]$/.test(c)) return carriers.length > 0 && carriers.every(i => weakPeroxide(i.cas, i.u, p));
     if (/^H27[12]$/.test(c)) return carriers.length > 0 && carriers.every(i => i.u && OXIDIZER[i.cas]?.(i.u.value) === '');
     if (carriers.length && carriers.every(i => r1Allows(c, i.u?.value ?? null, p, i.cas))) return true; // Rule R1

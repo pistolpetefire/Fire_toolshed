@@ -130,6 +130,16 @@ console.log('cas-check tests passed');
     {physicalState: 'Liquid', hazards: [{type: 'Flammable solid', classification: 'Category 2'}]},
     {hazards: []}, {questions: ['SDS Section 2 (Hazard identification) heading was not found.']}])
     ok(run({components: al, ...o}).hazards.some(h => h.type === 'Pyrophoric'), 'metal hazard kept: ' + JSON.stringify(o));
+  {
+    const alloy = 'nickel (CAS 7440-02-0) 65%; chromium (CAS 7440-47-3) 15%; cobalt (CAS 7440-48-4) 10%; aluminum (CAS 7429-90-5) 3.5%';
+    const has = o => run({name: 'Alloy blend X', physicalState: 'Solid', components: alloy, ...o}).hazards.some(h => h.type === 'Pyrophoric');
+    ok(!has({}), 'rule R6: aluminum bound in a nickel alloy is not free powder');
+    ok(has({components: alloy.replace('3.5%', '30%')}), 'alloy: more than 15% metal keeps the powder codes');
+    ok(has({components: 'aluminum (CAS 7429-90-5) 3.5%; nickel (CAS 7440-02-0) 20%; iron (CAS 7439-89-6) 10%'}), 'alloy: other metals under half keeps the codes');
+    ok(has({components: 'aluminum (CAS 7429-90-5) 3.5%; nickel (CAS 7440-02-0) 96%'}), 'alloy: needs two base metals');
+    ok(has({components: alloy.replace('3.5%', '')}), 'alloy: unread percentage keeps the codes');
+    ok(has({name: 'Nickel anti-seize paste'}), 'alloy: pastes keep the codes');
+  }
   ok(!run({name: 'Silver paint', components: al, physicalState: 'Liquid', hazards: [{type: 'Flammable liquid', classification: 'Class IB', calculated: false}]}).hazards.some(h => h.type === 'Pyrophoric'), 'rule R6: aluminum suspended in a liquid coating is not the dry powder');
   ok(run({components: 'Sodium (CAS 7440-23-5) 5%'}).hazards.some(h => h.type === 'Water-reactive'), 'sodium is reactive as a solid');
 
