@@ -163,8 +163,7 @@ console.log('cas-check tests passed');
   ok(!run({name: 'MIG welding wire', components: al}).questions.length, 'solid wire is not pyrophoric');
   ok(!run({name: 'Rod stock', physicalState: '', components: al}).questions.length, 'rod with no state read');
   ok(run({name: 'NiCrAlY GA', components: al}).hazards.some(h => h.type === 'Pyrophoric'), 'solid with no article form stays');
-  for (const o of [{name: 'Aluminum powder'}, {name: 'Amdry 8670'}, {powderForm: true}, {physicalState: ''}, {physicalState: 'Solid', name: 'Aluminum flake'}, {physicalState: 'Liquid', name: 'Aluminum paste'}, {physicalState: 'Liquid', components: 'Aluminum (CAS 7429-90-5) 60%'},
-    {physicalState: 'Liquid', hazards: [{type: 'Flammable solid', classification: 'Category 2'}]},
+  for (const o of [{name: 'Aluminum powder'}, {name: 'Amdry 8670'}, {powderForm: true}, {physicalState: ''}, {physicalState: 'Solid', name: 'Aluminum flake'}, {physicalState: 'Liquid', components: 'Aluminum (CAS 7429-90-5) 60%'},
     {hazards: []}, {questions: ['SDS Section 2 (Hazard identification) heading was not found.']}])
     ok(run({components: al, ...o}).hazards.some(h => h.type === 'Pyrophoric'), 'metal hazard kept: ' + JSON.stringify(o));
   {
@@ -173,9 +172,9 @@ console.log('cas-check tests passed');
     ok(!has({}), 'rule R6: aluminum bound in a nickel alloy is not free powder');
     ok(has({components: alloy.replace('3.5%', '30%')}), 'alloy: more than 15% metal keeps the powder codes');
     ok(has({components: 'aluminum (CAS 7429-90-5) 3.5%; nickel (CAS 7440-02-0) 20%; iron (CAS 7439-89-6) 10%'}), 'alloy: other metals under half keeps the codes');
-    ok(has({components: 'aluminum (CAS 7429-90-5) 3.5%; nickel (CAS 7440-02-0) 96%'}), 'alloy: needs two base metals');
+    ok(!has({components: 'aluminum (CAS 7429-90-5) 3.5%; nickel (CAS 7440-02-0) 96%'}), 'alloy: one base metal is enough (rule R13)');
     ok(has({components: alloy.replace('3.5%', '')}), 'alloy: unread percentage keeps the codes');
-    ok(has({name: 'Nickel anti-seize paste'}), 'alloy: pastes keep the codes');
+    ok(!has({name: 'Nickel anti-seize paste'}), 'rule R12: metal held in a paste');
   }
   ok(!run({name: 'Silver paint', components: al, physicalState: 'Liquid', hazards: [{type: 'Flammable liquid', classification: 'Class IB', calculated: false}]}).hazards.some(h => h.type === 'Pyrophoric'), 'rule R6: aluminum suspended in a liquid coating is not the dry powder');
   ok(run({components: 'Sodium (CAS 7440-23-5) 5%'}).hazards.some(h => h.type === 'Water-reactive'), 'sodium is reactive as a solid');
@@ -222,4 +221,22 @@ console.log('cas-check tests passed');
   p = run('Phosphoric acid (CAS 7664-38-2) 10-30%; 2-Propanol (CAS 67-63-0) 1%', {questions: ['No hazard statement, GHS class or hazard wording could be read from Section 2.']});
   if (!p.hazards.some(h => h.type === 'Flammable liquid')) throw Error('R1 needs a clean Section 2 read');
   console.log('ok rule R1');
+}
+// Metal powder rules R12-R15.
+{
+  const ok = (cond, why) => { if (!cond) throw Error(why); };
+  const base = {name: 'X', cas: '', physicalState: 'Solid', hazards: [none], questions: [], reviewedBy: '', reviewedAt: ''};
+  const run = extra => { const p = {...structuredClone(base), ...extra}; checkCas(p, table); return p; };
+  const powder = p => p.hazards.some(h => /Flammable solid|Pyrophoric|Water-reactive/.test(h.type));
+  ok(!powder(run({name: 'Anti-Seize Paste', softSolid: true, components: 'Grease (CAS 64742-65-0) 60%; Aluminum (CAS 7429-90-5) 1 - 5%'})), 'R12: aluminium in a paste');
+  ok(powder(run({name: 'Aluminium Paste', softSolid: true, components: 'Aluminum (CAS 7429-90-5) 60 - 70%'})), 'R12: over 50% stays');
+  ok(!powder(run({name: 'Nickel aluminium composite', powderForm: true, components: 'Nickel (CAS 7440-02-0) 94%; Aluminum (CAS 7429-90-5) 5%'})), 'R13: aluminium bound in a nickel alloy powder');
+  ok(powder(run({name: 'Aluminium master alloy', powderForm: true, components: 'Chromium (CAS 7440-47-3) 30 - 96%; Aluminum (CAS 7429-90-5) 4-70%'})), 'R13: over 15% stays');
+  const own = run({name: 'Alloy powder', powderForm: true, hazards: [{type: 'Water-reactive', classification: 'Class 1', codeReference: 'IFC'}], components: 'Silicon (CAS 7440-21-3) 12%; Aluminum (CAS 7429-90-5)'});
+  ok(!own.hazards.some(h => h.fromCasTable && /Pyrophoric/.test(h.type)) && own.hazards.some(h => h.type === 'Water-reactive'), 'R13: the SDS powder classification stands, element codes are not added');
+  ok(!powder(run({name: 'Alloy powder 304L', powderForm: true, cas: '7723-14-0', components: 'Chromium (CAS 7440-47-3) 10-25%; Nickel (CAS 7440-02-0) 10%; Manganese (CAS 7439-96-5) ≤ 2.5%'})), 'R14: trace phosphorus in an alloy');
+  ok(powder(run({name: 'Red phosphorus', cas: '7723-14-0', components: 'Phosphorus (CAS 7723-14-0) 99%'})), 'R14: phosphorus itself stays');
+  ok(!powder(run({name: 'Turbaloy 918', solidArticle: true, components: 'Cobalt (CAS 7440-48-4) 42; Aluminum (CAS 7429-90-5) 0.10'})), 'R15: the SDS says wire or rod');
+  ok(!powder(run({name: 'Stainless', components: 'Iron (CAS 0007439-89-6) 50 - 75%; Chromium (CAS 0007440-47-3) 10 - 25%; Nickel (CAS 0007440-02-0) 10 - 25%; Aluminum (CAS 0007429-90-5) 1 - 5%; Calcium (CAS 7440-70-2) 1 - 5%'})), 'zero-padded CAS numbers and calcium in an alloy');
+  console.log('ok metal powder rules R12-R15');
 }

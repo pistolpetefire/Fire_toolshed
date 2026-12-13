@@ -594,6 +594,8 @@ export function readSds(pages0, opts = {}) {
     // ASTM D4359 is the code's own test for whether a material is a liquid or a solid.
     testedSolid: /\bis a solid\b[^\n]{0,20}ASTM\s*D\s*-?\s*4359/i.test(s9),
     powderForm: /\b(?:powder(?:ed|s)?|pulver|granul\w*|flakes?|thermal spray)\b/i.test(s9 + '\n' + (S[1]?.text ?? '')),
+    // The sheet itself calls the product a solid article or a wire, rod or bar (rule R15).
+    solidArticle: /\bas a solid article\b|physical state\s*:?\s*(?:wire|rod|bar|plate|sheet|ingot)s?\b|product use\s*:?\s*welding (?:wire|rod|electrode)/i.test(fullText),
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
     casSection3: comps.map(c => c.cas),
