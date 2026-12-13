@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: PDF text tools used by the print tests
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
       - name: Existing calculation and app tests
         run: node --test $(git ls-files '*.test.mjs' | grep -v '^study-buddy/\|^rset-tool/')
       - name: Install Playwright
