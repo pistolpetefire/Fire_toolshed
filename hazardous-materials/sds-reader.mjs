@@ -167,7 +167,9 @@ export function flashPoint(text) {
     const fm = unit('F'), cm = unit('C');
     if (fm || cm) {
       const f = fm ? num(fm[1]) : toF(num(cm[1]), 'C');
-      const op = /[>\u2265]|greater than|minimum|\bmin\b/i.test(body) ? '>' : /[<\u2264]|less than/i.test(body) ? '<' : '';
+      // The sign is read next to the value only: the following row ("Evaporation rate Less than 0.01") is not part of it.
+      const m = fm || cm, near = body.slice(0, m.index + m[0].length + 12);
+      const op = /[>\u2265]|greater than|minimum|\bmin\b/i.test(near) ? '>' : /[<\u2264]|less than/i.test(near) ? '<' : '';
       return {f, op, text: clean(lines[i]) + (lines[i + 1] && !(fm || cm) ? ' ' + lines[i + 1] : '')};
     }
   }
@@ -634,12 +636,14 @@ export function readSds(pages0, opts = {}) {
   // Rule R16 (owner decision): a sheet whose hazard section could not be read, but which states plainly that the product is not hazardous, is taken at its word.
   // Every CAS number on it still goes through the CAS check. Transport lines are ignored, and a hedged "essentially non-hazardous" does not count.
   const unreadQ = /^(?:SDS Section 2 \(Hazard identification\) heading was not found|No hazard statement, GHS class or hazard wording|This is the pre-2012 OSHA MSDS form)/;
-  if (!hazards.length && !sparse && !garbled && questions.some(q => unreadQ.test(q))) {
+  // A flammable or combustible liquid class read from the flash point does not stop it: that class stays, as the SDS's own data.
+  const flashOnly = hazards.every(h => /^(?:Flammable|Combustible) liquid$/.test(h.type) && /flash point/i.test(h.sdsEvidence + ' ' + h.rationale));
+  if (flashOnly && !sparse && !garbled && questions.some(q => unreadQ.test(q))) {
     const flat = fullText.split('\n').filter(l => !/transport|shipping|\bDOT\b|IATA|IMDG|\bADR\b|\bTDG\b/i.test(l)).join(' ').replace(/\s+/g, ' ');
     const said = flat.match(/(?<!essentially )\b(?:not hazardous according to[^.]{0,60}(?:OSHA|hazard communication)|not (?:a )?hazardous (?:chemical|material|product)[^.]{0,40}(?:OSHA|1910\.1200|hazard communication)|not controlled under the HCS|(?:are |is )non-hazardous, non-flammable|not harmful to health[^.]{0,80}|does not meet the criteria for classification|not classified as hazardous)/i);
     if (said) {
       for (let k = questions.length - 1; k >= 0; k--) if (unreadQ.test(questions[k]) || (/^SDS Section 9 \(Physical/.test(questions[k]) && /fire hazard|non-flammable/i.test(said[0]))) questions.splice(k, 1);
-      mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', 'SDS text: "' + clean(said[0]).slice(0, 140) + '"', 'Rule R16: the hazard section could not be read, but the SDS states the product is not hazardous. Its CAS numbers are still checked.');
+      if (!hazards.length) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', 'SDS text: "' + clean(said[0]).slice(0, 140) + '"', 'Rule R16: the hazard section could not be read, but the SDS states the product is not hazardous. Its CAS numbers are still checked.');
     }
   }
   if (oldHazards && /\bflammable\b(?!\s*(?:limit|range))/i.test(s2.replace(/(?:non|not)(?:[- ]classified as)?[- ]?flammable/gi, '')) && !hazards.some(h => /flammable|combustible/i.test(h.type))) questions.push('The SDS warns that the product is flammable, but no flash point class was read. Classify it by hand.');

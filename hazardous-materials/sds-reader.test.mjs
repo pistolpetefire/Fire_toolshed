@@ -337,3 +337,15 @@ test('flash point layouts: ranges, split columns, Section 5 on older forms', () 
   const r = readSds([{number: 1, text: 'SECTION 2: HAZARDS IDENTIFICATION\nFlammable liquid Category 2 H225\nSECTION 3: COMPOSITION\nAcetone 67-64-1 60-80%\nSECTION 5: FIRE FIGHTING MEASURES\nFlash Pt:   1.00 F   Method Used:   Setaflash Closed Cup\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nAppearance: clear liquid\n' + body}]);
   assert.equal(r.flashPointF, 1, 'an older form prints the flash point in Section 5');
 });
+
+test('a sign on the next row is not the flash point\'s', () => {
+  assert.equal(flashPoint('Flash point   380°F\nEvaporation rate   Less than 0.01').op, '');
+  assert.equal(flashPoint('Flash point: > 93 °C').op, '>');
+});
+
+test('R16 still applies when the only class read is a liquid class from the flash point', () => {
+  const body = 'Wear gloves and eye protection. Wash hands after handling and keep the container closed when not in use. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 1: IDENTIFICATION\nProduct: Way oil\nHazard statements = This product does not meet the criteria for classification\nSECTION 3: COMPOSITION\nMineral oil\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: liquid\nFlash Point: 400°F COC\n' + body}]);
+  assert.ok(r.hazards.some(h => h.type === 'Combustible liquid'), 'the flash point class stays');
+  assert.ok(!r.questions.some(q => /heading was not found|No hazard statement/.test(q)), 'the unread-section question is settled by R16');
+});
