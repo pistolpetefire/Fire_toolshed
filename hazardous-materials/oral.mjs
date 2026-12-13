@@ -1,7 +1,7 @@
 // Settles "harmful if swallowed" (H302) with numbers. The fire code's toxic limit is a rat oral LD50 of 500 mg/kg or less.
 // Order: the product value printed on the SDS, then the OSHA 1910.1200 Appendix A mixture formula using measured rat values
 // (oral-ld50.json). Anything the numbers cannot settle stays with a person.
-import {upperPercent} from './cas-check.mjs?v=20261211g';
+import {upperPercent, partConc} from './cas-check.mjs?v=20261213a';
 
 const NONE = 'No applicable code hazard identified';
 const WATER = '7732-18-5';
@@ -14,7 +14,7 @@ const Q = 'H302 (harmful if swallowed)';
 /** Works out the mixture value. Returns {safe, ate} or {safe: false, why}. */
 export function mixtureOral(p, table, ld50) {
   const parts = String(p.components || '').split('; ').map(x => ({
-    name: x.split(' (CAS ')[0], cas: x.match(/\(CAS ([^)]*)\)/)?.[1], conc: x.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || ''
+    name: x.split(' (CAS ')[0], cas: x.match(/\(CAS ([^)]*)\)/)?.[1], conc: partConc(x)
   })).filter(x => x.cas);
   if (!parts.length) return {safe: false, why: 'no ingredients with CAS numbers were read'};
   let measured = 0, label = 0, unknown = 0, assumed = false;

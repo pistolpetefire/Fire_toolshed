@@ -58,6 +58,29 @@ export function upperPercent(text) {
   return value <= 100 ? {value, below: op === '<'} : null;
 }
 
+/** The percentage of one ingredient entry ("name (CAS x) 5 - 10%"), or '' when none is printed. Some tables put the percentage before the CAS number
+ *  ("2-Butoxyethanol ≤5 (CAS 111-76-2)", "Methanol Concentration [%] : 1.0 - 5.0") or after a bare CAS number ("methyl alcohol 67-56-1 30-60 wt%").
+ *  A number in the name counts only with a %, a ≤ or < sign, the table's own "Concentration [%]" label, or as a spaced range ("5 - 10") at the very end. */
+export function partConc(part) {
+  const x = String(part || ''), cas = casTokens(x)[0];
+  const tidy = v => String(v).replace(/\s*(?:wt\.?|w\/w|by weight)\s*/gi, '').replace(/[.;,]+$/, '').trim();
+  const at = cas ? x.indexOf(cas) : -1;
+  const after = at < 0 ? '' : tidy(x.slice(at + cas.length).replace(/^\s*\)/, ''));
+  if (after && upperPercent(after.replace(/\s*%?$/, '%'))) return /[%]$/.test(after) || /[<≤]|\d\s*(?:-|–|to)\s*\d/.test(after) ? after.replace(/\s*%?$/, '%') : after;
+  const name = at < 0 ? x : x.slice(0, at).replace(/\(CAS\s*$/i, '').trim();
+  const pick = [
+    name.match(/Concentration\s*\[%\]\s*:\s*(\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?)\s*$/i),
+    name.match(/(?:^|\s)((?:[<≤]=?\s*)?\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?)\s*(?:wt\.?\s*)?%\s*$/i),
+    name.match(/\s((?:<=?|≤)\s*\d+(?:\.\d+)?)\s*$/),
+    name.match(/\s(\d+(?:\.\d+)?\s+[-–]\s+\d+(?:\.\d+)?)\s*$/),
+  ].find(Boolean);
+  if (!pick) return after;
+  const v = pick[1].replace(/\s+/g, ' ').replace(/\s*%?$/, '%');
+  const r = v.match(/^(\d+(?:\.\d+)?) ?[-–] ?(\d+(?:\.\d+)?)%$/);
+  if (r && !(Number(r[1]) < Number(r[2]))) return after;
+  return upperPercent(v) ? v : after;
+}
+
 /** Removes codes from the hits when the ingredients together are too dilute to matter. Returns what was removed. */
 function clearDilute(rows, p) {
   const out = [];
@@ -198,7 +221,7 @@ function alloyBound(p, cas, pct) {
   if (!/^(solid)?$/i.test(String(p.physicalState || '').trim())) return false;
   if (/paste|grease|slurry|compound|aerosol|spray|paint|primer|battery|cell\b/i.test(p.name)) return false;
   if (p.hazards.some(h => !h.fromCasTable && POWDER_OWN.test(h.type))) return false;
-  const listed = String(p.components || '').split('; ').map(x => ({cas: casTokens(x)[0], u: upperPercent(x.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || '')}));
+  const listed = String(p.components || '').split('; ').map(x => ({cas: casTokens(x)[0], u: upperPercent(partConc(x))}));
   const base = listed.filter(i => ALLOY_BASE.has(i.cas));
   return base.length >= 2 && base.every(i => i.u) && base.reduce((n, i) => n + i.u.value, 0) >= 50;
 }
@@ -224,7 +247,7 @@ function clearIngredientHold(p, table) {
   const q = p.questions.find(x => x.startsWith('Ingredient hazard to confirm'));
   if (!q || !cleanRead(p)) return [];
   const codes = q.split('for an ingredient')[0].match(/H\d{3}/g) || [];
-  const listed = String(p.components || '').split('; ').map(x => ({cas: casTokens(x)[0], u: upperPercent(x.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || '')}));
+  const listed = String(p.components || '').split('; ').map(x => ({cas: casTokens(x)[0], u: upperPercent(partConc(x))}));
   const carriersOf = c => listed.filter(i => (table.codes[i.cas] || '').split(' ').includes(c));
   const shown = re => p.hazards.some(h => !h.fromCasTable && re.test(h.type));
   const state = String(p.physicalState || '');
@@ -279,7 +302,7 @@ export function checkCas(p, table) {
     });
     if (!fresh.length) continue;
     const part = parts.find(x => x.includes(cas)) || '';
-    const conc = part.match(/\(CAS [^)]*\)\s*(.+)$/)?.[1] || 'percentage not read';
+    const conc = partConc(part) || 'percentage not read';
     const name = part.split(' (CAS ')[0] || p.name;
     rows.push({cas, name, conc, fresh});
   }

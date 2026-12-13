@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {checkCas} from './cas-check.mjs';
+import {checkCas, partConc} from './cas-check.mjs';
 const table = JSON.parse(readFileSync(new URL('cas-hazards.json', import.meta.url)));
 assert.equal(table.codes['7664-93-9'], 'H314');
 assert.match(table.codes['108-95-2'], /H301.*H314/);
@@ -16,6 +16,16 @@ p = mat('Unlisted (CAS 7732-18-5)', [none]);
 assert.equal(checkCas(p, table), false); assert.deepEqual(p.hazards, [none], 'never clears');
 p = mat('Sulfuric acid (CAS 7664-93-9)', [{type: 'Corrosive', classification: 'liquid'}]);
 assert.equal(checkCas(p, table), false, 'already on the SDS');
+// Percentages printed before the CAS number, or after a bare one.
+assert.equal(partConc('2-Butoxyethanol ≤5 (CAS 111-76-2)'), '≤5%');
+assert.equal(partConc('Methanol Concentration [%] : 1.0 - 5.0 (CAS 67-56-1)'), '1.0 - 5.0%');
+assert.equal(partConc('methyl alcohol 67-56-1 30-60 wt%'), '30-60%');
+assert.equal(partConc('triethanol 5 - 10 (CAS 4719-04-4)'), '5 - 10%');
+assert.equal(partConc('Fatty acids C10-16 (CAS 68603-42-9)'), '', 'a chain length is not a percentage');
+assert.equal(partConc('Resin (CAS 25068-38-6) 700'), '700', 'a bare number stays without a % sign');
+p = mat('2-Butoxyethanol ≤5 (CAS 111-76-2)', [none]);
+checkCas(p, table);
+assert.ok(!p.questions.length && p.casCleared.some(x => /too dilute/.test(x)), 'percentage before the CAS number is read');
 console.log('cas-check tests passed');
 
 // Low-concentration swallowing rule: dilute CAS hits default to not toxic.

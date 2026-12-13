@@ -3,8 +3,8 @@
 import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261211g';
 import {readSds} from './sds-reader.mjs?v=20261211g';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261211g';
-import {settleOral} from './oral.mjs?v=20261211e';
+import {checkCas} from './cas-check.mjs?v=20261213a';
+import {settleOral} from './oral.mjs?v=20261213a';
 import {applyAutoRules} from './auto-rules.mjs?v=20261211e';
 
 const copy = x => structuredClone(x);
@@ -24,7 +24,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 17;
+const RULES = 18;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
   && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale));
