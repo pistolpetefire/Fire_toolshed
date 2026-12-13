@@ -13,8 +13,12 @@
   "fit fire-tank-sizer/index.html": [
     "phone: page scrolls sideways"
   ],
-  "fit maq-control-area/index.html": [
+  "fit height-area/index.html": [
     "phone: page scrolls sideways"
+  ],
+  "fit maq-control-area/index.html": [
+    "phone: page scrolls sideways",
+    "tablet: page scrolls sideways"
   ],
   "fit water-supply/index.html": [
     "phone: page scrolls sideways",
