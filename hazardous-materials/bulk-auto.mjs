@@ -1,10 +1,10 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261213e';
-import {readSds} from './sds-reader.mjs?v=20261213e';
+import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261213f';
+import {readSds} from './sds-reader.mjs?v=20261213f';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261213e';
-import {settleOral} from './oral.mjs?v=20261213e';
+import {checkCas} from './cas-check.mjs?v=20261213f';
+import {settleOral} from './oral.mjs?v=20261213f';
 import {applyAutoRules} from './auto-rules.mjs?v=20261211e';
 
 const copy = x => structuredClone(x);
@@ -24,7 +24,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 22;
+const RULES = 23;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
   && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale));
@@ -58,6 +58,7 @@ export async function autoRead(w, getPages, table, ld50) {
     p.solidArticle = !!r.solidArticle;
     p.flashPointF = r.flashPointF;
     p.section3Cas = [...new Set([...r.casSection3, ...(r.casSection3Text || [])])];
+    p.section3Codes = r.section3Codes || {};
     p.lowRule = RULES; delete p.sdsNone; delete p.casChecked; delete p.casCleared; delete p.oralSafe; delete p.oralNote;
     if (mine.some(pg => pg.ocr)) { scanned.push(p.name); for (const h of p.hazards) h.sdsEvidence += ' [Read from a scanned page; compare with the original.]'; }
     p.questions = r.questions;

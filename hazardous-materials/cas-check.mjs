@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It adds hazards for a person to decide. It clears one only by a
 // stated rule (the concentration limits below, or Rule R1 where the SDS classifies the whole product); a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261213e';
+import {H, SOFT} from './sds-reader.mjs?v=20261213f';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -89,11 +89,14 @@ export function partConc(part) {
   return upperPercent(v) || /^(?:>=?|≥)\s*\d/.test(v) ? v : after; // an open-ended ">75%" is kept for the alloy rules; it never clears a hit on its own
 }
 
+/** A gas or aerosol product, by its state or by the hazards the SDS gives it (a spray can's Section 9 often says "liquid"). Inhalation defaults assume a mist and are not used for these. */
+const gasOrAerosol = p => /^(gas|aerosol)$/i.test(String(p.physicalState || '').trim()) || p.hazards.some(h => !h.fromCasTable && /aerosol|^(?:flammable |compressed |oxidizing )?gas$/i.test(h.type));
+
 /** Removes codes from the hits when the ingredients together are too dilute to matter. Returns what was removed. */
 function clearDilute(rows, p) {
   const out = [];
   for (const {limits, why, notGas} of DILUTE) {
-    if (notGas && /^(gas|aerosol)$/i.test(p.physicalState || '')) continue;
+    if (notGas && gasOrAerosol(p)) continue;
     const mine = rows.filter(r => r.fresh.some(c => limits[c]));
     const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limitFor(limits, r.cas, c, p)))}));
     if (!mine.length || parts.some(x => !x.u)) continue;
@@ -311,7 +314,9 @@ function clearIngredientHold(p, table) {
   if (!q || !cleanRead(p)) return [];
   const codes = q.split('for an ingredient')[0].match(/H\d{3}/g) || [];
   const listed = String(p.components || '').split('; ').map(x => ({cas: casOf(x), u: upperPercent(partConc(x))}));
-  const carriersOf = c => listed.filter(i => (table.codes[i.cas] || '').split(' ').includes(c));
+  // An ingredient carries a code when the CAS list gives it, or when the SDS prints it on that ingredient's own row in Section 3.
+  const codesOf = cas => [...new Set([...(table.codes[cas] || '').split(' ').filter(Boolean), ...(p.section3Codes?.[cas] || [])])];
+  const carriersOf = c => listed.filter(i => codesOf(i.cas).includes(c));
   const shown = re => p.hazards.some(h => !h.fromCasTable && re.test(h.type));
   const state = String(p.physicalState || '');
   const soft = p.softSolid || SOFT.test(p.name + ' ' + (p.generalNotes || ''));
@@ -331,11 +336,11 @@ function clearIngredientHold(p, table) {
     if (/^H27[12]$/.test(c)) return carriers.length > 0 && carriers.every(i => i.u && OXIDIZER[i.cas]?.(i.u.value) === '');
     if (carriers.length && carriers.every(i => r1Allows(c, i.u?.value ?? null, p, i.cas))) return true; // Rule R1
     const group = DILUTE.find(g => g.limits[c]);
-    if (!group || (group.notGas && /^(gas|aerosol)$/i.test(state)) || !carriers.length) return false;
+    if (!group || (group.notGas && gasOrAerosol(p)) || !carriers.length) return false;
     // Add up every ingredient in the same group, as for CAS list hits.
     let sum = 0, below = false;
     for (const i of listed) {
-      const limits = (table.codes[i.cas] || '').split(' ').map(x => limitFor(group.limits, i.cas, x, p)).filter(Boolean);
+      const limits = codesOf(i.cas).map(x => limitFor(group.limits, i.cas, x, p)).filter(Boolean);
       if (!limits.length) continue;
       if (!i.u) return false;
       sum += i.u.value / Math.min(...limits); below ||= i.u.below;

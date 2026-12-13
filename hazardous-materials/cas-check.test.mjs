@@ -240,3 +240,14 @@ console.log('cas-check tests passed');
   ok(!powder(run({name: 'Stainless', components: 'Iron (CAS 0007439-89-6) 50 - 75%; Chromium (CAS 0007440-47-3) 10 - 25%; Nickel (CAS 0007440-02-0) 10 - 25%; Aluminum (CAS 0007429-90-5) 1 - 5%; Calcium (CAS 7440-70-2) 1 - 5%'})), 'zero-padded CAS numbers and calcium in an alloy');
   console.log('ok metal powder rules R12-R15');
 }
+{ // the SDS's own row codes settle an ingredient-code hold; aerosols keep inhalation hits
+  const q = 'Ingredient hazard to confirm: Section 3 lists H302 (toxic), H331 (toxic) for an ingredient, not shown for the product.';
+  const base = {name: 'Paint', cas: '', physicalState: 'Liquid', reviewedBy: '', reviewedAt: '', components: 'Distillate (CAS 64742-47-8) 25-50%; Methyl Ethyl Ketoxime (CAS 96-29-7) 0.1-1.0%', section3Codes: {'96-29-7': ['H302', 'H312', 'H331']}};
+  let p = {...base, hazards: [{type: 'Combustible liquid', classification: 'Class II'}], questions: [q]};
+  checkCas(p, table);
+  if (p.questions.some(x => x.startsWith('Ingredient'))) throw Error('row codes at 1% settle H302 and H331 in a liquid');
+  p = {...base, hazards: [{type: 'Flammable aerosol', classification: 'Level 3'}], questions: [q]};
+  checkCas(p, table);
+  if (!p.questions.some(x => x.startsWith('Ingredient'))) throw Error('an aerosol keeps its inhalation hit (no mist default)');
+  console.log('ok row codes and aerosols');
+}

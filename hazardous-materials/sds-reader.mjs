@@ -422,6 +422,28 @@ function gatherHazards(s2) {
   return found;
 }
 
+/** H-codes in a text, with the shorthand "H225-319-332" (or "H302, 312") read as H225, H319 and H332. */
+export function hCodes(text) {
+  const out = [];
+  for (const m of String(text ?? '').matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])((?:\s*[-\/]\s*[23]\d\d(?![0-9A-Za-z]))*)/g)) {
+    out.push('H' + m[1]);
+    for (const n of (m[2] || '').match(/[23]\d\d/g) || []) out.push('H' + n);
+  }
+  return [...new Set(out)];
+}
+
+/** The H-codes the ingredient section prints on each ingredient's row: from its CAS number up to the next CAS number. */
+function rowCodes(s3) {
+  const map = {};
+  let cur = null;
+  for (const line of String(s3 ?? '').split('\n')) {
+    const cas = (dashCas(line).match(/\b\d{2,7}-\d{2}-\d\b/g) || []).filter(validCas);
+    if (cas.length) cur = cas[cas.length - 1];
+    if (cur) for (const c of hCodes(line)) (map[cur] ||= []).includes(c) || map[cur].push(c);
+  }
+  return map;
+}
+
 /** Read one SDS. `pages` is [{number,text}] for that SDS. */
 export function readSds(pages0, opts = {}) {
   const pages = pages0.map(p => ({...p, text: dashCas(despace(p.text))}));
@@ -602,7 +624,7 @@ export function readSds(pages0, opts = {}) {
   // A code hazard named for an ingredient but not shown for the product turns on concentration, so a person decides it.
   if (!sparse && !garbled) {
     const mine = [...found.keys()];
-    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => H[c] && c !== 'H229' && !mine.includes(c));
+    const extra = hCodes(s3).filter(c => H[c] && c !== 'H229' && !mine.includes(c));
     if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + H[c][0].toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
   }
   const m = {
@@ -619,6 +641,7 @@ export function readSds(pages0, opts = {}) {
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
     casSection3: comps.map(c => c.cas),
+    section3Codes: rowCodes(s3), // H-codes printed on each ingredient's own row, by CAS number
     casSection3Text: [...new Set(dashCas(s3).match(/\b\d{2,7}-\d{2}-\d\b/g) || [])].filter(validCas), // every CAS printed in the ingredient section, read into a row or not
     productOral: productOral(S[11]?.text),
     oralLow: lowestOral(S[11]?.text),

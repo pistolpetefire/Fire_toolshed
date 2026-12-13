@@ -298,3 +298,11 @@ test('rule R16: a plain not-hazardous statement on a sheet with no readable haza
   const e = readSds([{number: 1, text: '1 IDENTIFICATION\nTape X\n' + body + '\nBrazing tape is essentially non-hazardous.\n'}]);
   assert.ok(!e.hazards.length, 'hedged wording does not count');
 });
+test('H-code shorthand and per-row codes in Section 3', async () => {
+  const {hCodes} = await import('./sds-reader.mjs');
+  assert.deepEqual(hCodes('H225-319-332 and H302-312'), ['H225', 'H319', 'H332', 'H302', 'H312']);
+  const body = 'Get medical advice if you feel unwell after use of this product. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 2: HAZARDS IDENTIFICATION\nFlammable liquid Category 3 H226\nSECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS\nXylene   1330-20-7   10-25   H226-312-332\nMethyl Ethyl Ketoxime   96-29-7   0.1-1.0\nH302-312-331\nSECTION 4: FIRST AID MEASURES\n' + body}]);
+  assert.deepEqual(r.section3Codes['96-29-7'], ['H302', 'H312', 'H331']);
+  assert.ok(r.questions.some(q => /H331/.test(q)), 'a shorthand code is not missed');
+});
