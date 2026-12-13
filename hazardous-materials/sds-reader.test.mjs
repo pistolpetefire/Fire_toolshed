@@ -288,3 +288,13 @@ test('not-classified wordings, old wording, OCR heading', async () => { // "not 
   const ocr = readSds([{number: 1, text: '1. Identification\nProduct Z\n2. Eazard(s) identification\nFlammable aerosols Category 1\n3. Composition/information on ingredients\n' + 'Propane 74-98-6 10-30%. Get medical advice if you feel unwell after use. '.repeat(6) + '\n'}]);
   if (!ocr.hazards.some(h => /aerosol/i.test(h.type))) throw Error('OCR heading Eazard(s)');
 });
+test('rule R16: a plain not-hazardous statement on a sheet with no readable hazard section', () => {
+  const body = 'Rinse with plenty of water and get medical advice if you feel unwell. '.repeat(6);
+  const r = readSds([{number: 1, text: '1 CHEMICAL PRODUCT AND COMPANY IDENTIFICATION\nGrease X\n' + body + '\nThis product is not hazardous according to the OSHA Hazard Communication Standard, 29 CFR 1910.1200.\n'}]);
+  assert.equal(r.hazards[0]?.type, 'No applicable code hazard identified');
+  assert.ok(!r.questions.some(q => /Section 2 \(Hazard identification\)/.test(q)));
+  const t = readSds([{number: 1, text: '1 IDENTIFICATION\nGrease X\n' + body + '\nTransport: not classified as hazardous for transport.\n'}]);
+  assert.ok(!t.hazards.length, 'a transport line is not a hazard finding');
+  const e = readSds([{number: 1, text: '1 IDENTIFICATION\nTape X\n' + body + '\nBrazing tape is essentially non-hazardous.\n'}]);
+  assert.ok(!e.hazards.length, 'hedged wording does not count');
+});

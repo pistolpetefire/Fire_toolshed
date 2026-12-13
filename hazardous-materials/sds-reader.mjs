@@ -570,6 +570,17 @@ export function readSds(pages0, opts = {}) {
     else if (!codes.length) questions.push('No hazard statement, GHS class or hazard wording could be read from Section 2, and it does not say "not hazardous". Check the SDS by hand.');
   }
 
+  // Rule R16 (owner decision): a sheet whose hazard section could not be read, but which states plainly that the product is not hazardous, is taken at its word.
+  // Every CAS number on it still goes through the CAS check. Transport lines are ignored, and a hedged "essentially non-hazardous" does not count.
+  const unreadQ = /^(?:SDS Section 2 \(Hazard identification\) heading was not found|No hazard statement, GHS class or hazard wording|This is the pre-2012 OSHA MSDS form)/;
+  if (!hazards.length && !sparse && !garbled && questions.some(q => unreadQ.test(q))) {
+    const flat = fullText.split('\n').filter(l => !/transport|shipping|\bDOT\b|IATA|IMDG|\bADR\b|\bTDG\b/i.test(l)).join(' ').replace(/\s+/g, ' ');
+    const said = flat.match(/(?<!essentially )\b(?:not hazardous according to[^.]{0,60}(?:OSHA|hazard communication)|not (?:a )?hazardous (?:chemical|material|product)[^.]{0,40}(?:OSHA|1910\.1200|hazard communication)|not controlled under the HCS|(?:are |is )non-hazardous, non-flammable|not harmful to health[^.]{0,80}|does not meet the criteria for classification|not classified as hazardous)/i);
+    if (said) {
+      for (let k = questions.length - 1; k >= 0; k--) if (unreadQ.test(questions[k]) || (/^SDS Section 9 \(Physical/.test(questions[k]) && /fire hazard|non-flammable/i.test(said[0]))) questions.splice(k, 1);
+      mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', 'SDS text: "' + clean(said[0]).slice(0, 140) + '"', 'Rule R16: the hazard section could not be read, but the SDS states the product is not hazardous. Its CAS numbers are still checked.');
+    }
+  }
   if (oldHazards && /\bflammable\b(?!\s*(?:limit|range))/i.test(s2.replace(/(?:non|not)(?:[- ]classified as)?[- ]?flammable/gi, '')) && !hazards.some(h => /flammable|combustible/i.test(h.type))) questions.push('The SDS warns that the product is flammable, but no flash point class was read. Classify it by hand.');
   if (/(?:may )?form combustible dust|^\s*combustible dust\s*$/im.test(s2) && !hazards.some(h => h.type === 'Combustible dust')) {
     const i = hazards.findIndex(h => h.type === 'No applicable code hazard identified'); if (i >= 0) hazards.splice(i, 1);
