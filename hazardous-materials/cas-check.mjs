@@ -199,6 +199,7 @@ function clearBySdsClass(rows, p) {
 }
 
 // The EU list gives these metals their fire and water-reaction codes as powders; solid wire, rod and parts are not powders.
+const HCL = '7647-01-0';
 const POWDER_METALS = new Set(['7429-90-5', '7439-95-4', '7440-66-6', '7440-67-7', '7440-70-2']); // aluminium, magnesium, zinc, zirconium, calcium
 const POWDER_CODE = /^H(228|250|260|261)$/;
 const FINE = /powder|pulver|dust|granul|flake|thermal spray|\bmetco\b|\bamdry\b|diamalloy|colmonoy|filings|turnings|chips|shavings|ribbon|\bfoil\b|\bshot\b|\bgrit\b|paste|slurry|paint|primer|enamel|spray|braz\w* (?:tape|paste|preform)|tape preform/i;
@@ -384,6 +385,9 @@ export function checkCas(p, table) {
   if (!list.length) return false;
   p.casChecked = table.version;
   const parts = String(p.components || '').split('; ');
+  const s3 = p.section3Cas, listedAll = casTokens(String(p.components || ''));
+  const s3read = Array.isArray(s3) && ((s3.length && listedAll.length) || (p.section3Empty && !s3.length && !listedAll.length)) && cleanRead(p);
+  const notes = [];
   const hits = [], add = new Map(), rows = [];
   for (const cas of new Set(list)) {
     const codes = (table.codes[cas] || '').split(' ').filter(c => entry(c) && !(p.oralSafe && /^H30[0-2]$/.test(c)));
@@ -395,9 +399,19 @@ export function checkCas(p, table) {
     const part = parts.find(x => x.includes(cas)) || '';
     const conc = partConc(part) || 'percentage not read';
     const name = part.split(' (CAS ')[0] || p.name;
+    // Rule R18 (owner decision): hydrogen chloride's H331 is for the anhydrous gas. Its rat 1-hour LC50 is 3,124 ppm, above the IFC toxic gas limit of
+    // 2,000 ppm, and hydrochloric acid mist is acute inhalation Category 4 (Health Canada WHMIS assessment). The acid stays corrosive by its own rules.
+    if (cas === HCL && fresh.includes('H331')) { fresh.splice(fresh.indexOf('H331'), 1); notes.push('Rule R18, ' + name + ' ' + cas + ': H331 not counted; the code toxic limit is a 1-hour LC50 of 2,000 ppm, and hydrogen chloride is 3,124 ppm (rat)'); if (!fresh.length) continue; }
+    // Rule R19 (owner decision): an ingredient that carries a health hazard code must be listed in Section 3 at 1% or more (OSHA Appendix D), so one
+    // that is not listed is taken as under 1%, and that percentage is used by the other rules for its physical hits too (hydrogen peroxide band, R1).
+    if (conc === 'percentage not read' && s3read && !s3.includes(cas) && !listedAll.includes(cas) && (table.codes[cas] || '').split(' ').some(c => /^H3\d\d$/.test(c))) {
+      rows.push({cas, name, conc: '<1%', fresh});
+      notes.push('Rule R19, ' + name + ' ' + cas + ': not listed in Section 3, so taken as under 1%');
+      continue;
+    }
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...held, ...clearUndisclosed(rows, p), ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p), ...clearBySdsClass(rows, p)];
+  const cleared = [...held, ...notes, ...clearUndisclosed(rows, p), ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p), ...clearBySdsClass(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;

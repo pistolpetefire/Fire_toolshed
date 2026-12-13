@@ -260,3 +260,26 @@ console.log('cas-check tests passed');
   if (!p.questions.some(x => x.startsWith('Ingredient'))) throw Error('a gas product keeps its inhalation hit');
   console.log('ok row codes and aerosols');
 }
+
+// Rule R18: hydrogen chloride's anhydrous-gas H331 is not counted; the acid's corrosive code still applies.
+{
+  const corrosive = {type: 'Corrosive', classification: 'liquid', codeReference: 'IFC'};
+  let q = {...mat('Hydrochloric acid (CAS 7647-01-0) 35-38%', [corrosive]), physicalState: 'Liquid'};
+  checkCas(q, table);
+  assert.ok(!q.hazards.some(h => h.type === 'Toxic') && q.casCleared.some(x => /Rule R18/.test(x)), 'R18 drops H331 for hydrochloric acid');
+  q = {...mat('Hydrochloric acid (CAS 7647-01-0) 3.65%', [{type: 'Corrosive to metals', classification: 'Category 1', codeReference: 'IFC'}]), physicalState: 'Liquid', ph: '0.5'};
+  checkCas(q, table);
+  assert.ok(q.hazards.some(h => h.type === 'Corrosive'), 'R18 leaves the corrosive limit in place');
+}
+// Rule R19: an ingredient with a health code that Section 3 does not list is taken as under 1%, also for its physical hits.
+{
+  const liquid = {type: 'Combustible liquid', classification: 'Class IIIB', codeReference: 'IFC'};
+  const base = {...mat('Dipropylene glycol monobutyl ether (CAS 29911-28-2) 1-25%', [liquid]), cas: '29911-28-2; 7722-84-1', section3Cas: ['29911-28-2'], physicalState: 'Liquid'};
+  let q = {...base};
+  checkCas(q, table);
+  assert.ok(!q.hazards.some(h => h.type === 'Oxidizer') && q.casCleared.some(x => /Rule R19/.test(x)), 'R19: hydrogen peroxide not in Section 3 is under 1%, so not an oxidizer');
+  q = {...base, section3Cas: undefined};
+  checkCas(q, table);
+  assert.ok(q.hazards.some(h => h.type === 'Oxidizer'), 'R19 needs the ingredient section read');
+}
+console.log('ok rules R18-R19');
