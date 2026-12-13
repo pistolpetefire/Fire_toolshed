@@ -320,3 +320,10 @@ test('Section 3 rows: percentages beside names, categories and registry numbers'
   assert.deepEqual(components('%:   CAS-No.:   EC No.:   REACH Reg.\n5-<10   111-46-6   203-872-2   01-2119457857-\n21-xxxx').map(c => c.conc), ['5-<10%'], 'a wrapped REACH number is not a percentage');
   assert.equal(components('Ingredients   CAS#   Wt %   TLV\nThymol   89-83-8   0.23   N/A')[0].conc, '0.23%', 'a "CAS#  Wt %" heading marks the percentage column');
 });
+
+test('a "%:  CAS-No.:  EC No.:" table printed after Section 4 is read as the ingredient list', () => {
+  const body = 'Rinse with plenty of water and get medical advice if you feel unwell after any contact with this product. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 2: HAZARDS IDENTIFICATION\nNot classified.\nSECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS\nMixtures\nThe product contains: silica and water.\nSECTION 4: FIRST AID MEASURES\n' + body +
+    '\nOSHA 2012:\n%:   CAS-No.:   EC No.:   REACH Reg.\nNo:\nChemical name:   Hazard classification:   Notes:\n<25   25322-68-3   500-038-2   -   Polyethylene glycol   -\n<0.0015   55965-84-9   611-341-5   -   A mixture of isothiazolinones\n100   1761-71-3   217-168-8   -   Amine   -\nSECTION 5: FIREFIGHTING MEASURES\n' + body}]);
+  assert.equal(r.components, '(name not on same line) (CAS 25322-68-3) <25%; (name not on same line) (CAS 55965-84-9) <0.0015%; (name not on same line) (CAS 1761-71-3) 100%');
+});

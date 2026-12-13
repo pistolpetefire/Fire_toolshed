@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It adds hazards for a person to decide. It clears one only by a
 // stated rule (the concentration limits below, or Rule R1 where the SDS classifies the whole product); a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261213h';
+import {H, SOFT} from './sds-reader.mjs?v=20261213i';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -361,7 +361,8 @@ function clearIngredientHold(p, table) {
  *  H311 and H331, so those codes are not counted. Highly toxic codes (H300, H310, H330, limits at or under 0.5%) and physical hazards keep their hits. */
 function clearUndisclosed(rows, p) {
   const s3 = p.section3Cas, listed = casTokens(String(p.components || ''));
-  if (!Array.isArray(s3) || !s3.length || !listed.length || !cleanRead(p)) return [];
+  // A Section 3 that was read and lists no CAS number at all counts as a list too: nothing on the sheet reached the cut-off.
+  if (!Array.isArray(s3) || !((s3.length && listed.length) || (p.section3Empty && !s3.length && !listed.length)) || !cleanRead(p)) return [];
   const gasLike = /^(gas|aerosol)$/i.test(String(p.physicalState || ''));
   const out = [];
   for (const r of rows) {

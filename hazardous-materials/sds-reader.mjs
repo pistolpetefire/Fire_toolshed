@@ -35,7 +35,8 @@ function ingredientText(S, pages) {
   const own = S[3]?.text ?? '';
   if (/\b\d{2,7}-\d{2}-\d\b/.test(own)) return own;
   const lines = pages.flatMap(p => String(p.text).split('\n'));
-  const at = lines.findIndex(l => /\b(?:chemical|ingredient|component|substance)s?(?: name)?\b.*\bCAS\b.*(?:%|weight|conc)/i.test(l) || /\bCAS\b.*(?:%|weight).*\b(?:chemical|ingredient|component|substance)/i.test(l));
+  const at = lines.findIndex(l => /\b(?:chemical|ingredient|component|substance)s?(?: name)?\b.*\bCAS\b.*(?:%|weight|conc)/i.test(l) || /\bCAS\b.*(?:%|weight).*\b(?:chemical|ingredient|component|substance)/i.test(l)
+    || /^\s*%:?\s+CAS[- ]?No\.?:?\s+EC\b/i.test(l)); // "%:  CAS-No.:  EC No.:  REACH Reg." tables that the PDF text places after Section 4
   if (at < 0) return own;
   let end = at + 1;
   while (end < lines.length && end < at + 60 && !/^\W{0,4}(?:SECTION|\d{1,2}\s*[.:)-]\s*[A-Z][A-Za-z ,/&-]{4,})/i.test(lines[end].trim())) end++;
@@ -303,7 +304,7 @@ export function components(text) {
   if (vertical) return vertical;
   // "Ingredient name | % | CAS" tables put the percentage between the name and the CAS number.
   const percentMiddle = lines.some(l => /\b(?:ingredient|component|chemical)(?: name)?\s+%\s+(?:identifiers|CAS)\b/i.test(l));
-  const percentFirst = lines.some(l => PERCENT_FIRST.test(l));
+  const percentFirst = lines.some(l => PERCENT_FIRST.test(l) || /^\s*%:?\s+CAS[- ]?No/i.test(l));
   const percentColumn = lines.some(l => /\b(?:CAS(?:[ -]*(?:No\.?|number|#))?|product identifier)\s+(?:%|wt\.? ?%|weight ?%)/i.test(l));
   for (let i = 0; i < lines.length; i++) {
     const cm = lines[i].match(/\b(\d{2,7}-\d{2}-\d)\b/);
@@ -317,7 +318,7 @@ export function components(text) {
     if (!name || /^(?:cas|components?|ingredients?|chemical name)/i.test(name)) name = i > 0 && !/\d{2,7}-\d{2}-\d/.test(lines[i - 1]) && !/^(?:cas|components?|chemical|hazardous|ingredient|name)/i.test(lines[i - 1]) ? lines[i - 1] : '';
     // "5-<10  111-46-6 ...": a percentage with a sign or range and nothing else before the CAS number.
     const before = clean(lines[i].slice(0, cm.index));
-    if (!lead && !middle && PCT_LINE.test(before) && PCT_SHAPE(before)) {
+    if (!lead && !middle && PCT_LINE.test(before) && (PCT_SHAPE(before) || percentFirst)) {
       rows.some(r => r.cas === cm[1]) || rows.push({name: '(name not on same line)', cas: cm[1], conc: clean(before).replace(/,/g, '.').replace(/\s*%?$/, '%')});
       continue;
     }
@@ -673,6 +674,10 @@ export function readSds(pages0, opts = {}) {
     hazards, questions,
     casSection3: comps.map(c => c.cas),
     section3Codes: rowCodes(s3), // H-codes printed on each ingredient's own row, by CAS number
+    // The ingredient section says outright that the product has no hazardous ingredient ("does not contain hazardous chemicals at or above a
+    // reportable level", "Contains no hazardous ingredients") and names no CAS number or withheld ingredient.
+    section3Empty: !!S[3] && !sparse && !garbled && !/\b\d{2,7}-\d{2}-\d\b/.test(dashCas(s3)) && !/trade secret|proprietary|confidential|withheld|not disclosed/i.test(s3)
+      && /\b(?:does not contain (?:any )?(?:hazardous|reportable)|contains no hazardous|no hazardous (?:ingredients|components|substances))\b/i.test(S[3].text),
     casSection3Text: [...new Set(dashCas(s3).match(/\b\d{2,7}-\d{2}-\d\b/g) || [])].filter(validCas), // every CAS printed in the ingredient section, read into a row or not
     productOral: productOral(S[11]?.text),
     oralLow: lowestOral(S[11]?.text),

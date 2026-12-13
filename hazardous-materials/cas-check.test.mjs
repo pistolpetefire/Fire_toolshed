@@ -49,6 +49,12 @@ assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 needs the ingredient
 p = outside({section3Cas: ['64-17-5', '1310-73-2']});
 checkCas(p, table);
 assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 does not apply when the CAS is printed in Section 3');
+p = outside({components: '', section3Cas: [], section3Empty: true});
+checkCas(p, table);
+assert.ok(!p.hazards.some(h => h.type === 'Corrosive'), 'R11 applies when Section 3 says the product has no hazardous ingredients');
+p = outside({components: '', section3Cas: []});
+checkCas(p, table);
+assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'an empty ingredient list without that statement proves nothing');
 p = outside({questions: ['SDS Section 2 (Hazard identification) heading was not found. Enter the hazards by hand or check the document.']});
 checkCas(p, table);
 assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 needs a clean hazard-section read');
