@@ -261,7 +261,12 @@ function loneOral(text) {
 }
 
 // European registry numbers (EC, Index, REACH) sit beside the CAS number and look like ranges, so they are removed first.
-const REGISTRY = /\b(?:\d{3}-\d{3}-\d{2}-[\dX]|01-\d{10}-\d{2}(?:-[\dX]{4})?|[2-9]\d{2}-\d{3}-\d)(?![\w-])/gi;
+const REGISTRY = /\b(?:\d{3}-\d{3}-\d{2}-[\dX]|01-\d{10}-\d{2}(?:-[\dX]{4})?|01-\d{10}-?(?=\s|$)|[2-9]\d{2}-\d{3}-\d)(?![\w-])/gi; // a REACH number can wrap onto the next line
+// A line that is only a percentage ("5-10%", "<2", "20-<30"): some tables print it under the name and classification lines.
+const PCT_LINE = /^((?:[<>]=?|[≤≥~])?\s*\d+(?:[.,]\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:[.,]\d+)?\s*%?)?)\s*(?:%|wt\.?\s*%?|w\/w)?$/i;
+const PCT_SHAPE = s => /[%<>≤≥~]|\d\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d/.test(s); // a %, a sign or a range: not a lone category or row number
+// GHS classification text beside the CAS number ("Skin Corr. 1A (H314)"): its category numbers are not percentages.
+const GHS_CLASS = /\b(?:Met\.?\s*Corr|Skin\s*(?:Corr|Irrit|Sens)\w*|Eye\s*(?:Dam|Irrit)\w*|Acute\s*Tox\w*|Flam\.?\s*\w+|Aquatic\s*\w+|STOT\s*(?:SE|RE)|Carc|Repr|Resp\.?\s*Sens|Asp\.?\s*Tox|Ox\.?\s*\w+|Muta|Press\.?\s*Gas|Self-\w+|Water-react|Org\.?\s*Perox)\.?\s*\d[A-C]?\b|\(?H\d{3}\)?/gi;
 // Some tables print the percentage ahead of the name. Used only when the column headings put it there.
 const PERCENT_FIRST = /(?:%|\bpercent|\bweight\b|\bwt\b|\bconcentration)[^\n]*?\b(?:ingredients?|components?|chemical name)\b[^\n]*?\bCAS\b/i;
 const LEADING = /^((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?\s*%?)?)\s+(?=[A-Za-z(])/;
@@ -299,7 +304,7 @@ export function components(text) {
   // "Ingredient name | % | CAS" tables put the percentage between the name and the CAS number.
   const percentMiddle = lines.some(l => /\b(?:ingredient|component|chemical)(?: name)?\s+%\s+(?:identifiers|CAS)\b/i.test(l));
   const percentFirst = lines.some(l => PERCENT_FIRST.test(l));
-  const percentColumn = lines.some(l => /\b(?:CAS(?:[ -]*(?:No\.?|number))?|product identifier)\s+(?:%|wt\.? ?%|weight ?%)/i.test(l));
+  const percentColumn = lines.some(l => /\b(?:CAS(?:[ -]*(?:No\.?|number|#))?|product identifier)\s+(?:%|wt\.? ?%|weight ?%)/i.test(l));
   for (let i = 0; i < lines.length; i++) {
     const cm = lines[i].match(/\b(\d{2,7}-\d{2}-\d)\b/);
     if (!cm || !validCas(cm[1])) continue;
@@ -310,7 +315,33 @@ export function components(text) {
     if (middle) name = name.slice(0, middle.index).trim();
     name = name.replace(/\(\s*(?:CAS)?[\s-]*(?:No|number|#)?\.?\s*\)\s*$/i, '').trim();
     if (!name || /^(?:cas|components?|ingredients?|chemical name)/i.test(name)) name = i > 0 && !/\d{2,7}-\d{2}-\d/.test(lines[i - 1]) && !/^(?:cas|components?|chemical|hazardous|ingredient|name)/i.test(lines[i - 1]) ? lines[i - 1] : '';
-    const after = lines[i].slice(cm.index + cm[1].length) + ' ' + (lines[i + 1] && !/\d{2,7}-\d{2}-\d/.test(lines[i + 1]) && /^[<>≤≥~]?\s*\d/.test(lines[i + 1]) ? lines[i + 1] : '');
+    // "5-<10  111-46-6 ...": a percentage with a sign or range and nothing else before the CAS number.
+    const before = clean(lines[i].slice(0, cm.index));
+    if (!lead && !middle && PCT_LINE.test(before) && PCT_SHAPE(before)) {
+      rows.some(r => r.cas === cm[1]) || rows.push({name: '(name not on same line)', cas: cm[1], conc: clean(before).replace(/,/g, '.').replace(/\s*%?$/, '%')});
+      continue;
+    }
+    // "124-07-2 octanoic acid" then classification lines, then "5-10%": the CAS number starts the line and its percentage
+    // is at the end of the line or on a line of its own below. Numbers inside the name ("2-aminoethanol") are not read.
+    if (!before && /[A-Za-z]/.test((lines[i].slice(cm.index + cm[1].length).trim().split(/\s+/)[0] || ''))) {
+      const rest = clean(lines[i].slice(cm.index + cm[1].length));
+      const end = rest.match(/\s((?:[<>]=?|[≤≥~])?\s*\d+(?:[.,]\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:[.,]\d+)?\s*%?)?)\s*$/);
+      let pct = end && PCT_SHAPE(end[1]) ? end[1] : '';
+      for (let j = i + 1; !pct && j < lines.length && j <= i + 4 && !/\d{2,7}-\d{2}-\d/.test(lines[j]); j++) {
+        const m = lines[j].match(PCT_LINE);
+        if (m && PCT_SHAPE(m[1])) pct = m[1];
+      }
+      if (pct) {
+        const nm = clean(end && pct === end[1] ? rest.slice(0, end.index) : rest);
+        rows.some(r => r.cas === cm[1]) || rows.push({name: nm || '(name not on same line)', cas: cm[1], conc: clean(pct).replace(/(\d),(\d)/g, '$1.$2').replace(/\s*%?$/, '%')});
+        continue;
+      }
+    }
+    const nextPct = j => lines[j] && !/\d{2,7}-\d{2}-\d/.test(lines[j]) && /^[<>≤≥~]?\s*\d/.test(lines[j]) ? lines[j] : '';
+    const own = lines[i].slice(cm.index + cm[1].length), unclassed = own.replace(GHS_CLASS, ' ');
+    // Classification text after the CAS number: its percentage, if any, is on a later line of its own.
+    const below = unclassed !== own && !/\d/.test(unclassed) ? [1, 2, 3].map(k => (lines[i + k] || '').match(PCT_LINE)).find((m, k) => m && PCT_SHAPE(m[1]) && ![1, 2, 3].slice(0, k + 1).some(q => /\d{2,7}-\d{2}-\d/.test(lines[i + q] || ''))) : null;
+    const after = below ? ' ' + below[1] : unclassed + ' ' + nextPct(i + 1);
     const dotted = after.replace(/(\d),(\d{1,4})(?!\d)/g, '$1.$2'); // European decimal comma
     const cc = dotted.match(/((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?\s*(?:(?:-|to|–)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?\s*%?)\s*(?:w\/w|wt\.?\s*%?|weight|by weight|%weight)?/i);
     // A lone number with no %, < or range may be a category or column number, so it is left without a % sign.

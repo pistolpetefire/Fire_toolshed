@@ -306,3 +306,17 @@ test('H-code shorthand and per-row codes in Section 3', async () => {
   assert.deepEqual(r.section3Codes['96-29-7'], ['H302', 'H312', 'H331']);
   assert.ok(r.questions.some(q => /H331/.test(q)), 'a shorthand code is not missed');
 });
+
+test('Section 3 rows: percentages beside names, categories and registry numbers', () => {
+  const one = t => components(t).map(c => c.name + ' | ' + c.conc);
+  assert.deepEqual(one('CAS #   Hazardous Components (Chemical Name)   Concentration\n84852-15-3   Phenol, 4-nonyl-, branched   1.0 – 5.0%\n110-43-0   2-Heptanone   1.0 – 5.0%'),
+    ['Phenol, 4-nonyl-, branched | 1.0 – 5.0%', '2-Heptanone | 1.0 – 5.0%'], 'a digit inside the name is not the percentage');
+  assert.deepEqual(one("CAS number   % Chemical name\n111-46-6 Ethanol, 2,2'-oxybis-   5 - 10\n105-59-9 Ethanol, 2,2'-(methylimino)bis-   1 - 5"),
+    ["Ethanol, 2,2'-oxybis- | 5 - 10%", "Ethanol, 2,2'-(methylimino)bis- | 1 - 5%"]);
+  assert.deepEqual(one('- Dangerous components:\n124-07-2 octanoic acid\nSkin Corrosion 1C, H314\n5-10%\n141-43-5 2-aminoethanol\nSkin Corrosion 1B, H314; Acute Toxicity - Oral 4, H302;\n1-5%'),
+    ['octanoic acid | 5-10%', '2-aminoethanol | 1-5%'], 'the percentage line under the classification belongs to the CAS above it');
+  assert.deepEqual(one('Chemical Name   CAS#   EINECS#   CLP Annex VI Classification   %\nSodium Hydroxide   1310-73-2   215-185-5   Met. Corr. 1 (H290), Skin Corr. 1A\n(H314), Eye Dam. 1 (H318)\n<2\nSee Section 16'),
+    ['Sodium Hydroxide | <2%'], 'a hazard category number is not a percentage');
+  assert.deepEqual(components('%:   CAS-No.:   EC No.:   REACH Reg.\n5-<10   111-46-6   203-872-2   01-2119457857-\n21-xxxx').map(c => c.conc), ['5-<10%'], 'a wrapped REACH number is not a percentage');
+  assert.equal(components('Ingredients   CAS#   Wt %   TLV\nThymol   89-83-8   0.23   N/A')[0].conc, '0.23%', 'a "CAS#  Wt %" heading marks the percentage column');
+});
