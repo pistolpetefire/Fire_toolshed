@@ -275,3 +275,16 @@ test('percentages: CAS-first rows with a trailing percentage, bare numbers that 
   const sheet = readSds(pg(`SECTION 2: HAZARDS IDENTIFICATION\nNot classified as hazardous\nSECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS\nIngredients are listed per 29CFR 1910.1200.\nSECTION 4: FIRST AID MEASURES\nRinse.\nChemical Name   Synonyms   Trade Secret   CAS-No   Weight %\nEthanol   -   No   64-17-5   1 - 5\nSECTION 5: FIRE-FIGHTING MEASURES\nWater spray.`));
   assert.match(sheet.components, /64-17-5\) 1 - 5%/);
 });
+test('not-classified wordings, old wording, OCR heading', async () => { // "not classified" in other words, old risk-phrase wording, OCR'd headings
+  const {readSds} = await import('./sds-reader.mjs');
+  const sheet = s2 => readSds([{number: 1, text: 'SECTION 1: IDENTIFICATION\nProduct X\nSECTION 2: HAZARDS IDENTIFICATION\n' + s2 + '\nSECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS\nWater 7732-18-5 100%\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Liquid\nSECTION 4: FIRST AID MEASURES\n' + 'Rinse with plenty of water and get medical advice if you feel unwell. '.repeat(6) + '\n'}]);
+  const none = r => r.hazards.length === 1 && r.hazards[0].type === 'No applicable code hazard identified' && !r.questions.length;
+  if (!none(sheet('Classification   Not Applicable\nSignal word   Not Applicable'))) throw Error('Classification: Not applicable');
+  if (!none(sheet('Hazard statement(s)\nNot Applicable'))) throw Error('hazard statements on the next line');
+  if (!none(sheet('No need for classification according to GHS for this product.'))) throw Error('no need for classification');
+  if (none(sheet('Classification of the substance or mixture'))) throw Error('silence is not a finding');
+  const old = readSds([{number: 1, text: 'SECTION 1 -- IDENTIFICATION\nProduct Y\nSECTION 3 -- HAZARDS IDENTIFICATION\nToxic by inhalation. Harmful if swallowed.\nSECTION 4 -- FIRST AID MEASURES\n' + 'Move to fresh air and get medical advice if you feel unwell. '.repeat(6) + '\n'}]);
+  if (!old.hazards.some(h => h.type === 'Toxic')) throw Error('old wording: toxic by inhalation');
+  const ocr = readSds([{number: 1, text: '1. Identification\nProduct Z\n2. Eazard(s) identification\nFlammable aerosols Category 1\n3. Composition/information on ingredients\n' + 'Propane 74-98-6 10-30%. Get medical advice if you feel unwell after use. '.repeat(6) + '\n'}]);
+  if (!ocr.hazards.some(h => /aerosol/i.test(h.type))) throw Error('OCR heading Eazard(s)');
+});

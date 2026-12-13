@@ -16,7 +16,7 @@ const clean = s => String(s ?? '').replace(/[\u00ba\u02da\u2070]/g, '\u00b0').re
 // Titles are tested on a collapsed form (no spaces or hyphens, lower case) because PDF text often breaks words ("IDENTIFI CATION").
 const TITLES = {
   1: /^(?:identification|productidentif|productandcompany|chemicalproduct|companyandproduct|substance\/mixture)/,
-  2: /^(?:hazards?(?:\(s\))?(?:identif|indentif|identific)|hazards?information|identificationof(?:the)?hazards?|hazards?(?:summary|overview|classification))/,
+  2: /^(?:[he]azards?(?:\(s\))?(?:identif|indentif|identific)|hazards?information|identificationof(?:the)?hazards?|hazards?(?:summary|overview|classification))/,
   3: /^(?:composition|informationoningredients|informationonin|ingredients|hazardous(?:ingredients|components|composition))/,
   4: /^firstaid/, 5: /^firefighting/, 6: /^accidental(?:release|spill)|^releasemeasures/,
   7: /^handling(?:and|&|,)storage/, 8: /^exposurecontrols|^personalprotect/,
@@ -378,6 +378,10 @@ const RPHRASE = {12: 'H224', 11: 'H225', 10: 'H226', 8: 'H272', 34: 'H314', 35: 
 const NEG = /(?:\bnot\b|\bnon[- ]|\bno\b|\bnor\b|\bwithout\b)[^.\n]{0,25}$/i;
 
 const OLD_PHRASES = [
+  // Pre-GHS risk-phrase wording (R23-R28, R34-R35) printed as words: these are code hazards and stay with the product.
+  [/very toxic (?:by inhalation|if inhaled)/i, 'H330'], [/(?<!very )toxic (?:by inhalation|if inhaled)/i, 'H331'],
+  [/very toxic if swallowed/i, 'H300'], [/(?<!very )toxic if swallowed/i, 'H301'], [/(?<!very )toxic in contact with skin/i, 'H311'],
+  [/\bcauses (?:severe )?burns\b/i, 'H314'],
   [/harmful if inhaled/i, 'H332'], [/(?<!may be )harmful (?:or fatal )?if (?:swallowed|ingested|inhaled or ingested)/i, 'H302'],
   [/may cause (?:an )?allergic (?:skin )?(?:and respiratory )?(?:skin )?reaction/i, 'H317'], [/may cause cancer/i, 'H350'],
   [/(?:causes?|may cause) (?:severe |serious )?(?:eye[^.]{0,40}irritation|irritation (?:of|to) (?:the )?eyes)/i, 'H319'],
@@ -426,8 +430,8 @@ export function readSds(pages0, opts = {}) {
   let oldHazards = false, oldWhere = '';
   if (!S[2]) {
     const all = pages.map(p => p.text).join('\n');
-    const head = /^\W*(?:SECTION\s*)?(?:3|III)\s*[.:)\-–—]*\s*HAZARDS?\s+IDENTIFICATION[^\n]*/im;
-    const m = all.match(new RegExp(head.source + '\\n([\\s\\S]*?)(?=^\\W*(?:SECTION\\s*)?(?:4|IV)\\s*[.:)\\-–—]?\\s*FIRST)', 'im'));
+    const head = /^\W*(?:SECTION\s*)?(?:3|III)\s*[.:)\-–—]*\s*HAZARDS?\s+IDENTIFI\w*[^\n]*/im; // "Identificaiton" is a common misspelling
+    const m = all.match(new RegExp(head.source + '\\n([\\s\\S]*?)(?=^\\W*(?:SECTION\\s*)?(?:4|IV)\\s*[.:)\\-–—]*\\s*FIRST)', 'im'));
     // Older still: no hazard section at all, only an "Emergency Overview" block ahead of the ingredients.
     const o = m ? null : all.match(/^\W*EMERGENCY\s+OVERVIEW\b[:\s]*([\s\S]{0,2500}?)(?=^\W*SECTION\s*\d)/im);
     const hit = m || o;
@@ -456,8 +460,13 @@ export function readSds(pages0, opts = {}) {
   // Some layouts (two-column Oerlikon sheets) put the classification list ahead of the Section 2 title in the text order.
   if (!found.size && S[2] && S[1] && !garbled && !sparse && !oldHazards) found = gatherHazards(S[1].text + '\n' + s2);
   const codes = [...found.keys()];
-  const notHazard = (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
-    : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non[- ]?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i).test(s2);
+  // Wordings that say the same thing as "not classified", including a label whose answer is printed on the next line.
+  const NOT_CLASSIFIED_MORE = /classification\s*:?\s*not applicable\b|no need for classification|does not require a hazard warning label|hazard statements?(?:\(s\))?\s*:?\s*\n\s*(?:none|not applicable)\b/i;
+  // Two-column layouts can print the Section 2 answer ahead of its heading, in the Section 1 text (as for hazard codes, below).
+  // Transport, regulatory and NFPA lines are left out: "not classified for transport" says nothing about the hazards.
+  const s2wide = !oldHazards && S[1] ? S[1].text.split('\n').filter(l => !/transport|shipping|\bDOT\b|IATA|IMDG|\bADR\b|TDG|regulat|NFPA|HMIS|WHMIS/i.test(l)).join('\n') + '\n' + s2 : s2;
+  const notHazard = NOT_CLASSIFIED_MORE.test(s2) || (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
+    : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non[- ]?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i).test(s2wide);
   const fp = flashPoint(s9), bp = boilingPointF(s9);
   // IFC 202 puts Class IIIB at 200 °F (93 °C), so "greater than 93 °C" is Class IIIB.
   if (fp && fp.op === '>' && fp.f >= 199.4 && fp.f < 200) fp.f = 200;
@@ -555,7 +564,7 @@ export function readSds(pages0, opts = {}) {
 
   // "No hazard" is concluded only when Section 2 says so. Silence is a question, never a conclusion.
   if (!hazards.length && !sparse && !garbled && S[2]) {
-    const sentence = s2.split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non[- ]?hazardous|no hazards?\b|not a hazard|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i.test(l));
+    const sentence = (s2wide === s2 ? s2 : s2wide).split('\n').map(clean).find(l => /not expected to be a health hazard|no risk exists to the health|not (?:classified|a hazardous|considered|hazardous|a dangerous)|non[- ]?hazardous|no hazards?\b|not a hazard|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i.test(l)) || clean((s2.match(NOT_CLASSIFIED_MORE) || [''])[0].replace(/\n/g, ' '));
     if (notHazard && !codes.length && sentence) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', where(2) + ': ' + sentence, 'Section 2 states the product is not classified as hazardous.');
     else if (codes.length && codes.every(c => NOT_LISTED.test(c))) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', evidence(codes), 'The statements read (' + codes.join(', ') + ') are not corrosive, toxic or highly toxic (IBC Table 307.1(2)) and are not a physical hazard.');
     else if (!codes.length) questions.push('No hazard statement, GHS class or hazard wording could be read from Section 2, and it does not say "not hazardous". Check the SDS by hand.');
