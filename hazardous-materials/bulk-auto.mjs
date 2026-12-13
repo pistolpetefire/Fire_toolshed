@@ -5,7 +5,7 @@ import {readSds} from './sds-reader.mjs?v=20261213l';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {checkCas} from './cas-check.mjs?v=20261213l';
 import {settleOral} from './oral.mjs?v=20261213l';
-import {applyAutoRules} from './auto-rules.mjs?v=20261211e';
+import {applyAutoRules} from './auto-rules.mjs?v=20261213m';
 
 const copy = x => structuredClone(x);
 
@@ -24,10 +24,13 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 29;
+const RULES = 30;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
+// Rule R20 (owner decision): a result imported from an earlier AI batch (its evidence names the SDS file id) and not yet decided by a person is read
+// again by the fixed rules too, so its stale AI notes do not hold it. Hazards a person entered ("Added by ... after checking the SDS") are never replaced.
+const aiImported = h => /^SDS-[0-9a-f]{8}-[0-9a-f-]{27}\b/i.test(String(h.sdsEvidence || '')) && !/Reviewer determination|Added by .* after checking/i.test(String(h.rationale || '') + ' ' + h.sdsEvidence);
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
-  && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale));
+  && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale) || aiImported(h));
 
 /** Read every material that has readable text and no hazard record yet. */
 export async function autoRead(w, getPages, table, ld50) {
