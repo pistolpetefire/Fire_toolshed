@@ -248,6 +248,9 @@ console.log('cas-check tests passed');
   if (p.questions.some(x => x.startsWith('Ingredient'))) throw Error('row codes at 1% settle H302 and H331 in a liquid');
   p = {...base, hazards: [{type: 'Flammable aerosol', classification: 'Level 3'}], questions: [q]};
   checkCas(p, table);
-  if (!p.questions.some(x => x.startsWith('Ingredient'))) throw Error('an aerosol keeps its inhalation hit (no mist default)');
+  if (p.questions.some(x => x.startsWith('Ingredient'))) throw Error('rule R17: an aerosol spray takes the mist limits');
+  p = {...base, physicalState: 'Gas', hazards: [{type: 'Compressed gas', classification: 'Liquefied'}], questions: [q]};
+  checkCas(p, table);
+  if (!p.questions.some(x => x.startsWith('Ingredient'))) throw Error('a gas product keeps its inhalation hit');
   console.log('ok row codes and aerosols');
 }

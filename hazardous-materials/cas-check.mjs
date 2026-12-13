@@ -16,7 +16,7 @@ export const DILUTE = [
   {limits: {H300: 0.1, H301: 10, H302: 60}, why: 'too dilute to make the product toxic by swallowing'},
   {limits: {H310: 0.5, H311: 20}, why: 'too dilute to make the product toxic by skin contact'},
   {limits: {H314: 5}, why: 'below the corrosive mixture limit, so the product is not corrosive (rule R10: 5% in total, 1% at pH 2 or less or 11.5 or more)'},
-  {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation', notGas: true},
+  {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation (a mist; rule R17 for aerosol sprays)', notGas: true},
 ];
 
 // Rule R10: OSHA 1910.1200 Appendix A.2, Table A.2.3. A mixture is skin corrosion Category 1 when its Category 1 ingredients add up to 5% or more;
@@ -89,8 +89,11 @@ export function partConc(part) {
   return upperPercent(v) || /^(?:>=?|≥)\s*\d/.test(v) ? v : after; // an open-ended ">75%" is kept for the alloy rules; it never clears a hit on its own
 }
 
-/** A gas or aerosol product, by its state or by the hazards the SDS gives it (a spray can's Section 9 often says "liquid"). Inhalation defaults assume a mist and are not used for these. */
-const gasOrAerosol = p => /^(gas|aerosol)$/i.test(String(p.physicalState || '').trim()) || p.hazards.some(h => !h.fromCasTable && /aerosol|^(?:flammable |compressed |oxidizing )?gas$/i.test(h.type));
+/** A gas product: its state, or a gas hazard on a product that is not an aerosol. The inhalation defaults assume a mist, so they are never used for gases.
+ *  Rule R17 (owner decision): an aerosol spray can releases its liquid as a mist, so its liquid ingredients take the mist limits like any liquid product.
+ *  An aerosol is recognised by its state or by the SDS aerosol hazard (a spray can's Section 9 often says "liquid"). */
+const isAerosol = p => /aerosol/i.test(String(p.physicalState || '')) || p.hazards.some(h => !h.fromCasTable && /aerosol/i.test(h.type));
+const gasOrAerosol = p => /^gas$/i.test(String(p.physicalState || '').trim()) || (!isAerosol(p) && p.hazards.some(h => !h.fromCasTable && /^(?:flammable |compressed |oxidizing )?gas$/i.test(h.type)));
 
 /** Removes codes from the hits when the ingredients together are too dilute to matter. Returns what was removed. */
 function clearDilute(rows, p) {
