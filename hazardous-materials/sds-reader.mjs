@@ -49,8 +49,9 @@ function ingredientText(S, pages) {
 function propertyText(S, all) {
   const own = S[9]?.text ?? '';
   if (!S[9]) return all && STRONG_LABEL.test(all) ? all : own; // no Section 9 heading at all: the labeled lines are read from wherever they sit
-  if (PROPERTY_LABEL.test(own)) return own;
   const after = [10, 11, 12, 13].map(n => S[n]?.text ?? '').join('\n');
+  // The properties table can continue after the next heading: a flash point found there, and not in Section 9, is read.
+  if (PROPERTY_LABEL.test(own)) return !/flash\s*-?\s*point/i.test(own) && /^\W{0,3}flash\s*-?\s*point\b[^\n]*\d\s*°\s*[CF]\b/im.test(after) ? own + '\n' + after : own;
   return STRONG_LABEL.test(after) ? own + '\n' + after : own;
 }
 
@@ -155,10 +156,15 @@ export function flashPoint(text) {
   if (labelled) return {f: labelled.f, op: '', text: labelled.text};
   for (let i = 0; i < lines.length; i++) {
     if (!/flash\s*-?\s*point/i.test(lines[i])) continue;
-    const chunk = lines[i] + ' ' + (lines[i + 1] || '');
+    const chunk = lines[i] + ' ' + (lines[i + 1] || '') + (/^(?:closed|open)\s*cup\s*:/i.test(lines[i + 2] || '') ? ' ' + lines[i + 2] : '');
     const body = chunk.replace(/.*?flash\s*-?\s*point/i, '');
+    // Two-column tables can print another row's "Not available." between the label and the value: "Flash point Not available. Closed cup: 18.89°C (66°F)".
+    const cup = body.match(/^\s*not (?:available|applicable)\.?\s*(?:closed|open)\s*cup\s*:\s*(-?\d+(?:\.\d+)?)\s*°\s*([CF])\b/i);
+    if (cup) return {f: /f/i.test(cup[2]) ? num(cup[1]) : toF(num(cup[1]), 'C'), op: '', text: clean(lines[i])};
     if (/^[\s:()a-z\-,\/.]*?(?:not applicable|n\/?a\b|none|no data|not available|not determined|not flammable|does not flash)/i.test(body.replace(/\(.*?\)/g, ' ')) && !/\d/.test(body.slice(0, 25))) return {f: null, text: clean(lines[i]), none: true};
-    const fm = body.match(/(-?\d+(?:\.\d+)?)\s*\u00b0?\s*F\b/i), cm = body.match(/(-?\d+(?:\.\d+)?)\s*\u00b0?\s*C\b/i);
+    // A range ("375-410 °F") is read from its lower end, the stricter value; the hyphen is not a minus sign.
+    const unit = u => body.match(new RegExp('(?<![\\d.])(-?\\d+(?:\\.\\d+)?)(?:\\s*(?:-|–|to)\\s*\\d+(?:\\.\\d+)?)?\\s*\u00b0?\\s*' + u + '\\b', 'i'));
+    const fm = unit('F'), cm = unit('C');
     if (fm || cm) {
       const f = fm ? num(fm[1]) : toF(num(cm[1]), 'C');
       const op = /[>\u2265]|greater than|minimum|\bmin\b/i.test(body) ? '>' : /[<\u2264]|less than/i.test(body) ? '<' : '';
@@ -521,11 +527,12 @@ export function readSds(pages0, opts = {}) {
   const s2wide = !oldHazards && S[1] ? S[1].text.split('\n').filter(l => !/transport|shipping|\bDOT\b|IATA|IMDG|\bADR\b|TDG|regulat|NFPA|HMIS|WHMIS/i.test(l)).join('\n') + '\n' + s2 : s2;
   const notHazard = NOT_CLASSIFIED_MORE.test(s2) || (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
     : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non[- ]?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i).test(s2wide);
-  const fp = flashPoint(s9), bp = boilingPointF(s9);
+  // Older forms print the flash point in Section 5 ("Flash Pt: 1.00 F  Method Used: Setaflash Closed Cup").
+  const fp = flashPoint(s9) || flashPoint((S[5]?.text ?? '').replace(/\bflash\s*pt\b\.?/gi, 'Flash point')), bp = boilingPointF(s9);
   // IFC 202 puts Class IIIB at 200 °F (93 °C), so "greater than 93 °C" is Class IIIB.
   if (fp && fp.op === '>' && fp.f >= 199.4 && fp.f < 200) fp.f = 200;
   const state = physicalStateOf(s9) || physicalStateOf(s2) || '';
-  const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[23]$/.test(c));
+  const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[239]$/.test(c)); // H229 (pressurized container) is an aerosol statement too
   const isLiquid = !isAerosol && (/liquid/i.test(state) || (!state && codes.some(c => /^H22[4-7]$/.test(c))));
   const hazards = [];
   const via = {code: 'hazard statement', class: 'GHS class table', phrase: 'standard hazard wording', 'r-phrase': 'pre-GHS R-phrase'};

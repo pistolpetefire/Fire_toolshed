@@ -327,3 +327,13 @@ test('a "%:  CAS-No.:  EC No.:" table printed after Section 4 is read as the ing
     '\nOSHA 2012:\n%:   CAS-No.:   EC No.:   REACH Reg.\nNo:\nChemical name:   Hazard classification:   Notes:\n<25   25322-68-3   500-038-2   -   Polyethylene glycol   -\n<0.0015   55965-84-9   611-341-5   -   A mixture of isothiazolinones\n100   1761-71-3   217-168-8   -   Amine   -\nSECTION 5: FIREFIGHTING MEASURES\n' + body}]);
   assert.equal(r.components, '(name not on same line) (CAS 25322-68-3) <25%; (name not on same line) (CAS 55965-84-9) <0.0015%; (name not on same line) (CAS 1761-71-3) 100%');
 });
+
+test('flash point layouts: ranges, split columns, Section 5 on older forms', () => {
+  assert.equal(flashPoint('FLASH POINT:   375-410 ° F   LOWER EXPLOSIVE LIMIT: Not determined.').f, 375, 'a range is read from its lower end, not as a negative number');
+  assert.equal(flashPoint('Octanol/H2O Coeff.:   ND   Flash Point:   14-23°F (-10 to -5°C)').f, 14);
+  assert.equal(Math.round(flashPoint('Auto-ignition temperature\nFlash point\nNot available.\nClosed cup: 18.89°C (66°F)\nNot applicable.').f), 66, 'another row\'s "Not available." sits between the label and the value');
+  assert.equal(flashPoint('Flash point Not available. Boiling point 100 °C').none, true);
+  const body = 'Keep away from heat, sparks and open flames. Use only with adequate ventilation and wear gloves. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 2: HAZARDS IDENTIFICATION\nFlammable liquid Category 2 H225\nSECTION 3: COMPOSITION\nAcetone 67-64-1 60-80%\nSECTION 5: FIRE FIGHTING MEASURES\nFlash Pt:   1.00 F   Method Used:   Setaflash Closed Cup\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nAppearance: clear liquid\n' + body}]);
+  assert.equal(r.flashPointF, 1, 'an older form prints the flash point in Section 5');
+});
