@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # one test compares results against an older commit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing calculation and app tests
+        run: node --test $(git ls-files '*.test.mjs' | grep -v '^study-buddy/\|^rset-tool/')
+      - name: Install Playwright
+        working-directory: tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Browser checks
+        working-directory: tests/browser
+        run: npx playwright test

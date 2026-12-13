@@ -26,7 +26,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The site is published only if every test passes.
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -80,6 +85,9 @@ jobs:
             --exclude='study-buddy/' \
             --exclude='rset-tool/' \
             --exclude='validation/' \
+            --exclude='tests/' \
+            --exclude='CLAUDE.md' \
+            --exclude='AGENTS.md' \
             --exclude='dist/' \
             --exclude='scripts/' \
             --exclude='src/' \
