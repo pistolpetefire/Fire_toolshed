@@ -597,6 +597,7 @@ export function readSds(pages0, opts = {}) {
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
     casSection3: comps.map(c => c.cas),
+    casSection3Text: [...new Set(dashCas(s3).match(/\b\d{2,7}-\d{2}-\d\b/g) || [])].filter(validCas), // every CAS printed in the ingredient section, read into a row or not
     productOral: productOral(S[11]?.text),
     oralLow: lowestOral(S[11]?.text),
     secretIngredient: s3.split('\n').some(l => /trade secret|proprietary|confidential/i.test(l) && !/\d{2,7}-\d\d-\d|percentage|concentration|exact|withheld|has been/i.test(l)),

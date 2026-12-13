@@ -26,6 +26,32 @@ assert.equal(partConc('Resin (CAS 25068-38-6) 700'), '700', 'a bare number stays
 p = mat('2-Butoxyethanol ≤5 (CAS 111-76-2)', [none]);
 checkCas(p, table);
 assert.ok(!p.questions.length && p.casCleared.some(x => /too dilute/.test(x)), 'percentage before the CAS number is read');
+// Rule R10: corrosive ingredients count at 5% in total, or 1% at extreme pH.
+const sds = {type: 'Flammable liquid', classification: 'Class IC', codeReference: 'IFC'};
+p = mat('Acetic acid (CAS 64-19-7) 1 - < 5%', [none]);
+checkCas(p, table);
+assert.ok(!p.hazards.some(h => h.type === 'Corrosive'), 'R10: under 5% is not corrosive');
+p = {...mat('Acetic acid (CAS 64-19-7) 1 - < 5%', [none]), ph: '2'};
+checkCas(p, table);
+assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R10: pH 2 keeps the 1% limit');
+p = mat('Acetic acid (CAS 64-19-7) 1 - 5%', [none]);
+checkCas(p, table);
+assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R10: a range that reaches 5% stays');
+// Rule R11: a toxic or corrosive CAS printed outside Section 3 is under 1%.
+const outside = extra => ({...mat('Ethanol (CAS 64-17-5) 5-10%', [sds]), cas: '64-17-5; 1310-73-2; 50-00-0', section3Cas: ['64-17-5'], ...extra});
+p = outside({});
+checkCas(p, table);
+assert.ok(!p.hazards.some(h => h.type === 'Corrosive') && p.casCleared.some(x => /Rule R11/.test(x)), 'R11 clears sodium hydroxide outside Section 3');
+assert.ok(p.hazards.some(h => h.type === 'Highly toxic'), 'R11 keeps highly toxic (formaldehyde H330)');
+p = outside({section3Cas: undefined});
+checkCas(p, table);
+assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 needs the ingredient section read by the app');
+p = outside({section3Cas: ['64-17-5', '1310-73-2']});
+checkCas(p, table);
+assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 does not apply when the CAS is printed in Section 3');
+p = outside({questions: ['SDS Section 2 (Hazard identification) heading was not found. Enter the hazards by hand or check the document.']});
+checkCas(p, table);
+assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 needs a clean hazard-section read');
 console.log('cas-check tests passed');
 
 // Low-concentration swallowing rule: dilute CAS hits default to not toxic.
@@ -45,7 +71,8 @@ console.log('cas-check tests passed');
   eq(run('A (CAS 7732-18-5) < 0.1%'), NONE, 'below the limit clears');
   eq(run('A (CAS 7732-18-5)'), 'Highly toxic', 'no percentage stays');
   eq(run('A (CAS 108-95-2) 3'), 'Corrosive|Toxic', 'number without % stays');
-  eq(run('A (CAS 108-95-2) 1%'), 'Corrosive', 'corrosive is not touched');
+  eq(run('A (CAS 108-95-2) 1%'), NONE, 'corrosive under 5% clears (rule R10)');
+  eq(run('A (CAS 108-95-2) 5%'), 'Corrosive', 'corrosive at 5% stays');
   eq(run('A (CAS 67-56-1) 1%'), NONE, 'dilute skin hit clears');
   eq(run('A (CAS 108-95-2) 15%; B (CAS 69-72-7) 40%').includes('Toxic'), true, 'ingredients add up');
   eq(upperPercent('>= 1 - < 5%'), {value: 5, below: true}, 'range upper');
@@ -162,7 +189,7 @@ console.log('cas-check tests passed');
   ok(!hold('H225 (flammable liquid)', {hazards: corrosive, components: 'Ethanol (CAS 64-17-5) 10%'}), 'mixture flash point trusted');
   ok(hold('H225 (flammable liquid)', {hazards: corrosive, flashPointF: 90, components: ''}), 'low flash point stays');
   ok(hold('H225 (flammable liquid)', {hazards: [], components: ''}), 'no product result stays');
-  ok(hold('H314 (corrosive)', {components: 'Sodium hydroxide (CAS 1310-73-2) 5%'}), 'corrosive over 1% stays');
+  ok(hold('H314 (corrosive)', {components: 'Sodium hydroxide (CAS 1310-73-2) 5%'}), 'corrosive at 5% stays');
 
   const rows = t => components(t).map(c => c.conc).join(' ');
   ok(rows('Nickel 7440-02-0 60\nTungsten 7440-33-7 30\nCobalt 7440-48-4 10') === '60% 30% 10%', 'bare column adding to 100');

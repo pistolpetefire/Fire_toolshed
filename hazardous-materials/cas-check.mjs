@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It adds hazards for a person to decide. It clears one only by a
 // stated rule (the concentration limits below, or Rule R1 where the SDS classifies the whole product); a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261211g';
+import {H, SOFT} from './sds-reader.mjs?v=20261213b';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -10,18 +10,22 @@ const FIRE = /flammable|combustible/i;
 
 // Percentage below which an ingredient cannot make the whole product hazardous. Each group is added up on its own.
 // Toxic uses the OSHA 1910.1200 Appendix A mixture formula against the code limits (oral 500 mg/kg, skin 1000 mg/kg);
-// corrosive uses the same appendix's 1% limit. Inhalation assumes the worst case, a mist, against the 20 mg/L one-hour limit
+// corrosive uses the same appendix's 5% mixture limit (rule R10, Table A.2.3; 1% when the pH is extreme). Inhalation assumes the worst case, a mist, against the 20 mg/L one-hour limit
 // (4-hour point estimates times 4: H330 at 0.005 mg/L, H331 at 0.5). Gas products are not defaulted for inhalation.
 export const DILUTE = [
   {limits: {H300: 0.1, H301: 10, H302: 60}, why: 'too dilute to make the product toxic by swallowing'},
   {limits: {H310: 0.5, H311: 20}, why: 'too dilute to make the product toxic by skin contact'},
-  {limits: {H314: 1}, why: 'under 1%, so the product is not corrosive'},
+  {limits: {H314: 5}, why: 'below the corrosive mixture limit, so the product is not corrosive (rule R10: 5% in total, 1% at pH 2 or less or 11.5 or more)'},
   {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation', notGas: true},
 ];
 
-// Chemicals whose own published limit for burns differs from the general 1% (EU CLP Annex VI).
+// Rule R10: OSHA 1910.1200 Appendix A.2, Table A.2.3. A mixture is skin corrosion Category 1 when its Category 1 ingredients add up to 5% or more;
+// 1% to under 5% makes it an irritant (Category 2), which is not a code hazard. A product whose pH was read at 2 or less, or 11.5 or more, keeps 1%:
+// Appendix A.2.3.3 treats extreme pH as a sign of corrosivity that the additivity rule may miss.
+export const extremePh = p => (String(p.ph || '').match(/\d+(?:\.\d+)?/g) || []).map(Number).filter(n => n <= 14).some(n => n <= 2 || n >= 11.5);
+// Chemicals whose own published limit for burns differs from the general limit (EU CLP Annex VI).
 const CORROSIVE_LIMIT = {'80-15-9': 10}; // cumene hydroperoxide: skin corrosion at 10% or more
-const limitFor = (limits, cas, c) => limits[c] && ((c === 'H314' && CORROSIVE_LIMIT[cas]) || limits[c]);
+const limitFor = (limits, cas, c, p) => limits[c] && ((c === 'H314' && CORROSIVE_LIMIT[cas]) || (c === 'H314' && p && extremePh(p) ? 1 : limits[c]));
 
 // A mixture with 1.0% or less available oxygen (and 1% or less hydrogen peroxide) is not an organic peroxide
 // (OSHA 1910.1200 Appendix B.15). Cumene hydroperoxide (molecular weight 152.2) reaches that at 9.5%.
@@ -87,7 +91,7 @@ function clearDilute(rows, p) {
   for (const {limits, why, notGas} of DILUTE) {
     if (notGas && /^(gas|aerosol)$/i.test(p.physicalState || '')) continue;
     const mine = rows.filter(r => r.fresh.some(c => limits[c]));
-    const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limitFor(limits, r.cas, c)))}));
+    const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limitFor(limits, r.cas, c, p)))}));
     if (!mine.length || parts.some(x => !x.u)) continue;
     const sum = parts.reduce((n, x) => n + x.u.value / x.limit, 0);
     if (sum > 1 || (sum === 1 && !parts.some(x => x.u.below))) continue;
@@ -163,7 +167,7 @@ function clearFlammable(rows, p) {
 // cleanly and classifies the product, an ingredient's flammable liquid, flammable solid, aerosol, gas or corrosive-to-metals code that the product
 // does not carry is not counted. Never for toxic, corrosive, explosive, water-reactive, pyrophoric, oxidizing or peroxide ingredients (a silent SDS is
 // not a finding there; those keep their own rules), and not where the ingredient is 25% or more, or its percentage was not read.
-const R1_NEVER = /^(Explosive|Toxic|Highly toxic|Corrosive|Water-reactive|Pyrophoric|Self-heating|Organic peroxide|Oxidizer|Oxidizing gas|Cryogenic fluid)$/; // corrosive keeps the 1% rule: a 1-5% corrosive can sit in a product the SDS leaves unclassified only by the 5% GHS cut-off, and an SDS-read cannot show that
+const R1_NEVER = /^(Explosive|Toxic|Highly toxic|Corrosive|Water-reactive|Pyrophoric|Self-heating|Organic peroxide|Oxidizer|Oxidizing gas|Cryogenic fluid)$/; // corrosive keeps its own limit (rule R10, 5%, or 1% at extreme pH)
 function r1Allows(c, pct, p, cas) {
   const e = entry(c);
   if (!e || R1_NEVER.test(e.type) || !cleanRead(p)) return false;
@@ -272,7 +276,7 @@ function clearIngredientHold(p, table) {
     // Add up every ingredient in the same group, as for CAS list hits.
     let sum = 0, below = false;
     for (const i of listed) {
-      const limits = (table.codes[i.cas] || '').split(' ').map(x => limitFor(group.limits, i.cas, x)).filter(Boolean);
+      const limits = (table.codes[i.cas] || '').split(' ').map(x => limitFor(group.limits, i.cas, x, p)).filter(Boolean);
       if (!limits.length) continue;
       if (!i.u) return false;
       sum += i.u.value / Math.min(...limits); below ||= i.u.below;
@@ -282,6 +286,25 @@ function clearIngredientHold(p, table) {
   if (!codes.length || !codes.every(settled)) return [];
   p.questions = p.questions.filter(x => x !== q);
   return ['SDS ingredient codes ' + codes.join(', ') + ': the product result and the ingredient percentages settle them'];
+}
+
+/** Rule R11: OSHA 1910.1200 Appendix D requires Section 3 to list every ingredient classified as a health hazard at or above its cut-off, which is 1% for
+ *  acute toxicity and skin corrosion (Appendix A, A.0.4). On a sheet whose hazard section read cleanly and whose ingredient section was read, a CAS printed
+ *  elsewhere on the sheet (exposure limits, regulatory lists) but not in Section 3 is therefore under 1%. That is below every limit for H314, H301, H302,
+ *  H311 and H331, so those codes are not counted. Highly toxic codes (H300, H310, H330, limits at or under 0.5%) and physical hazards keep their hits. */
+function clearUndisclosed(rows, p) {
+  const s3 = p.section3Cas, listed = casTokens(String(p.components || ''));
+  if (!Array.isArray(s3) || !s3.length || !listed.length || !cleanRead(p)) return [];
+  const gasLike = /^(gas|aerosol)$/i.test(String(p.physicalState || ''));
+  const out = [];
+  for (const r of rows) {
+    if (s3.includes(r.cas) || listed.includes(r.cas)) continue;
+    const gone = r.fresh.filter(c => /^H(314|301|302|311)$/.test(c) || (c === 'H331' && !gasLike));
+    if (!gone.length) continue;
+    out.push('Rule R11, ' + r.name + ' ' + r.cas + ': ' + gone.join(', ') + ' not counted; it is not listed in Section 3, so it is under the 1% disclosure cut-off (OSHA 1910.1200 Appendix D)');
+    r.fresh = r.fresh.filter(c => !gone.includes(c));
+  }
+  return out;
 }
 
 /** Adds database hits to one material (mutates it). Returns true when something now needs a person. */
@@ -306,7 +329,7 @@ export function checkCas(p, table) {
     const name = part.split(' (CAS ')[0] || p.name;
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...held, ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p), ...clearBySdsClass(rows, p)];
+  const cleared = [...held, ...clearUndisclosed(rows, p), ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p), ...clearBySdsClass(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;
