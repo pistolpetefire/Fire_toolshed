@@ -402,7 +402,7 @@
       "<br><strong>UFC mode</strong> " + (snap.ufcMode ? "On" : "Off") +
       "<br><strong>Driver</strong> " + esc(snap.driverType || "—") +
       "<br><strong>Printed</strong> " + esc(when || "—") + "</p></section>" +
-      "<section class=\"banner screen-only\" id=\"printAudit\"><strong>Input check (screen only, does not print).</strong> " +
+      "<section class=\"banner screen-only\" id=\"printAudit\"><strong>Input check before print (screen only, does not print).</strong> " +
       bad.length + " item" + (bad.length === 1 ? "" : "s") + " missing or not yet run. Blank optional fields are marked “Not entered.”" +
       (bad.length ? "<ul>" + bad.map(function (r) { return "<li>" + esc(r.label) + "</li>"; }).join("") + "</ul>" : "<p>Required inputs are filled.</p>") +
       "</section>" +
