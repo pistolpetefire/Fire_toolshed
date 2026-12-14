@@ -14,3 +14,11 @@
 - Printouts and saved reports carry no links or web addresses. Every page loads `shared/print-clean.js`, which handles this; do not remove it.
 
 The deploy workflow runs these tests and publishes the site only if they pass.
+
+## Writing (Humanizer)
+Use `.claude/skills/humanizer/SKILL.md` when writing or editing Tool Shed text people read: screen help, report wording, printouts, guides.
+These limits override the skill:
+- Never reword quoted code or standard text, citations, section numbers, rule results, numbers, units, edition names, warnings or legal conditions.
+- Do not add facts.
+- Client reports must not gain unfinished-sounding wording such as "not checked".
+- Games and Study Buddy are out of scope.
