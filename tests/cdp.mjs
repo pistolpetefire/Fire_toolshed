@@ -52,7 +52,7 @@ export async function withChrome(fn) {
   const proc = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, 'about:blank'], { stdio: 'ignore' })
   try {
     let ok = false
-    for (let i = 0; i < 100 && !ok; i++) { try { await getJson(port, '/json/version'); ok = true } catch { await sleep(200) } }
+    for (let i = 0; i < 300 && !ok; i++) { try { await getJson(port, '/json/version'); ok = true } catch { await sleep(200) } }
     if (!ok) throw new Error('chrome did not start')
     return await fn({
       async page(url, settleMs = 2500) {

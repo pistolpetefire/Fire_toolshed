@@ -52,7 +52,7 @@ test('summary v1.0.0: discharge is the sprinkler capture; governing flow is the 
   assert.match(html, /How we got here/)
   assert.match(html, /helpModal/)
   assert.match(html, /Pump curve vs discharge demand/)
-  assert.match(html, /Demand comparison — greater of, not the sum/)
+  assert.match(html, /Demand comparison: greater of, not the sum/)
   assert.match(html, /95 psi/)
   assert.doesNotMatch(html, /20 psi discharge/)
   assert.match(html, /the sum, [\d,]+ gpm, is not used/)
