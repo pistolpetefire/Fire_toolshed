@@ -324,7 +324,7 @@
 
   function demandRow(name, present, flow, pressureLabel, duration, source) {
     if (!present) {
-      return "<tr class=\"flag\"><td>" + esc(name) + "</td><td colspan=\"4\">Not yet run — no saved capture. Source: " + esc(source) + "</td></tr>";
+      return "<tr class=\"flag\"><td>" + esc(name) + "</td><td colspan=\"4\">Not yet run; no saved capture. Source: " + esc(source) + "</td></tr>";
     }
     return (
       "<tr><td>" + esc(name) + "</td><td>" + esc(flow) + "</td><td>" + esc(pressureLabel) + "</td><td>" + esc(duration) +
@@ -369,7 +369,7 @@
       ? points.map(function (p) {
         return "<tr><td>" + esc(p.name) + "</td><td>" + esc(String(p.flow)) + "</td><td>" + esc(String(p.psi)) + "</td><td>" + esc(p.note) + "</td></tr>";
       }).join("")
-      : "<tr class=\"flag\"><td colspan=\"4\">Not yet run — enter a rated flow and pressure.</td></tr>";
+      : "<tr class=\"flag\"><td colspan=\"4\">Not yet run. Enter a rated flow and pressure.</td></tr>";
     var sprSrc = "Sprinkler System Estimator capture (fireToolshed.sprinklerHandoff.v1)";
     var ffSrc = "Fire Flow Calculator capture (fireToolshed.fireFlowHandoff.v1). 20 psi is the hydrant residual, not pump discharge pressure.";
     var demandTable =
@@ -395,7 +395,7 @@
     return (
       "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Fire Pump Sizer report</title><style>" + CSS + "</style></head><body><main>" +
       logo +
-      "<h1>Fire Pump Sizer — preliminary report</h1>" +
+      "<h1>Fire Pump Sizer: preliminary report</h1>" +
       "<p class=\"meta\">Fire Toolshed · Fire Pump Sizer v" + esc(VERSION) + (when ? " · " + esc(when) : "") +
       " · Code basis: NFPA 20-2022 §6.2" + (snap.ufcMode ? " and UFC 3-600-01" : "") + ". Not a sealed design.</p>" +
       "<section class=\"card\"><h2>Project</h2><p><strong>Project</strong> " + esc(snap.projectName || "—") +

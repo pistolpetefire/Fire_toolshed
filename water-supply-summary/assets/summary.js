@@ -367,7 +367,7 @@
     var max = Math.max(gov.sumGpm || 0, gov.flowGpm || 0, 1);
     var w = 720;
     var h = 220;
-    var body = ['<rect width="100%" height="100%" fill="#fff"/>', '<text x="16" y="22" font-size="14" font-weight="700" fill="#1e3a8a">Demand comparison — greater of, not the sum</text>'];
+    var body = ['<rect width="100%" height="100%" fill="#fff"/>', '<text x="16" y="22" font-size="14" font-weight="700" fill="#1e3a8a">Demand comparison: greater of, not the sum</text>'];
     rows.forEach(function (r, i) {
       var y = 48 + i * 48;
       var bw = Math.max(2, (r.v / max) * 400);
@@ -569,7 +569,7 @@
     return [
       {
         step: "Flow Test Report",
-        basis: flowSaved ? "NFPA 291 (" + ((model.flowHandoff && model.flowHandoff.standard) || "recommended practice") + ")" : "NFPA 291 — not yet run",
+        basis: flowSaved ? "NFPA 291 (" + ((model.flowHandoff && model.flowHandoff.standard) || "recommended practice") + ")" : "NFPA 291, not yet run",
         input: flowSaved ? (flowStatic + " / " + flowResidual + " psi @ " + flowGpm + " gpm" + (model.flowHandoff ? "" : " (saved form, not captured)")) : "No saved test",
         result: model.flowHandoff && model.flowHandoff.fireFlowAt20 ? round0(model.flowHandoff.fireFlowAt20) + " gpm at 20 psi on the test curve" : (flowSaved ? "Saved test has no captured flow-at-20 result" : "Not yet run"),
       },
@@ -706,7 +706,7 @@
     return (
       "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Complete Water Supply Summary</title><style>" + CSS + "</style></head><body>" +
       "<div class=\"toolbar no-print\"><strong>Complete Water Supply Summary</strong><button type=\"button\" id=\"btnPrint\">Print / Save PDF</button><button type=\"button\" id=\"btnHelp\">Help</button><a href=\"../water-supply/\">Water supply hub</a><a href=\"../fire-pump-sizer/\">Fire Pump Sizer report</a></div>" +
-      "<div id=\"helpModal\" class=\"sheet no-print\" hidden><h2 id=\"helpTitle\">Complete Water Supply Summary — Help</h2>" +
+      "<div id=\"helpModal\" class=\"sheet no-print\" hidden><h2 id=\"helpTitle\">Complete Water Supply Summary: Help</h2>" +
       "<p>This page reads saved work already in this browser. It does not send data anywhere. Print / Save PDF prints this page alone, including the charts and the loop schematic when one was calculated.</p>" +
       "<ul><li><strong>Cover</strong> uses the shared project name, then the site, preparer, and date saved on the tank, loop, sprinkler, or flow-test record.</li>" +
       "<li><strong>Greater of, not the sum.</strong> Sprinkler demand and fire flow stay separate. The supply rate is the larger gpm. The volume is the larger of the two flow × duration products.</li>" +

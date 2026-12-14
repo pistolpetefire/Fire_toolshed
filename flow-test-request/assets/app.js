@@ -80,7 +80,7 @@
     if (purpose === "fireFlow") {
       return {
         id: "fireFlow",
-        label: "Fire flow — hydrant capacity / fire-flow rating",
+        label: "Fire flow: hydrant capacity / fire-flow rating",
         short: "Fire flow / hydrant capacity",
         objective:
           "Obtain static and residual pressures and discharge from 2½-inch outlets to estimate available fire flow (hydrant capacity) at the rating residual (commonly 20 psi), consistent with NFPA 291 fire-flow / capacity practice.",
@@ -90,7 +90,7 @@
     }
     return {
       id: "suppressionSupply",
-      label: "Suppression purpose — fire protection system water supply",
+      label: "Suppression purpose: fire protection system water supply",
       short: "Fire suppression system water supply",
       objective:
         "Obtain static and residual pressures and discharge from 2½-inch outlets to establish a water-supply curve (N^1.85) for fire protection system design and evaluation, consistent with NFPA 291 practice for system water supply tests.",
@@ -323,7 +323,7 @@
   }
 
   function buildPrintableHtml(m) {
-    var title = "Flow Test Request — " + (m.projectName || "Request");
+    var title = "Flow Test Request: " + (m.projectName || "Request");
     var body = packageHtml(m, { includeLogo: true });
     return (
       "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>" +
@@ -352,7 +352,7 @@
     var w = window.open("", "_blank");
     if (!w) {
       // Popup blocked — fall back to on-page print (stays in app)
-      toast("Popup blocked — using page print. Choose Save as PDF / Microsoft Print to PDF.");
+      toast("Popup blocked. Using page print. Choose Save as PDF / Microsoft Print to PDF.");
       setTimeout(function () {
         window.print();
       }, 200);
@@ -369,7 +369,7 @@
         } catch (e) { /* ignore */ }
       });
     } catch (e) { /* ignore */ }
-    toast("Print dialog: choose Save as PDF — Cancel closes and returns here");
+    toast("Print dialog: choose Save as PDF. Cancel closes and returns here");
   }
 
   function printPage() {
@@ -423,7 +423,7 @@
       }
       toast("Request text copied");
     } catch (_) {
-      toast("Could not copy — use Save HTML instead");
+      toast("Could not copy. Use Save HTML instead");
     }
   }
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8" /><script src="../shared/print-clean.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#276c78" />
-  <meta name="description" content="Hydrant flow test report — pitot GPM, N^1.85 supply curve, capture for Sprinkler System Estimator. Step 1 of Fire Toolshed water supply path." />
+  <meta name="description" content="Hydrant flow test report: pitot GPM, N^1.85 supply curve, capture for Sprinkler System Estimator. Step 1 of Fire Toolshed water supply path." />
   <title>Flow Test Report · Fire Toolshed</title>
   <link rel="stylesheet" href="../shared/water-path-shell.css" />
   <style>
@@ -507,7 +507,7 @@ footer a { color: var(--teal); font-weight: 700; }
       size: letter landscape;
       margin: 0.45in;
       @top-left {
-        content: "Flow Test Report — Site map";
+        content: "Flow Test Report: Site map";
         white-space: pre;
         font-family: "Segoe UI", system-ui, sans-serif;
         font-size: 11pt;
@@ -538,7 +538,7 @@ footer a { color: var(--teal); font-weight: 700; }
       size: letter portrait;
       margin: 0.55in 0.55in 0.45in 0.55in;
       @top-left {
-        content: "Flow Test Report — Photos";
+        content: "Flow Test Report: Photos";
         white-space: pre;
         font-family: "Segoe UI", system-ui, sans-serif;
         font-size: 11pt;
@@ -658,7 +658,7 @@ footer a { color: var(--teal); font-weight: 700; }
         <p class="version no-print" id="codeEdition">Code basis: <strong>NFPA 291-2022</strong> (recommended practice, not code-referenced) · hydrant flow testing</p>
         <p class="print-edition" id="printCodeEdition">Code basis: NFPA 291</p>
         <p class="hint" style="margin-top:0.5rem;max-width:36rem">
-          Hydrant flow test per <strong>NFPA 291</strong> — pitot GPM, gauge calibration, static/residual, N<sup>1.85</sup> supply curve.
+          Hydrant flow test per <strong>NFPA 291</strong>: pitot GPM, gauge calibration, static/residual, N<sup>1.85</sup> supply curve.
           System demand is calculated in the <strong>Sprinkler System Estimator</strong>.
         </p>
       </div>
@@ -734,13 +734,13 @@ footer a { color: var(--teal); font-weight: 700; }
           </p>
           <div class="field-grid two">
             <div class="field">
-              <label for="residualHydrant">Residual hydrant (R) — gauge hydrant</label>
+              <label for="residualHydrant">Residual hydrant (R), where the gauge goes</label>
               <input id="residualHydrant" type="text" placeholder="e.g. FH-12" />
             </div>
             <div class="field">
               <label for="numFlowHydrants">Number of flow hydrants (F)</label>
               <select id="numFlowHydrants">
-                <option value="0">0 — single-hydrant test (not preferred)</option>
+                <option value="0">0 (single-hydrant test, not preferred)</option>
                 <option value="1" selected>1 flow hydrant</option>
                 <option value="2">2 flow hydrants</option>
                 <option value="3">3 flow hydrants</option>
@@ -766,12 +766,12 @@ footer a { color: var(--teal); font-weight: 700; }
           </p>
           <div class="field-grid two">
             <div class="field">
-              <label for="residualGaugeCalDate">Static / residual hydrant gauge — calibration date</label>
+              <label for="residualGaugeCalDate">Static / residual hydrant gauge calibration date</label>
               <input id="residualGaugeCalDate" type="date" />
               <span class="sub">Typically 0–200 psi Bourdon gauge on residual (gauge) hydrant · 1 psi graduations</span>
             </div>
             <div class="field">
-              <label for="pitotGaugeCalDate">Pitot / flow gauge — calibration date</label>
+              <label for="pitotGaugeCalDate">Pitot / flow gauge calibration date</label>
               <input id="pitotGaugeCalDate" type="date" />
               <span class="sub">Typically 0–50/60 psi gauge on pitot tube · 1 psi graduations</span>
             </div>
@@ -834,7 +834,7 @@ footer a { color: var(--teal); font-weight: 700; }
 
         <section class="panel" id="pitotPanel">
           <h2>Flow from pitot (NFPA 291)</h2>
-          <p class="hint">Q = 29.83 × C × d² × √P per outlet. Prefer pitot 10–30 psi (4.6.6). Multi-outlet sums each butt. Optional — writes into “Flow at residual”.</p>
+          <p class="hint">Q = 29.83 × C × d² × √P per outlet. Prefer pitot 10–30 psi (4.6.6). Multi-outlet sums each butt. Optional. Writes into “Flow at residual”.</p>
           <label class="switch-row">
             <span>Multi-outlet mode (measure each open butt)</span>
             <input id="multiOutletMode" type="checkbox" />
@@ -870,7 +870,7 @@ footer a { color: var(--teal); font-weight: 700; }
             <div class="field">
               <label for="dischargeCoefficient">Coefficient C (applied)</label>
               <input id="dischargeCoefficient" type="number" min="0" max="1" step="0.01" value="0.90" />
-              <span class="sub" id="outletTypeHint">From Fig. 4.7.1 / pumper table — override only if listed / known.</span>
+              <span class="sub" id="outletTypeHint">From Fig. 4.7.1 / pumper table. Override only if listed / known.</span>
             </div>
             <div class="field">
               <label for="extraHydrants">Additional open butts (same C, estimate)</label>
@@ -1077,7 +1077,7 @@ footer a { color: var(--teal); font-weight: 700; }
           <h2>What this tool does / does not</h2>
           <ul class="hint" style="margin:0;padding-left:1.1rem">
             <li><strong>Does:</strong> record hydrant flow test, pitot GPM, supply curve, fire flow at 20 psi, PDF/print package (optional site map + field photos), capture for Sprinkler Estimator.</li>
-            <li><strong>Does not:</strong> compute sprinkler density-area demand, UFC/NFPA hazard demand, or fire pump duty — use Sprinkler Estimator then Fire Pump Sizer.</li>
+            <li><strong>Does not:</strong> compute sprinkler density-area demand, UFC/NFPA hazard demand, or fire pump duty. Use Sprinkler Estimator then Fire Pump Sizer.</li>
             <li><strong>Future tank sizer:</strong> tank volume ≈ (system or pump flow) × duration + NFPA 20 / UFC / FM Global safety factors.</li>
           </ul>
         </section>
@@ -1102,7 +1102,7 @@ footer a { color: var(--teal); font-weight: 700; }
     <div class="modal-backdrop" id="helpBackdrop"></div>
     <div class="modal-card" role="document">
       <div class="modal-head">
-        <h2 id="helpTitle">Flow Test Report — Help / Input Guide</h2>
+        <h2 id="helpTitle">Flow Test Report: Help / Input Guide</h2>
         <button type="button" id="helpClose" class="ghost">Close</button>
       </div>
       <div class="modal-body">
@@ -1116,8 +1116,8 @@ footer a { color: var(--teal); font-weight: 700; }
           <li><strong>Tested by / witness:</strong> Field documentation for the report package.</li>
           <li><strong>Test purpose:</strong>
             <ul>
-              <li><em>Fire suppression system water supply</em> — document available supply for design; demand is applied later in Sprinkler Estimator.</li>
-              <li><em>Fire flow / hydrant capacity rating</em> — emphasize rated capacity at the rating residual (often 20 psi) and related NFPA 291 checks.</li>
+              <li><em>Fire suppression system water supply</em>: document available supply for design; demand is applied later in Sprinkler Estimator.</li>
+              <li><em>Fire flow / hydrant capacity rating</em>: emphasize rated capacity at the rating residual (often 20 psi) and related NFPA 291 checks.</li>
             </ul>
           </li>
         </ul>
@@ -1148,8 +1148,8 @@ footer a { color: var(--teal); font-weight: 700; }
 
         <h3>Attachments</h3>
         <ul>
-          <li><strong>Site map:</strong> optional JPG/PNG/PDF — prints as its own landscape page after the report, scaled to fit (no crop).</li>
-          <li><strong>Field photos:</strong> optional multi-image upload with captions — print on pages after the site map.</li>
+          <li><strong>Site map:</strong> optional JPG/PNG/PDF. It prints as its own landscape page after the report, scaled to fit (no crop).</li>
+          <li><strong>Field photos:</strong> optional multi-image upload with captions. They print on pages after the site map.</li>
         </ul>
 
         <h3>Outputs</h3>
@@ -1157,7 +1157,7 @@ footer a { color: var(--teal); font-weight: 700; }
           <li><strong>Supply curve:</strong> N<sup>1.85</sup> hydraulic scale; no system demand point here.</li>
           <li><strong>Capture for Sprinkler Estimator:</strong> Saves supply data to browser storage for Step 2. Use <strong>Capture &amp; Open Sprinkler</strong> for one-click handoff.</li>
           <li><strong>Multi-outlet pitot:</strong> Measure each open butt (or use the rough multiplier). Pumper 4–4½″ options use Table 4.8.2-style C ≈ 0.90.</li>
-          <li><strong>Pitot 10–30 psi:</strong> Preferred band (NFPA 291 4.6.6) — out-of-band readings show a warning.</li>
+          <li><strong>Pitot 10–30 psi:</strong> Preferred band (NFPA 291 4.6.6). Out-of-band readings show a warning.</li>
           <li><strong>Capacity rounding &amp; Class AA–C:</strong> Rated capacity rounded (50 gpm &lt;1000, 100 gpm ≥1000); class AA ≥1500, A 1000–1499, B 500–999, C &lt;500 gpm.</li>
           <li><strong>Save report:</strong> Downloads a standalone HTML report file to your computer.</li>
           <li><strong>Print report:</strong> Browser print / PDF of the on-screen report package.</li>
@@ -1292,7 +1292,7 @@ footer a { color: var(--teal); font-weight: 700; }
       hint.textContent = state.monsterPitot
         ? "Monster Pitot Chart forces C = 0.90 and 5 gpm rounding."
         : (meta.label || "Outlet coefficient") +
-          (t === "custom" ? " — enter listed/known C." : " — auto-applied.");
+          (t === "custom" ? ". Enter listed/known C." : ". Auto-applied.");
     }
   }
 
@@ -1305,7 +1305,7 @@ footer a { color: var(--teal); font-weight: 700; }
     state.flowHydrants = state.flowHydrants.slice(0, Math.max(n, 0));
     if (n === 0) {
       host.innerHTML =
-        '<p class="hint" style="margin:0">No separate flow hydrants — this is a single-hydrant layout (not preferred by NFPA 291).</p>';
+        '<p class="hint" style="margin:0">No separate flow hydrants. This is a single-hydrant layout (not preferred by NFPA 291).</p>';
       return;
     }
     var html = "";
@@ -1513,7 +1513,7 @@ footer a { color: var(--teal); font-weight: 700; }
     return {
       status: "fail",
       months: months,
-      message: "Older than " + GAUGE_CAL_MONTHS + " months (" + months + " mo) — NFPA 291 recommends recalibration.",
+      message: "Older than " + GAUGE_CAL_MONTHS + " months (" + months + " mo). NFPA 291 recommends recalibration.",
     };
   }
 
@@ -1546,8 +1546,8 @@ footer a { color: var(--teal); font-weight: 700; }
     }
     if (reqLabel) {
       reqLabel.textContent = fireFlow
-        ? "NFPA 291 — fire flow / hydrant capacity rating checks"
-        : "NFPA 291 — fire suppression system water-supply test checks";
+        ? "NFPA 291: fire flow / hydrant capacity rating checks"
+        : "NFPA 291: fire suppression system water-supply test checks";
     }
   }
 
@@ -3161,7 +3161,7 @@ footer a { color: var(--teal); font-weight: 700; }
         ? window.FireToolshedLogo.reportHeaderHtml({ maxHeight: 56 })
         : "";
     var html =
-      "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Flow Test Report — " +
+      "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Flow Test Report: " +
       escapeHtml(state.projectName || "Hydrant test") +
       "</title><style>body{font-family:system-ui,sans-serif;max-width:800px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.45}h1{font-size:1.4rem}h2{font-size:1.05rem;margin-top:1.4rem}table{width:100%;border-collapse:collapse;font-size:0.9rem}th,td{border-bottom:1px solid #e2e8f0;padding:0.4rem;text-align:left}th{color:#64748b;font-size:0.75rem;text-transform:uppercase}.muted{color:#64748b;font-size:0.85rem}ul{padding-left:1.2rem}</style></head><body>" +
       logoHtml +
