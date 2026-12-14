@@ -83,3 +83,14 @@ test('running it twice does not duplicate or overwrite existing hazard records',
   if (got !== '[["old",true],["unread",false],["fp226",true],["fp225",false],["oral",true],["y98",true]]') throw Error('request list: ' + got);
   console.log('ok sds request list');
 }
+
+// R20: an undecided AI-imported result is read again; a reviewer's own entry is not.
+{
+  const {needsRecheck} = await import('./bulk-auto.mjs');
+  const ai = {reviewedBy: '', lowRule: 1, readingStatus: 'Text available', hazards: [{type: 'Corrosive material', sdsEvidence: 'SDS-d0981898-feb7-45b2-81eb-d3c8554ea705 p3', rationale: 'Product skin burns support tissue-corrosive definition'}]};
+  const cassie = {reviewedBy: '', lowRule: 1, readingStatus: 'Text available', hazards: [{type: 'Combustible liquid', sdsEvidence: 'Added by Cassie Joy after checking the SDS.', rationale: 'Reviewer determination.'}]};
+  if (!needsRecheck(ai)) throw Error('R20: an AI-imported result is read again');
+  if (needsRecheck(cassie)) throw Error('R20 never replaces a reviewer entry');
+  if (needsRecheck({...ai, reviewedBy: 'Cassie'})) throw Error('R20 leaves decided records alone');
+  console.log('ok R20');
+}

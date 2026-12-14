@@ -298,3 +298,54 @@ test('rule R16: a plain not-hazardous statement on a sheet with no readable haza
   const e = readSds([{number: 1, text: '1 IDENTIFICATION\nTape X\n' + body + '\nBrazing tape is essentially non-hazardous.\n'}]);
   assert.ok(!e.hazards.length, 'hedged wording does not count');
 });
+test('H-code shorthand and per-row codes in Section 3', async () => {
+  const {hCodes} = await import('./sds-reader.mjs');
+  assert.deepEqual(hCodes('H225-319-332 and H302-312'), ['H225', 'H319', 'H332', 'H302', 'H312']);
+  const body = 'Get medical advice if you feel unwell after use of this product. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 2: HAZARDS IDENTIFICATION\nFlammable liquid Category 3 H226\nSECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS\nXylene   1330-20-7   10-25   H226-312-332\nMethyl Ethyl Ketoxime   96-29-7   0.1-1.0\nH302-312-331\nSECTION 4: FIRST AID MEASURES\n' + body}]);
+  assert.deepEqual(r.section3Codes['96-29-7'], ['H302', 'H312', 'H331']);
+  assert.ok(r.questions.some(q => /H331/.test(q)), 'a shorthand code is not missed');
+});
+
+test('Section 3 rows: percentages beside names, categories and registry numbers', () => {
+  const one = t => components(t).map(c => c.name + ' | ' + c.conc);
+  assert.deepEqual(one('CAS #   Hazardous Components (Chemical Name)   Concentration\n84852-15-3   Phenol, 4-nonyl-, branched   1.0 – 5.0%\n110-43-0   2-Heptanone   1.0 – 5.0%'),
+    ['Phenol, 4-nonyl-, branched | 1.0 – 5.0%', '2-Heptanone | 1.0 – 5.0%'], 'a digit inside the name is not the percentage');
+  assert.deepEqual(one("CAS number   % Chemical name\n111-46-6 Ethanol, 2,2'-oxybis-   5 - 10\n105-59-9 Ethanol, 2,2'-(methylimino)bis-   1 - 5"),
+    ["Ethanol, 2,2'-oxybis- | 5 - 10%", "Ethanol, 2,2'-(methylimino)bis- | 1 - 5%"]);
+  assert.deepEqual(one('- Dangerous components:\n124-07-2 octanoic acid\nSkin Corrosion 1C, H314\n5-10%\n141-43-5 2-aminoethanol\nSkin Corrosion 1B, H314; Acute Toxicity - Oral 4, H302;\n1-5%'),
+    ['octanoic acid | 5-10%', '2-aminoethanol | 1-5%'], 'the percentage line under the classification belongs to the CAS above it');
+  assert.deepEqual(one('Chemical Name   CAS#   EINECS#   CLP Annex VI Classification   %\nSodium Hydroxide   1310-73-2   215-185-5   Met. Corr. 1 (H290), Skin Corr. 1A\n(H314), Eye Dam. 1 (H318)\n<2\nSee Section 16'),
+    ['Sodium Hydroxide | <2%'], 'a hazard category number is not a percentage');
+  assert.deepEqual(components('%:   CAS-No.:   EC No.:   REACH Reg.\n5-<10   111-46-6   203-872-2   01-2119457857-\n21-xxxx').map(c => c.conc), ['5-<10%'], 'a wrapped REACH number is not a percentage');
+  assert.equal(components('Ingredients   CAS#   Wt %   TLV\nThymol   89-83-8   0.23   N/A')[0].conc, '0.23%', 'a "CAS#  Wt %" heading marks the percentage column');
+});
+
+test('a "%:  CAS-No.:  EC No.:" table printed after Section 4 is read as the ingredient list', () => {
+  const body = 'Rinse with plenty of water and get medical advice if you feel unwell after any contact with this product. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 2: HAZARDS IDENTIFICATION\nNot classified.\nSECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS\nMixtures\nThe product contains: silica and water.\nSECTION 4: FIRST AID MEASURES\n' + body +
+    '\nOSHA 2012:\n%:   CAS-No.:   EC No.:   REACH Reg.\nNo:\nChemical name:   Hazard classification:   Notes:\n<25   25322-68-3   500-038-2   -   Polyethylene glycol   -\n<0.0015   55965-84-9   611-341-5   -   A mixture of isothiazolinones\n100   1761-71-3   217-168-8   -   Amine   -\nSECTION 5: FIREFIGHTING MEASURES\n' + body}]);
+  assert.equal(r.components, '(name not on same line) (CAS 25322-68-3) <25%; (name not on same line) (CAS 55965-84-9) <0.0015%; (name not on same line) (CAS 1761-71-3) 100%');
+});
+
+test('flash point layouts: ranges, split columns, Section 5 on older forms', () => {
+  assert.equal(flashPoint('FLASH POINT:   375-410 ° F   LOWER EXPLOSIVE LIMIT: Not determined.').f, 375, 'a range is read from its lower end, not as a negative number');
+  assert.equal(flashPoint('Octanol/H2O Coeff.:   ND   Flash Point:   14-23°F (-10 to -5°C)').f, 14);
+  assert.equal(Math.round(flashPoint('Auto-ignition temperature\nFlash point\nNot available.\nClosed cup: 18.89°C (66°F)\nNot applicable.').f), 66, 'another row\'s "Not available." sits between the label and the value');
+  assert.equal(flashPoint('Flash point Not available. Boiling point 100 °C').none, true);
+  const body = 'Keep away from heat, sparks and open flames. Use only with adequate ventilation and wear gloves. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 2: HAZARDS IDENTIFICATION\nFlammable liquid Category 2 H225\nSECTION 3: COMPOSITION\nAcetone 67-64-1 60-80%\nSECTION 5: FIRE FIGHTING MEASURES\nFlash Pt:   1.00 F   Method Used:   Setaflash Closed Cup\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nAppearance: clear liquid\n' + body}]);
+  assert.equal(r.flashPointF, 1, 'an older form prints the flash point in Section 5');
+});
+
+test('a sign on the next row is not the flash point\'s', () => {
+  assert.equal(flashPoint('Flash point   380°F\nEvaporation rate   Less than 0.01').op, '');
+  assert.equal(flashPoint('Flash point: > 93 °C').op, '>');
+});
+
+test('R16 still applies when the only class read is a liquid class from the flash point', () => {
+  const body = 'Wear gloves and eye protection. Wash hands after handling and keep the container closed when not in use. '.repeat(6);
+  const r = readSds([{number: 1, text: 'SECTION 1: IDENTIFICATION\nProduct: Way oil\nHazard statements = This product does not meet the criteria for classification\nSECTION 3: COMPOSITION\nMineral oil\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: liquid\nFlash Point: 400°F COC\n' + body}]);
+  assert.ok(r.hazards.some(h => h.type === 'Combustible liquid'), 'the flash point class stays');
+  assert.ok(!r.questions.some(q => /heading was not found|No hazard statement/.test(q)), 'the unread-section question is settled by R16');
+});

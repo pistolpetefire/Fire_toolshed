@@ -1,11 +1,11 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261213e';
-import {readSds} from './sds-reader.mjs?v=20261213e';
+import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261213l';
+import {readSds} from './sds-reader.mjs?v=20261213l';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261213e';
-import {settleOral} from './oral.mjs?v=20261213e';
-import {applyAutoRules} from './auto-rules.mjs?v=20261211e';
+import {checkCas} from './cas-check.mjs?v=20261213l';
+import {settleOral} from './oral.mjs?v=20261213l';
+import {applyAutoRules} from './auto-rules.mjs?v=20261213m';
 
 const copy = x => structuredClone(x);
 
@@ -24,10 +24,13 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 22;
+const RULES = 30;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
+// Rule R20 (owner decision): a result imported from an earlier AI batch (its evidence names the SDS file id) and not yet decided by a person is read
+// again by the fixed rules too, so its stale AI notes do not hold it. Hazards a person entered ("Added by ... after checking the SDS") are never replaced.
+const aiImported = h => /^SDS-[0-9a-f]{8}-[0-9a-f-]{27}\b/i.test(String(h.sdsEvidence || '')) && !/Reviewer determination|Added by .* after checking/i.test(String(h.rationale || '') + ' ' + h.sdsEvidence);
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
-  && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale));
+  && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale) || aiImported(h));
 
 /** Read every material that has readable text and no hazard record yet. */
 export async function autoRead(w, getPages, table, ld50) {
@@ -58,6 +61,8 @@ export async function autoRead(w, getPages, table, ld50) {
     p.solidArticle = !!r.solidArticle;
     p.flashPointF = r.flashPointF;
     p.section3Cas = [...new Set([...r.casSection3, ...(r.casSection3Text || [])])];
+    p.section3Codes = r.section3Codes || {};
+    p.section3Empty = !!r.section3Empty;
     p.lowRule = RULES; delete p.sdsNone; delete p.casChecked; delete p.casCleared; delete p.oralSafe; delete p.oralNote;
     if (mine.some(pg => pg.ocr)) { scanned.push(p.name); for (const h of p.hazards) h.sdsEvidence += ' [Read from a scanned page; compare with the original.]'; }
     p.questions = r.questions;

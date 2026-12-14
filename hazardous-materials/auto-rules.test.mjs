@@ -46,3 +46,14 @@ console.log('auto-rules tests passed');
   p = mk([OLD, 'H302 (harmful if swallowed): toxic only if the oral LD50 is 500 mg/kg or less.']); applyAutoRules(p, {codes: {}}); assert.equal(p.questions.length, 2, 'another open question keeps the sheet held');
   p = mk(['This is the pre-2012 OSHA MSDS form (Sections I to VIII). Its layout is not read; enter the hazards by hand.']); applyAutoRules(p, {codes: {}}); assert.equal(p.questions.length, 1);
 }
+
+// R21: an aerosol with no stated level is Level 3.
+{
+  const p = {name: 'Spray paint', reviewedBy: '', physicalState: 'Aerosol', questions: ['Aerosol: the SDS gives no aerosol Level (1, 2 or 3). Determine it before using quantities.', 'Older (pre-2012) MSDS: hazards were read from its Section 3 wording. Verify them, or get the current SDS from the manufacturer.'],
+    hazards: [{type: 'Flammable aerosol', classification: 'Level not determined', rationale: 'x', codeReference: 'IFC'}]};
+  const fired = applyAutoRules(p, {codes: {}});
+  assert.ok(fired.includes('R21') && fired.includes('R7'), 'R21 settles the level, then R7 accepts the older sheet');
+  assert.deepEqual(p.questions, []);
+  assert.deepEqual(p.hazards.map(h => h.type + ' ' + h.classification), ['Flammable aerosol Level 3']);
+}
+console.log('ok R21');

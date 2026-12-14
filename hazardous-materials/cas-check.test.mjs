@@ -49,6 +49,12 @@ assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 needs the ingredient
 p = outside({section3Cas: ['64-17-5', '1310-73-2']});
 checkCas(p, table);
 assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 does not apply when the CAS is printed in Section 3');
+p = outside({components: '', section3Cas: [], section3Empty: true});
+checkCas(p, table);
+assert.ok(!p.hazards.some(h => h.type === 'Corrosive'), 'R11 applies when Section 3 says the product has no hazardous ingredients');
+p = outside({components: '', section3Cas: []});
+checkCas(p, table);
+assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'an empty ingredient list without that statement proves nothing');
 p = outside({questions: ['SDS Section 2 (Hazard identification) heading was not found. Enter the hazards by hand or check the document.']});
 checkCas(p, table);
 assert.ok(p.hazards.some(h => h.type === 'Corrosive'), 'R11 needs a clean hazard-section read');
@@ -240,3 +246,40 @@ console.log('cas-check tests passed');
   ok(!powder(run({name: 'Stainless', components: 'Iron (CAS 0007439-89-6) 50 - 75%; Chromium (CAS 0007440-47-3) 10 - 25%; Nickel (CAS 0007440-02-0) 10 - 25%; Aluminum (CAS 0007429-90-5) 1 - 5%; Calcium (CAS 7440-70-2) 1 - 5%'})), 'zero-padded CAS numbers and calcium in an alloy');
   console.log('ok metal powder rules R12-R15');
 }
+{ // the SDS's own row codes settle an ingredient-code hold; aerosols keep inhalation hits
+  const q = 'Ingredient hazard to confirm: Section 3 lists H302 (toxic), H331 (toxic) for an ingredient, not shown for the product.';
+  const base = {name: 'Paint', cas: '', physicalState: 'Liquid', reviewedBy: '', reviewedAt: '', components: 'Distillate (CAS 64742-47-8) 25-50%; Methyl Ethyl Ketoxime (CAS 96-29-7) 0.1-1.0%', section3Codes: {'96-29-7': ['H302', 'H312', 'H331']}};
+  let p = {...base, hazards: [{type: 'Combustible liquid', classification: 'Class II'}], questions: [q]};
+  checkCas(p, table);
+  if (p.questions.some(x => x.startsWith('Ingredient'))) throw Error('row codes at 1% settle H302 and H331 in a liquid');
+  p = {...base, hazards: [{type: 'Flammable aerosol', classification: 'Level 3'}], questions: [q]};
+  checkCas(p, table);
+  if (p.questions.some(x => x.startsWith('Ingredient'))) throw Error('rule R17: an aerosol spray takes the mist limits');
+  p = {...base, physicalState: 'Gas', hazards: [{type: 'Compressed gas', classification: 'Liquefied'}], questions: [q]};
+  checkCas(p, table);
+  if (!p.questions.some(x => x.startsWith('Ingredient'))) throw Error('a gas product keeps its inhalation hit');
+  console.log('ok row codes and aerosols');
+}
+
+// Rule R18: hydrogen chloride's anhydrous-gas H331 is not counted; the acid's corrosive code still applies.
+{
+  const corrosive = {type: 'Corrosive', classification: 'liquid', codeReference: 'IFC'};
+  let q = {...mat('Hydrochloric acid (CAS 7647-01-0) 35-38%', [corrosive]), physicalState: 'Liquid'};
+  checkCas(q, table);
+  assert.ok(!q.hazards.some(h => h.type === 'Toxic') && q.casCleared.some(x => /Rule R18/.test(x)), 'R18 drops H331 for hydrochloric acid');
+  q = {...mat('Hydrochloric acid (CAS 7647-01-0) 3.65%', [{type: 'Corrosive to metals', classification: 'Category 1', codeReference: 'IFC'}]), physicalState: 'Liquid', ph: '0.5'};
+  checkCas(q, table);
+  assert.ok(q.hazards.some(h => h.type === 'Corrosive'), 'R18 leaves the corrosive limit in place');
+}
+// Rule R19: an ingredient with a health code that Section 3 does not list is taken as under 1%, also for its physical hits.
+{
+  const liquid = {type: 'Combustible liquid', classification: 'Class IIIB', codeReference: 'IFC'};
+  const base = {...mat('Dipropylene glycol monobutyl ether (CAS 29911-28-2) 1-25%', [liquid]), cas: '29911-28-2; 7722-84-1', section3Cas: ['29911-28-2'], physicalState: 'Liquid'};
+  let q = {...base};
+  checkCas(q, table);
+  assert.ok(!q.hazards.some(h => h.type === 'Oxidizer') && q.casCleared.some(x => /Rule R19/.test(x)), 'R19: hydrogen peroxide not in Section 3 is under 1%, so not an oxidizer');
+  q = {...base, section3Cas: undefined};
+  checkCas(q, table);
+  assert.ok(q.hazards.some(h => h.type === 'Oxidizer'), 'R19 needs the ingredient section read');
+}
+console.log('ok rules R18-R19');

@@ -9,6 +9,7 @@
 //  R4  Combustible dust is an owner action item (test data or a dust hazard analysis), not a classification a reviewer can settle from an SDS.
 //  R7  Older or wording-only SDS. The hazards read from its wording stand; the "verify them" question is not sent to a person. Not for the pre-2012 form
 //      whose layout is not read, and not when anything else is open on the sheet.
+//  R21 Aerosol with no stated level: Level 3, the class IFC 5103 gives aerosols not identified by level.
 //  R5  Project-wide notes (permit date, local amendments, quantities, validation) belong to the project, not to each material.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 
@@ -71,6 +72,17 @@ export function applyAutoRules(p, table) {
     if (ia) p.questions.push('Flash point is below 73 °F but no boiling point was read: Class IA (boiling point below 100 °F) was not ruled out. Confirm the boiling point.');
     log('R2', 'Flash point ' + Math.round(p.flashPointF) + ' °F with no state: counted as a liquid, ' + cls + '.');
   } else if (fpQ.length) p.questions.push(...fpQ); // no flash point number to work from: leave the question
+
+  // R21 (owner decision): IFC 5103 classifies aerosol products that are not identified by level as Level 3, the strictest level. An aerosol whose
+  // SDS gives no level, or only flammable-liquid statements, is counted as a Level 3 aerosol instead of waiting for a person.
+  const AEROSOL_Q = /^(?:Aerosol: the SDS gives no aerosol Level|Flammable-liquid statement on an aerosol product)/;
+  if (p.questions.some(q => AEROSOL_Q.test(q))) {
+    drop(AEROSOL_Q);
+    p.hazards = p.hazards.filter(h => h.fromCasTable || !(/^Flammable liquid$/.test(h.type) || (h.type === 'Flammable aerosol' && /not determined/i.test(h.classification))));
+    p.hazards.push({type: 'Flammable aerosol', classification: 'Level 3', category: 'Physical', sdsEvidence: 'The SDS describes an aerosol and gives no aerosol level.',
+      codeReference: ref, rationale: 'Read by fixed rules (no AI). Rule R21: an aerosol not identified by level is classified Level 3 (IFC 5103). Reviewer validation required.', databaseChecks: []});
+    log('R21', 'Aerosol with no stated level counted as Level 3 (IFC 5103).');
+  }
 
   // R7: older or wording-only SDS (accepted by the owner). The R-phrase, wording and old-layout cautions are dropped when the read found a result and nothing else is open.
   const OLD_VERIFY = /^(?:Older \(pre-2012\) MSDS: hazards were read from|Hazards were recognised from standard hazard wording only|Hazards were read from pre-GHS R-phrases)/;

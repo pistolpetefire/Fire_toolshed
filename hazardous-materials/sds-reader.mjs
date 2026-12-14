@@ -35,7 +35,8 @@ function ingredientText(S, pages) {
   const own = S[3]?.text ?? '';
   if (/\b\d{2,7}-\d{2}-\d\b/.test(own)) return own;
   const lines = pages.flatMap(p => String(p.text).split('\n'));
-  const at = lines.findIndex(l => /\b(?:chemical|ingredient|component|substance)s?(?: name)?\b.*\bCAS\b.*(?:%|weight|conc)/i.test(l) || /\bCAS\b.*(?:%|weight).*\b(?:chemical|ingredient|component|substance)/i.test(l));
+  const at = lines.findIndex(l => /\b(?:chemical|ingredient|component|substance)s?(?: name)?\b.*\bCAS\b.*(?:%|weight|conc)/i.test(l) || /\bCAS\b.*(?:%|weight).*\b(?:chemical|ingredient|component|substance)/i.test(l)
+    || /^\s*%:?\s+CAS[- ]?No\.?:?\s+EC\b/i.test(l)); // "%:  CAS-No.:  EC No.:  REACH Reg." tables that the PDF text places after Section 4
   if (at < 0) return own;
   let end = at + 1;
   while (end < lines.length && end < at + 60 && !/^\W{0,4}(?:SECTION|\d{1,2}\s*[.:)-]\s*[A-Z][A-Za-z ,/&-]{4,})/i.test(lines[end].trim())) end++;
@@ -48,8 +49,9 @@ function ingredientText(S, pages) {
 function propertyText(S, all) {
   const own = S[9]?.text ?? '';
   if (!S[9]) return all && STRONG_LABEL.test(all) ? all : own; // no Section 9 heading at all: the labeled lines are read from wherever they sit
-  if (PROPERTY_LABEL.test(own)) return own;
   const after = [10, 11, 12, 13].map(n => S[n]?.text ?? '').join('\n');
+  // The properties table can continue after the next heading: a flash point found there, and not in Section 9, is read.
+  if (PROPERTY_LABEL.test(own)) return !/flash\s*-?\s*point/i.test(own) && /^\W{0,3}flash\s*-?\s*point\b[^\n]*\d\s*°\s*[CF]\b/im.test(after) ? own + '\n' + after : own;
   return STRONG_LABEL.test(after) ? own + '\n' + after : own;
 }
 
@@ -154,13 +156,20 @@ export function flashPoint(text) {
   if (labelled) return {f: labelled.f, op: '', text: labelled.text};
   for (let i = 0; i < lines.length; i++) {
     if (!/flash\s*-?\s*point/i.test(lines[i])) continue;
-    const chunk = lines[i] + ' ' + (lines[i + 1] || '');
+    const chunk = lines[i] + ' ' + (lines[i + 1] || '') + (/^(?:closed|open)\s*cup\s*:/i.test(lines[i + 2] || '') ? ' ' + lines[i + 2] : '');
     const body = chunk.replace(/.*?flash\s*-?\s*point/i, '');
+    // Two-column tables can print another row's "Not available." between the label and the value: "Flash point Not available. Closed cup: 18.89°C (66°F)".
+    const cup = body.match(/^\s*not (?:available|applicable)\.?\s*(?:closed|open)\s*cup\s*:\s*(-?\d+(?:\.\d+)?)\s*°\s*([CF])\b/i);
+    if (cup) return {f: /f/i.test(cup[2]) ? num(cup[1]) : toF(num(cup[1]), 'C'), op: '', text: clean(lines[i])};
     if (/^[\s:()a-z\-,\/.]*?(?:not applicable|n\/?a\b|none|no data|not available|not determined|not flammable|does not flash)/i.test(body.replace(/\(.*?\)/g, ' ')) && !/\d/.test(body.slice(0, 25))) return {f: null, text: clean(lines[i]), none: true};
-    const fm = body.match(/(-?\d+(?:\.\d+)?)\s*\u00b0?\s*F\b/i), cm = body.match(/(-?\d+(?:\.\d+)?)\s*\u00b0?\s*C\b/i);
+    // A range ("375-410 °F") is read from its lower end, the stricter value; the hyphen is not a minus sign.
+    const unit = u => body.match(new RegExp('(?<![\\d.])(-?\\d+(?:\\.\\d+)?)(?:\\s*(?:-|–|to)\\s*\\d+(?:\\.\\d+)?)?\\s*\u00b0?\\s*' + u + '\\b', 'i'));
+    const fm = unit('F'), cm = unit('C');
     if (fm || cm) {
       const f = fm ? num(fm[1]) : toF(num(cm[1]), 'C');
-      const op = /[>\u2265]|greater than|minimum|\bmin\b/i.test(body) ? '>' : /[<\u2264]|less than/i.test(body) ? '<' : '';
+      // The sign is read next to the value only: the following row ("Evaporation rate Less than 0.01") is not part of it.
+      const m = fm || cm, near = body.slice(0, m.index + m[0].length + 12);
+      const op = /[>\u2265]|greater than|minimum|\bmin\b/i.test(near) ? '>' : /[<\u2264]|less than/i.test(near) ? '<' : '';
       return {f, op, text: clean(lines[i]) + (lines[i + 1] && !(fm || cm) ? ' ' + lines[i + 1] : '')};
     }
   }
@@ -261,7 +270,12 @@ function loneOral(text) {
 }
 
 // European registry numbers (EC, Index, REACH) sit beside the CAS number and look like ranges, so they are removed first.
-const REGISTRY = /\b(?:\d{3}-\d{3}-\d{2}-[\dX]|01-\d{10}-\d{2}(?:-[\dX]{4})?|[2-9]\d{2}-\d{3}-\d)(?![\w-])/gi;
+const REGISTRY = /\b(?:\d{3}-\d{3}-\d{2}-[\dX]|01-\d{10}-\d{2}(?:-[\dX]{4})?|01-\d{10}-?(?=\s|$)|[2-9]\d{2}-\d{3}-\d)(?![\w-])/gi; // a REACH number can wrap onto the next line
+// A line that is only a percentage ("5-10%", "<2", "20-<30"): some tables print it under the name and classification lines.
+const PCT_LINE = /^((?:[<>]=?|[≤≥~])?\s*\d+(?:[.,]\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:[.,]\d+)?\s*%?)?)\s*(?:%|wt\.?\s*%?|w\/w)?$/i;
+const PCT_SHAPE = s => /[%<>≤≥~]|\d\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d/.test(s); // a %, a sign or a range: not a lone category or row number
+// GHS classification text beside the CAS number ("Skin Corr. 1A (H314)"): its category numbers are not percentages.
+const GHS_CLASS = /\b(?:Met\.?\s*Corr|Skin\s*(?:Corr|Irrit|Sens)\w*|Eye\s*(?:Dam|Irrit)\w*|Acute\s*Tox\w*|Flam\.?\s*\w+|Aquatic\s*\w+|STOT\s*(?:SE|RE)|Carc|Repr|Resp\.?\s*Sens|Asp\.?\s*Tox|Ox\.?\s*\w+|Muta|Press\.?\s*Gas|Self-\w+|Water-react|Org\.?\s*Perox)\.?\s*\d[A-C]?\b|\(?H\d{3}\)?/gi;
 // Some tables print the percentage ahead of the name. Used only when the column headings put it there.
 const PERCENT_FIRST = /(?:%|\bpercent|\bweight\b|\bwt\b|\bconcentration)[^\n]*?\b(?:ingredients?|components?|chemical name)\b[^\n]*?\bCAS\b/i;
 const LEADING = /^((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?\s*%?)?)\s+(?=[A-Za-z(])/;
@@ -298,8 +312,8 @@ export function components(text) {
   if (vertical) return vertical;
   // "Ingredient name | % | CAS" tables put the percentage between the name and the CAS number.
   const percentMiddle = lines.some(l => /\b(?:ingredient|component|chemical)(?: name)?\s+%\s+(?:identifiers|CAS)\b/i.test(l));
-  const percentFirst = lines.some(l => PERCENT_FIRST.test(l));
-  const percentColumn = lines.some(l => /\b(?:CAS(?:[ -]*(?:No\.?|number))?|product identifier)\s+(?:%|wt\.? ?%|weight ?%)/i.test(l));
+  const percentFirst = lines.some(l => PERCENT_FIRST.test(l) || /^\s*%:?\s+CAS[- ]?No/i.test(l));
+  const percentColumn = lines.some(l => /\b(?:CAS(?:[ -]*(?:No\.?|number|#))?|product identifier)\s+(?:%|wt\.? ?%|weight ?%)/i.test(l));
   for (let i = 0; i < lines.length; i++) {
     const cm = lines[i].match(/\b(\d{2,7}-\d{2}-\d)\b/);
     if (!cm || !validCas(cm[1])) continue;
@@ -310,7 +324,33 @@ export function components(text) {
     if (middle) name = name.slice(0, middle.index).trim();
     name = name.replace(/\(\s*(?:CAS)?[\s-]*(?:No|number|#)?\.?\s*\)\s*$/i, '').trim();
     if (!name || /^(?:cas|components?|ingredients?|chemical name)/i.test(name)) name = i > 0 && !/\d{2,7}-\d{2}-\d/.test(lines[i - 1]) && !/^(?:cas|components?|chemical|hazardous|ingredient|name)/i.test(lines[i - 1]) ? lines[i - 1] : '';
-    const after = lines[i].slice(cm.index + cm[1].length) + ' ' + (lines[i + 1] && !/\d{2,7}-\d{2}-\d/.test(lines[i + 1]) && /^[<>≤≥~]?\s*\d/.test(lines[i + 1]) ? lines[i + 1] : '');
+    // "5-<10  111-46-6 ...": a percentage with a sign or range and nothing else before the CAS number.
+    const before = clean(lines[i].slice(0, cm.index));
+    if (!lead && !middle && PCT_LINE.test(before) && (PCT_SHAPE(before) || percentFirst)) {
+      rows.some(r => r.cas === cm[1]) || rows.push({name: '(name not on same line)', cas: cm[1], conc: clean(before).replace(/,/g, '.').replace(/\s*%?$/, '%')});
+      continue;
+    }
+    // "124-07-2 octanoic acid" then classification lines, then "5-10%": the CAS number starts the line and its percentage
+    // is at the end of the line or on a line of its own below. Numbers inside the name ("2-aminoethanol") are not read.
+    if (!before && /[A-Za-z]/.test((lines[i].slice(cm.index + cm[1].length).trim().split(/\s+/)[0] || ''))) {
+      const rest = clean(lines[i].slice(cm.index + cm[1].length));
+      const end = rest.match(/\s((?:[<>]=?|[≤≥~])?\s*\d+(?:[.,]\d+)?\s*%?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:[.,]\d+)?\s*%?)?)\s*$/);
+      let pct = end && PCT_SHAPE(end[1]) ? end[1] : '';
+      for (let j = i + 1; !pct && j < lines.length && j <= i + 4 && !/\d{2,7}-\d{2}-\d/.test(lines[j]); j++) {
+        const m = lines[j].match(PCT_LINE);
+        if (m && PCT_SHAPE(m[1])) pct = m[1];
+      }
+      if (pct) {
+        const nm = clean(end && pct === end[1] ? rest.slice(0, end.index) : rest);
+        rows.some(r => r.cas === cm[1]) || rows.push({name: nm || '(name not on same line)', cas: cm[1], conc: clean(pct).replace(/(\d),(\d)/g, '$1.$2').replace(/\s*%?$/, '%')});
+        continue;
+      }
+    }
+    const nextPct = j => lines[j] && !/\d{2,7}-\d{2}-\d/.test(lines[j]) && /^[<>≤≥~]?\s*\d/.test(lines[j]) ? lines[j] : '';
+    const own = lines[i].slice(cm.index + cm[1].length), unclassed = own.replace(GHS_CLASS, ' ');
+    // Classification text after the CAS number: its percentage, if any, is on a later line of its own.
+    const below = unclassed !== own && !/\d/.test(unclassed) ? [1, 2, 3].map(k => (lines[i + k] || '').match(PCT_LINE)).find((m, k) => m && PCT_SHAPE(m[1]) && ![1, 2, 3].slice(0, k + 1).some(q => /\d{2,7}-\d{2}-\d/.test(lines[i + q] || ''))) : null;
+    const after = below ? ' ' + below[1] : unclassed + ' ' + nextPct(i + 1);
     const dotted = after.replace(/(\d),(\d{1,4})(?!\d)/g, '$1.$2'); // European decimal comma
     const cc = dotted.match(/((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?\s*%?\s*(?:(?:-|to|–)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?\s*%?)\s*(?:w\/w|wt\.?\s*%?|weight|by weight|%weight)?/i);
     // A lone number with no %, < or range may be a category or column number, so it is left without a % sign.
@@ -422,6 +462,28 @@ function gatherHazards(s2) {
   return found;
 }
 
+/** H-codes in a text, with the shorthand "H225-319-332" (or "H302, 312") read as H225, H319 and H332. */
+export function hCodes(text) {
+  const out = [];
+  for (const m of String(text ?? '').matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])((?:\s*[-\/]\s*[23]\d\d(?![0-9A-Za-z]))*)/g)) {
+    out.push('H' + m[1]);
+    for (const n of (m[2] || '').match(/[23]\d\d/g) || []) out.push('H' + n);
+  }
+  return [...new Set(out)];
+}
+
+/** The H-codes the ingredient section prints on each ingredient's row: from its CAS number up to the next CAS number. */
+function rowCodes(s3) {
+  const map = {};
+  let cur = null;
+  for (const line of String(s3 ?? '').split('\n')) {
+    const cas = (dashCas(line).match(/\b\d{2,7}-\d{2}-\d\b/g) || []).filter(validCas);
+    if (cas.length) cur = cas[cas.length - 1];
+    if (cur) for (const c of hCodes(line)) (map[cur] ||= []).includes(c) || map[cur].push(c);
+  }
+  return map;
+}
+
 /** Read one SDS. `pages` is [{number,text}] for that SDS. */
 export function readSds(pages0, opts = {}) {
   const pages = pages0.map(p => ({...p, text: dashCas(despace(p.text))}));
@@ -467,11 +529,12 @@ export function readSds(pages0, opts = {}) {
   const s2wide = !oldHazards && S[1] ? S[1].text.split('\n').filter(l => !/transport|shipping|\bDOT\b|IATA|IMDG|\bADR\b|TDG|regulat|NFPA|HMIS|WHMIS/i.test(l)).join('\n') + '\n' + s2 : s2;
   const notHazard = NOT_CLASSIFIED_MORE.test(s2) || (oldHazards ? /not (?:expected to be |considered )?(?:a )?health hazard|not classified as (?:a )?hazardous|non-?hazardous/i
     : /not (?:classified|a hazardous|considered hazardous|hazardous|a dangerous)|non[- ]?hazardous|no (?:known )?(?:significant )?hazards?\b|not regulated as hazardous|not a hazard|no risk exists to the health|no substances[^.]{0,110}hazardous|WHMIS\s*(?:class)?\s*:?\s*exempt|does not meet the criteria for classification|not dangerous according to|not be classifiable as hazardous|not classifiable as hazardous|do not consider this product[^.]{0,60}(?:physical|health) hazard|hazard statements?(?:\(s\))?\s*:?\s*(?:none|not applicable)\b|classification\s*:?\s*non[- ]?hazardous/i).test(s2wide);
-  const fp = flashPoint(s9), bp = boilingPointF(s9);
+  // Older forms print the flash point in Section 5 ("Flash Pt: 1.00 F  Method Used: Setaflash Closed Cup").
+  const fp = flashPoint(s9) || flashPoint((S[5]?.text ?? '').replace(/\bflash\s*pt\b\.?/gi, 'Flash point')), bp = boilingPointF(s9);
   // IFC 202 puts Class IIIB at 200 °F (93 °C), so "greater than 93 °C" is Class IIIB.
   if (fp && fp.op === '>' && fp.f >= 199.4 && fp.f < 200) fp.f = 200;
   const state = physicalStateOf(s9) || physicalStateOf(s2) || '';
-  const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[23]$/.test(c));
+  const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[239]$/.test(c)); // H229 (pressurized container) is an aerosol statement too
   const isLiquid = !isAerosol && (/liquid/i.test(state) || (!state && codes.some(c => /^H22[4-7]$/.test(c))));
   const hazards = [];
   const via = {code: 'hazard statement', class: 'GHS class table', phrase: 'standard hazard wording', 'r-phrase': 'pre-GHS R-phrase'};
@@ -573,12 +636,14 @@ export function readSds(pages0, opts = {}) {
   // Rule R16 (owner decision): a sheet whose hazard section could not be read, but which states plainly that the product is not hazardous, is taken at its word.
   // Every CAS number on it still goes through the CAS check. Transport lines are ignored, and a hedged "essentially non-hazardous" does not count.
   const unreadQ = /^(?:SDS Section 2 \(Hazard identification\) heading was not found|No hazard statement, GHS class or hazard wording|This is the pre-2012 OSHA MSDS form)/;
-  if (!hazards.length && !sparse && !garbled && questions.some(q => unreadQ.test(q))) {
+  // A flammable or combustible liquid class read from the flash point does not stop it: that class stays, as the SDS's own data.
+  const flashOnly = hazards.every(h => /^(?:Flammable|Combustible) liquid$/.test(h.type) && /flash point/i.test(h.sdsEvidence + ' ' + h.rationale));
+  if (flashOnly && !sparse && !garbled && questions.some(q => unreadQ.test(q))) {
     const flat = fullText.split('\n').filter(l => !/transport|shipping|\bDOT\b|IATA|IMDG|\bADR\b|\bTDG\b/i.test(l)).join(' ').replace(/\s+/g, ' ');
     const said = flat.match(/(?<!essentially )\b(?:not hazardous according to[^.]{0,60}(?:OSHA|hazard communication)|not (?:a )?hazardous (?:chemical|material|product)[^.]{0,40}(?:OSHA|1910\.1200|hazard communication)|not controlled under the HCS|(?:are |is )non-hazardous, non-flammable|not harmful to health[^.]{0,80}|does not meet the criteria for classification|not classified as hazardous)/i);
     if (said) {
       for (let k = questions.length - 1; k >= 0; k--) if (unreadQ.test(questions[k]) || (/^SDS Section 9 \(Physical/.test(questions[k]) && /fire hazard|non-flammable/i.test(said[0]))) questions.splice(k, 1);
-      mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', 'SDS text: "' + clean(said[0]).slice(0, 140) + '"', 'Rule R16: the hazard section could not be read, but the SDS states the product is not hazardous. Its CAS numbers are still checked.');
+      if (!hazards.length) mk('No applicable code hazard identified', 'Not applicable', 'Not applicable', 'SDS text: "' + clean(said[0]).slice(0, 140) + '"', 'Rule R16: the hazard section could not be read, but the SDS states the product is not hazardous. Its CAS numbers are still checked.');
     }
   }
   if (oldHazards && /\bflammable\b(?!\s*(?:limit|range))/i.test(s2.replace(/(?:non|not)(?:[- ]classified as)?[- ]?flammable/gi, '')) && !hazards.some(h => /flammable|combustible/i.test(h.type))) questions.push('The SDS warns that the product is flammable, but no flash point class was read. Classify it by hand.');
@@ -602,7 +667,7 @@ export function readSds(pages0, opts = {}) {
   // A code hazard named for an ingredient but not shown for the product turns on concentration, so a person decides it.
   if (!sparse && !garbled) {
     const mine = [...found.keys()];
-    const extra = [...new Set([...s3.matchAll(/\bH([23]\d\d)(?![0-9A-Za-z])/g)].map(x => 'H' + x[1]))].filter(c => H[c] && c !== 'H229' && !mine.includes(c));
+    const extra = hCodes(s3).filter(c => H[c] && c !== 'H229' && !mine.includes(c));
     if (extra.length) questions.push('Ingredient hazard to confirm: Section 3 lists ' + extra.map(c => c + ' (' + H[c][0].toLowerCase() + ')').join(', ') + ' for an ingredient, not shown for the product. Concentration decides' + (comps.length ? ': ' + comps.slice(0, 8).map(c => c.name + ' ' + c.cas + ' ' + (c.conc || 'percentage not read')).join('; ') : '') + '.');
   }
   const m = {
@@ -619,6 +684,11 @@ export function readSds(pages0, opts = {}) {
     incompatibilities: '', storageInformation: '', generalNotes: '',
     hazards, questions,
     casSection3: comps.map(c => c.cas),
+    section3Codes: rowCodes(s3), // H-codes printed on each ingredient's own row, by CAS number
+    // The ingredient section says outright that the product has no hazardous ingredient ("does not contain hazardous chemicals at or above a
+    // reportable level", "Contains no hazardous ingredients") and names no CAS number or withheld ingredient.
+    section3Empty: !!S[3] && !sparse && !garbled && !/\b\d{2,7}-\d{2}-\d\b/.test(dashCas(s3)) && !/trade secret|proprietary|confidential|withheld|not disclosed/i.test(s3)
+      && /\b(?:does not contain (?:any )?(?:hazardous|reportable)|contains no hazardous|no hazardous (?:ingredients|components|substances))\b/i.test(S[3].text),
     casSection3Text: [...new Set(dashCas(s3).match(/\b\d{2,7}-\d{2}-\d\b/g) || [])].filter(validCas), // every CAS printed in the ingredient section, read into a row or not
     productOral: productOral(S[11]?.text),
     oralLow: lowestOral(S[11]?.text),

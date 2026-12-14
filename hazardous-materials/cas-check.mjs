@@ -1,7 +1,7 @@
 // CAS hazard check against cas-hazards.json (EU CLP Annex VI Table 3). It adds hazards for a person to decide. It clears one only by a
 // stated rule (the concentration limits below, or Rule R1 where the SDS classifies the whole product); a CAS that is not listed says nothing about safety.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {H, SOFT} from './sds-reader.mjs?v=20261213e';
+import {H, SOFT} from './sds-reader.mjs?v=20261213l';
 
 // Health hits count only for corrosive, toxic and highly toxic (IBC Table 307.1(2), H-codes per 2024 IFC Table E104.2).
 const entry = c => c !== 'H229' && H[c] ? {type: H[c][0], cls: H[c][1], category: H[c][2]} : null;
@@ -16,7 +16,7 @@ export const DILUTE = [
   {limits: {H300: 0.1, H301: 10, H302: 60}, why: 'too dilute to make the product toxic by swallowing'},
   {limits: {H310: 0.5, H311: 20}, why: 'too dilute to make the product toxic by skin contact'},
   {limits: {H314: 5}, why: 'below the corrosive mixture limit, so the product is not corrosive (rule R10: 5% in total, 1% at pH 2 or less or 11.5 or more)'},
-  {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation', notGas: true},
+  {limits: {H330: 0.1, H331: 10}, why: 'too dilute to make the product toxic by inhalation (a mist; rule R17 for aerosol sprays)', notGas: true},
 ];
 
 // Rule R10: OSHA 1910.1200 Appendix A.2, Table A.2.3. A mixture is skin corrosion Category 1 when its Category 1 ingredients add up to 5% or more;
@@ -89,11 +89,17 @@ export function partConc(part) {
   return upperPercent(v) || /^(?:>=?|≥)\s*\d/.test(v) ? v : after; // an open-ended ">75%" is kept for the alloy rules; it never clears a hit on its own
 }
 
+/** A gas product: its state, or a gas hazard on a product that is not an aerosol. The inhalation defaults assume a mist, so they are never used for gases.
+ *  Rule R17 (owner decision): an aerosol spray can releases its liquid as a mist, so its liquid ingredients take the mist limits like any liquid product.
+ *  An aerosol is recognised by its state or by the SDS aerosol hazard (a spray can's Section 9 often says "liquid"). */
+const isAerosol = p => /aerosol/i.test(String(p.physicalState || '')) || p.hazards.some(h => !h.fromCasTable && /aerosol/i.test(h.type));
+const gasOrAerosol = p => /^gas$/i.test(String(p.physicalState || '').trim()) || (!isAerosol(p) && p.hazards.some(h => !h.fromCasTable && /^(?:flammable |compressed |oxidizing )?gas$/i.test(h.type)));
+
 /** Removes codes from the hits when the ingredients together are too dilute to matter. Returns what was removed. */
 function clearDilute(rows, p) {
   const out = [];
   for (const {limits, why, notGas} of DILUTE) {
-    if (notGas && /^(gas|aerosol)$/i.test(p.physicalState || '')) continue;
+    if (notGas && gasOrAerosol(p)) continue;
     const mine = rows.filter(r => r.fresh.some(c => limits[c]));
     const parts = mine.map(r => ({u: upperPercent(r.conc), limit: Math.min(...r.fresh.filter(c => limits[c]).map(c => limitFor(limits, r.cas, c, p)))}));
     if (!mine.length || parts.some(x => !x.u)) continue;
@@ -193,6 +199,7 @@ function clearBySdsClass(rows, p) {
 }
 
 // The EU list gives these metals their fire and water-reaction codes as powders; solid wire, rod and parts are not powders.
+const HCL = '7647-01-0';
 const POWDER_METALS = new Set(['7429-90-5', '7439-95-4', '7440-66-6', '7440-67-7', '7440-70-2']); // aluminium, magnesium, zinc, zirconium, calcium
 const POWDER_CODE = /^H(228|250|260|261)$/;
 const FINE = /powder|pulver|dust|granul|flake|thermal spray|\bmetco\b|\bamdry\b|diamalloy|colmonoy|filings|turnings|chips|shavings|ribbon|\bfoil\b|\bshot\b|\bgrit\b|paste|slurry|paint|primer|enamel|spray|braz\w* (?:tape|paste|preform)|tape preform/i;
@@ -311,7 +318,9 @@ function clearIngredientHold(p, table) {
   if (!q || !cleanRead(p)) return [];
   const codes = q.split('for an ingredient')[0].match(/H\d{3}/g) || [];
   const listed = String(p.components || '').split('; ').map(x => ({cas: casOf(x), u: upperPercent(partConc(x))}));
-  const carriersOf = c => listed.filter(i => (table.codes[i.cas] || '').split(' ').includes(c));
+  // An ingredient carries a code when the CAS list gives it, or when the SDS prints it on that ingredient's own row in Section 3.
+  const codesOf = cas => [...new Set([...(table.codes[cas] || '').split(' ').filter(Boolean), ...(p.section3Codes?.[cas] || [])])];
+  const carriersOf = c => listed.filter(i => codesOf(i.cas).includes(c));
   const shown = re => p.hazards.some(h => !h.fromCasTable && re.test(h.type));
   const state = String(p.physicalState || '');
   const soft = p.softSolid || SOFT.test(p.name + ' ' + (p.generalNotes || ''));
@@ -331,11 +340,11 @@ function clearIngredientHold(p, table) {
     if (/^H27[12]$/.test(c)) return carriers.length > 0 && carriers.every(i => i.u && OXIDIZER[i.cas]?.(i.u.value) === '');
     if (carriers.length && carriers.every(i => r1Allows(c, i.u?.value ?? null, p, i.cas))) return true; // Rule R1
     const group = DILUTE.find(g => g.limits[c]);
-    if (!group || (group.notGas && /^(gas|aerosol)$/i.test(state)) || !carriers.length) return false;
+    if (!group || (group.notGas && gasOrAerosol(p)) || !carriers.length) return false;
     // Add up every ingredient in the same group, as for CAS list hits.
     let sum = 0, below = false;
     for (const i of listed) {
-      const limits = (table.codes[i.cas] || '').split(' ').map(x => limitFor(group.limits, i.cas, x, p)).filter(Boolean);
+      const limits = codesOf(i.cas).map(x => limitFor(group.limits, i.cas, x, p)).filter(Boolean);
       if (!limits.length) continue;
       if (!i.u) return false;
       sum += i.u.value / Math.min(...limits); below ||= i.u.below;
@@ -353,7 +362,8 @@ function clearIngredientHold(p, table) {
  *  H311 and H331, so those codes are not counted. Highly toxic codes (H300, H310, H330, limits at or under 0.5%) and physical hazards keep their hits. */
 function clearUndisclosed(rows, p) {
   const s3 = p.section3Cas, listed = casTokens(String(p.components || ''));
-  if (!Array.isArray(s3) || !s3.length || !listed.length || !cleanRead(p)) return [];
+  // A Section 3 that was read and lists no CAS number at all counts as a list too: nothing on the sheet reached the cut-off.
+  if (!Array.isArray(s3) || !((s3.length && listed.length) || (p.section3Empty && !s3.length && !listed.length)) || !cleanRead(p)) return [];
   const gasLike = /^(gas|aerosol)$/i.test(String(p.physicalState || ''));
   const out = [];
   for (const r of rows) {
@@ -375,6 +385,9 @@ export function checkCas(p, table) {
   if (!list.length) return false;
   p.casChecked = table.version;
   const parts = String(p.components || '').split('; ');
+  const s3 = p.section3Cas, listedAll = casTokens(String(p.components || ''));
+  const s3read = Array.isArray(s3) && ((s3.length && listedAll.length) || (p.section3Empty && !s3.length && !listedAll.length)) && cleanRead(p);
+  const notes = [];
   const hits = [], add = new Map(), rows = [];
   for (const cas of new Set(list)) {
     const codes = (table.codes[cas] || '').split(' ').filter(c => entry(c) && !(p.oralSafe && /^H30[0-2]$/.test(c)));
@@ -386,9 +399,19 @@ export function checkCas(p, table) {
     const part = parts.find(x => x.includes(cas)) || '';
     const conc = partConc(part) || 'percentage not read';
     const name = part.split(' (CAS ')[0] || p.name;
+    // Rule R18 (owner decision): hydrogen chloride's H331 is for the anhydrous gas. Its rat 1-hour LC50 is 3,124 ppm, above the IFC toxic gas limit of
+    // 2,000 ppm, and hydrochloric acid mist is acute inhalation Category 4 (Health Canada WHMIS assessment). The acid stays corrosive by its own rules.
+    if (cas === HCL && fresh.includes('H331')) { fresh.splice(fresh.indexOf('H331'), 1); notes.push('Rule R18, ' + name + ' ' + cas + ': H331 not counted; the code toxic limit is a 1-hour LC50 of 2,000 ppm, and hydrogen chloride is 3,124 ppm (rat)'); if (!fresh.length) continue; }
+    // Rule R19 (owner decision): an ingredient that carries a health hazard code must be listed in Section 3 at 1% or more (OSHA Appendix D), so one
+    // that is not listed is taken as under 1%, and that percentage is used by the other rules for its physical hits too (hydrogen peroxide band, R1).
+    if (conc === 'percentage not read' && s3read && !s3.includes(cas) && !listedAll.includes(cas) && (table.codes[cas] || '').split(' ').some(c => /^H3\d\d$/.test(c))) {
+      rows.push({cas, name, conc: '<1%', fresh});
+      notes.push('Rule R19, ' + name + ' ' + cas + ': not listed in Section 3, so taken as under 1%');
+      continue;
+    }
     rows.push({cas, name, conc, fresh});
   }
-  const cleared = [...held, ...clearUndisclosed(rows, p), ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p), ...clearBySdsClass(rows, p)];
+  const cleared = [...held, ...notes, ...clearUndisclosed(rows, p), ...clearByState(rows, p), ...clearTrace(rows, p), ...clearFlammable(rows, p), ...clearMetals(rows, p), ...bandOxidizers(rows), ...clearPeroxide(rows, p), ...clearDilute(rows, p), ...clearBySdsClass(rows, p)];
   if (cleared.length) p.casCleared = cleared;
   for (const {cas, name, conc, fresh, oxidizer} of rows) {
     if (!fresh.length) continue;
