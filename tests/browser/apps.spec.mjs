@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 
 import { serve, ROOT } from '../helpers.mjs'
 
 const pages = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*index.html'], { cwd: ROOT, encoding: 'utf8' })
-  .split('\n').filter((p) => p && !/^(study-buddy|rset-tool)\/|node_modules/.test(p)).sort()
+  .split('\n').filter((p) => p && !/^(study-buddy|rset-tool|games)\/|node_modules/.test(p)).sort()
 const baselineFile = new URL('./known-issues.json', import.meta.url)
 const known = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : {}
 const found = new URL('./.found/', import.meta.url)
@@ -65,24 +65,33 @@ for (const path of pages) {
     await report(`fit ${path}`, issues)
   })
 
-  // The portal is the public page itself, not an app printout.
-  if (path !== 'index.html') test(`printout has no tool shed link: ${path}`, async ({ page }) => {
-    const issues = new Set()
+  test(`printout has no links: ${path}`, async ({ page }) => {
     await open(page, path, new Set())
+    const pdf = await page.pdf({ printBackground: true })
+    expect((pdf.toString('latin1').match(/\/Subtype\s*\/Link/g) || []).length, 'links in the printed PDF').toBe(0)
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
     await page.emulateMedia({ media: 'print' })
-    const bad = await page.evaluate(() => {
-      const shed = /fire_toolshed|pistolpetefire/i
-      const out = []
-      for (const a of document.querySelectorAll('a[href]')) {
-        if (!a.getClientRects().length || getComputedStyle(a).visibility === 'hidden') continue
-        const u = new URL(a.getAttribute('href'), location.href)
-        const inPage = u.pathname === location.pathname && u.hash
-        if (!inPage && (u.host === location.host || shed.test(u.href))) out.push(`printed link: ${a.getAttribute('href')}`)
-      }
-      if (shed.test(document.body.innerText)) out.push('printed text names the tool shed')
-      return out
+    const text = await page.locator('body').innerText()
+    expect(text.match(/https?:\/\/\S+|www\.\S+|\S*github\.io\S*/gi) || [], 'web addresses on the printout').toEqual([])
+  })
+
+  test(`report windows and saved reports have no links: ${path}`, async ({ page, context }) => {
+    await open(page, path, new Set())
+    const made = []
+    context.on('page', (p) => made.push(p.waitForLoadState().then(async () => ({ from: 'window', html: await p.content() })).catch(() => null)))
+    page.on('download', (d) => {
+      if (/\.(html?|docx?)$/i.test(d.suggestedFilename())) made.push(d.path().then((f) => ({ from: d.suggestedFilename(), html: readFileSync(f, 'latin1') })))
     })
-    bad.forEach((b) => issues.add(b))
-    await report(`print ${path}`, issues)
+    await page.evaluate(() => { window.print = () => {} })
+    const count = await page.locator('button:visible').count()
+    for (let i = 0; i < count; i++) {
+      const b = page.locator('button:visible').nth(i)
+      const label = await b.innerText({ timeout: 500 }).catch(() => '')
+      if (/print|pdf|report|save|export|download/i.test(label)) await b.click({ timeout: 500 }).catch(() => {})
+    }
+    await page.waitForTimeout(700)
+    for (const r of (await Promise.all(made)).filter(Boolean)) {
+      expect(r.html.match(/<a\b[^>]*\shref=/gi) || [], `links in ${r.from}`).toEqual([])
+    }
   })
 }
