@@ -322,6 +322,12 @@
     return rows;
   }
 
+  /** With only one demand saved, name that demand so the report does not read as a comparison of two. */
+  function onlyDemand(g) {
+    var spr = g.sprinklerGpm != null, ff = g.fireFlowGpm != null;
+    return spr === ff ? "" : spr ? "Sprinkler demand" : "Fire flow";
+  }
+
   function demandRow(name, present, flow, pressureLabel, duration, source) {
     if (!present) {
       return "<tr class=\"flag screen-only\"><td>" + esc(name) + "</td><td colspan=\"4\">Not yet run; no saved capture. Source: " + esc(source) + "</td></tr>";
@@ -376,13 +382,14 @@
       "<table><thead><tr><th>Demand</th><th>Flow</th><th>Pressure</th><th>Duration</th><th>Source</th></tr></thead><tbody>" +
       demandRow("Sprinkler", gov.sprinklerGpm != null, gov.sprinklerGpm != null ? gov.sprinklerGpm + " gpm" : "", gov.sprinklerPsi != null ? gov.sprinklerPsi + " psi discharge" : "—", gov.sprinklerMin != null ? gov.sprinklerMin + " min" : "—", sprSrc) +
       demandRow("Fire flow", gov.fireFlowGpm != null, gov.fireFlowGpm != null ? gov.fireFlowGpm + " gpm" : "", gov.fireFlowResidualPsi != null ? gov.fireFlowResidualPsi + " psi hydrant residual" : "—", gov.fireFlowMin != null ? gov.fireFlowMin + " min" : "—", ffSrc) +
-      "<tr><td><strong>Governing demand</strong></td><td><strong>" +
+      "<tr><td><strong>" + (onlyDemand(gov) || "Governing demand") + "</strong></td><td><strong>" +
       (gov.flowGpm != null ? gov.flowGpm + " gpm" : "—") + "</strong></td><td><strong>" +
       (gov.dischargePsi != null ? round1(gov.dischargePsi) + " psi discharge" : "<span class=\"screen-only\">Discharge not entered</span>") +
       "</strong></td><td>" + (gov.gallons != null ? gov.gallons.toLocaleString() + " gal (" + esc(gov.volumeSource) + ")" : "—") +
-      "</td><td>Greater of the two demands, not the sum" +
-      (gov.sumGpm != null ? ". The sum would be " + gov.sumGpm + " gpm and is not used." : ".") +
-      (gov.dischargeSource ? " Discharge: " + esc(gov.dischargeSource) + "." : "") +
+      "</td><td>" + [
+        onlyDemand(gov) ? "" : "Greater of the two demands, not the sum" + (gov.sumGpm != null ? ". The sum would be " + gov.sumGpm + " gpm and is not used." : "."),
+        gov.dischargeSource ? "Discharge: " + esc(gov.dischargeSource) + "." : "",
+      ].filter(Boolean).join(" ") +
       "</td></tr></tbody></table>";
     var notes = (gov.dischargeNotes || []).map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("");
     var room = snap.roomPlanHtml

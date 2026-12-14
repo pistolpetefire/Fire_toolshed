@@ -33,3 +33,19 @@ test('client copy: a failed check still prints', async ({ page }) => {
   model.supply = { sprinkler: { status: 'FAIL', message: 'Demand is above the supply curve; test data missing margin.' } }
   expect(await show(page, summary.buildHtml(model, ''), 'print')).toContain('Demand is above the supply curve')
 })
+
+const fireOnly = { 'fireToolshed.fireFlowHandoff.v1': JSON.stringify({ flowGpm: 1500, residualPsi: 20, durationMin: 120, totalGallons: 180000, codeBasis: 'nfpa1', edition: '2021' }) }
+const capture = (data, key) => JSON.parse(data[key])
+
+for (const [label, data] of [['Sprinkler demand', sprinklerOnly], ['Fire flow', fireOnly]]) {
+  test(`client copy: only ${label.toLowerCase()} saved is not called governing`, async ({ page }) => {
+    const summaryText = await show(page, summary.buildHtml(summary.load(memory(data)), ''), 'print')
+    expect(summaryText).not.toMatch(/governing|greater of/i)
+    expect(summaryText).toContain(label)
+    const snap = label === 'Fire flow'
+      ? { fireflow: capture(data, 'fireToolshed.fireFlowHandoff.v1') }
+      : { sprinkler: capture(data, 'fireToolshed.sprinklerHandoff.v1') }
+    const pumpText = await show(page, pump.buildHtml(snap), 'print')
+    expect(pumpText).not.toMatch(/governing demand|greater of/i)
+  })
+}

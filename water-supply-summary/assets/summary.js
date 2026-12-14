@@ -586,7 +586,7 @@
         result: model.sprinkler ? (round0(model.sprinkler.flowGpm) + " gpm @ " + round1(num(model.sprinkler.pressurePsi)) + " psi discharge · " + round0(num(model.sprinkler.durationMin) || 0) + " min · " + round0(num(model.sprinkler.flowGpm) * (num(model.sprinkler.durationMin) || 0)) + " gal") : "Not yet run",
       },
       {
-        step: "Greater of the two demands",
+        step: onlyDemand(g) || "Greater of the two demands",
         basis: "Supply is the greater demand, not the sum",
         input: (g.sprinklerGpm != null ? g.sprinklerGpm + " gpm sprinkler" : "sprinkler missing") + " and " + (g.fireFlowGpm != null ? g.fireFlowGpm + " gpm fire flow" : "fire flow missing"),
         result: g.flowGpm != null ? (g.flowGpm + " gpm from " + g.flowSource + (g.gallons != null ? " · " + g.gallons.toLocaleString() + " gal from " + g.volumeSource : "") + (g.sumGpm != null ? ". Sum " + g.sumGpm + " gpm is not used." : "")) : "Not yet run",
@@ -642,6 +642,12 @@
   }
   function screenOnly(text) { return wip(text) ? " screen-only" : ""; }
 
+  /** With only one demand saved, name that demand so the report does not read as a comparison of two. */
+  function onlyDemand(g) {
+    var spr = g.sprinklerGpm != null, ff = g.fireFlowGpm != null;
+    return spr === ff ? "" : spr ? "Sprinkler demand" : "Fire flow";
+  }
+
   function serviceLineHtml(sl) {
     if (!sl || !sl.leadInIn) return "<p class=\"flag screen-only\">Service Line Sizer has no saved result with a known demand. Open it and use Toolshed demand to save the lead-in size.</p>";
     return "<p><strong>Lead-in " + esc(sl.leadInIn) + " in.</strong> at " + round1(num(sl.leadFps)) + " ft/s, riser " + esc(sl.riserIn) + " in. at " + round1(num(sl.riserFps)) + " ft/s, backflow " + esc(sl.bfpIn) + " in. (provisional). Lead-in " + esc(sl.leadLengthFt) + " ft. Friction lead-in / riser " + round1(num(sl.leadFrictionPsi)) + " / " + round1(num(sl.riserFrictionPsi)) + " psi, backflow " + round1(num(sl.bfpLossPsi)) + " psi, valves " + round1(num(sl.valveLossPsi)) + " psi. Source: Service Line Sizer (" + esc(sl.status) + ").</p>";
@@ -655,7 +661,7 @@
     }
     var rows = row("Sprinkler demand at the base of the riser vs the hydrant test (N^1.85, elevation, margin)", sp.sprinkler) +
       row("Fire flow vs the hydrant test at its residual", sp.fireflow) +
-      row("Pump plus supply at the governing flow vs discharge demand", sp.pump);
+      row("Pump plus supply at the " + (onlyDemand(model.governing || {}).toLowerCase() || "governing flow") + " vs discharge demand", sp.pump);
     var notes = [];
     if (sp.sprinkler) (sp.sprinkler.notes || []).forEach(function (n) { notes.push(n); });
     if (sp.pump) (sp.pump.notes || []).forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); });
@@ -685,7 +691,7 @@
     var demandFlow = num(pump.systemFlow) > 0 ? round0(num(pump.systemFlow)) : g.flowGpm;
     var coverDate = model.cover.date || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     var glance = [
-      ["Governing flow", g.flowGpm != null ? g.flowGpm.toLocaleString() + " gpm" : "Not run"],
+      [onlyDemand(g) || "Governing flow", g.flowGpm != null ? g.flowGpm.toLocaleString() + " gpm" : "Not run"],
       ["Discharge demand", g.dischargePsi != null ? g.dischargePsi + " psi" : "Not entered"],
       ["Pump rating", (model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "Not required (supply covers demand)" : num(pump.ratedGPM) > 0 ? round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi" : "Not run"],
       ["Tank shell", model.tankMath && model.tankMath.requiredShellGal ? model.tankMath.requiredShellGal.toLocaleString() + " gal" : "Not run"],
@@ -702,7 +708,7 @@
     var tankLine = "Not yet run.";
     if (model.tankMath) {
       tankLine = model.tankMath.baseGal.toLocaleString() + " gal from flow × duration";
-      if (model.tankState && num(model.tankState.governingVolumeGal) > 0) tankLine += " (greater stored volume, not the sum of the two demands)";
+      if (!onlyDemand(g) && model.tankState && num(model.tankState.governingVolumeGal) > 0) tankLine += " (greater stored volume, not the sum of the two demands)";
       tankLine += ". Safety " + model.tankMath.safetyPct + "% and unusable " + model.tankMath.unusablePct + "% → shell " + (model.tankMath.requiredShellGal || "—").toLocaleString() + " gal.";
     }
     var pick = model.tankPick;
@@ -736,9 +742,10 @@
       "<table><thead><tr><th>Step</th><th>Field</th><th>Check</th><th>Detail</th></tr></thead><tbody>" + checkRows + "</tbody></table></section>" +
       "<section class=\"sheet\"><h2>Final results at a glance</h2><div class=\"glance\">" +
       glance.map(function (c) { return "<div class=\"" + screenOnly(c[1]).trim() + "\"><span class=\"meta\">" + esc(c[0]) + "</span><strong>" + esc(c[1]) + "</strong></div>"; }).join("") +
-      "</div><p class=\"meta\">Governing flow is the greater of sprinkler demand and fire flow" +
-      (g.sumGpm != null ? " (the sum, " + g.sumGpm.toLocaleString() + " gpm, is not used)" : "") +
-      (g.dischargeSource ? ". Discharge pressure is " + g.dischargeSource : "") + ".</p></section>" +
+      "</div><p class=\"meta\">" + [
+        onlyDemand(g) ? "" : "Governing flow is the greater of sprinkler demand and fire flow" + (g.sumGpm != null ? " (the sum, " + g.sumGpm.toLocaleString() + " gpm, is not used)" : "") + ".",
+        g.dischargeSource ? "Discharge pressure is " + g.dischargeSource + "." : "",
+      ].filter(Boolean).join(" ") + "</p></section>" +
       "<section class=\"sheet\"><h2>How we got here</h2><table><thead><tr><th>Step</th><th>Code basis and edition</th><th>Input</th><th>Result</th></tr></thead><tbody>" +
       traceRows + "</tbody></table></section>" +
       supplySection(model) +
