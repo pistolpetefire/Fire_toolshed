@@ -171,7 +171,7 @@
         name: "Churn (shutoff)",
         flow: 0,
         psi: round1(churn),
-        note: Number.isFinite(churnIn) && churnIn > 0 ? "Entered churn. Limit is 140% of rated pressure (NFPA 20-2022 §6.2)." : "Not entered. Shown at the 140% limit (NFPA 20-2022 §6.2).",
+        note: Number.isFinite(churnIn) && churnIn > 0 ? "Entered churn. Limit is 140% of rated pressure (NFPA 20-2022 §6.2)." : "Shown at the 140% limit (NFPA 20-2022 §6.2).",
       },
       { name: "100% rated", flow: round0(q), psi: round1(p), note: "Rated capacity and pressure (NFPA 20-2022 §6.2)." },
       { name: "150% flow", flow: round0(q * 1.5), psi: round1(p * 0.65), note: "150% of rated flow at not less than 65% of rated pressure (NFPA 20-2022 §6.2)." },
@@ -196,7 +196,7 @@
     var pad = { l: 56, r: 16, t: 28, b: 42 };
     if (!(q > 0) || !(p > 0)) {
       return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" class="chart" role="img" aria-label="Pump curve not drawn">' +
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" class="chart screen-only" role="img" aria-label="Pump curve not drawn">' +
         '<rect width="100%" height="100%" fill="#fff" stroke="#cbd5e1"/>' +
         '<text x="24" y="48" font-size="16" font-weight="700" fill="#1e3a8a">Pump curve</text>' +
         '<text x="24" y="80" font-size="14" fill="#b45309">Pump rating is missing, so the curve is not drawn. Enter rated flow and pressure, then print again.</text>' +
@@ -236,7 +236,7 @@
       body.push('<circle cx="' + X(demandPt.x).toFixed(1) + '" cy="' + Y(demandPt.y).toFixed(1) + '" r="7" fill="#dc2626"/>');
       body.push('<text x="' + (X(demandPt.x) + 10).toFixed(1) + '" y="' + (Y(demandPt.y) + 16).toFixed(1) + '" font-size="11" fill="#991b1b">Demand ' + round0(demandPt.x) + " gpm @ " + round1(demandPt.y) + " psi</text>");
     } else {
-      body.push('<text x="' + pad.l + '" y="' + (pad.t + 18) + '" font-size="12" fill="#b45309">Discharge demand is missing, so the demand point is not plotted.</text>');
+      body.push('<text x="' + pad.l + '" y="' + (pad.t + 18) + '" font-size="12" class="screen-only" fill="#b45309">Discharge demand is missing, so the demand point is not plotted.</text>');
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" class="chart" role="img" aria-label="Pump curve versus discharge demand" font-family="Arial, Helvetica, sans-serif">' + body.join("") + "</svg>";
   }
@@ -246,7 +246,7 @@
     var cls = missing ? "flag" : (state === "optional" ? "optional" : "ok");
     var mark = state === "missing" ? "Missing" : state === "not-run" ? "Not yet run" : state === "optional" ? "Not entered" : "Entered";
     return (
-      "<tr class=\"" + cls + "\"><td>" + esc(label) + "</td><td>" + (value === "" || value == null ? "—" : esc(value)) +
+      "<tr class=\"" + cls + (state === "ok" ? "" : " screen-only") + "\"><td>" + esc(label) + "</td><td>" + (value === "" || value == null ? "—" : esc(value)) +
       "</td><td>" + mark + "</td></tr>"
     );
   }
@@ -324,7 +324,7 @@
 
   function demandRow(name, present, flow, pressureLabel, duration, source) {
     if (!present) {
-      return "<tr class=\"flag\"><td>" + esc(name) + "</td><td colspan=\"4\">Not yet run; no saved capture. Source: " + esc(source) + "</td></tr>";
+      return "<tr class=\"flag screen-only\"><td>" + esc(name) + "</td><td colspan=\"4\">Not yet run; no saved capture. Source: " + esc(source) + "</td></tr>";
     }
     return (
       "<tr><td>" + esc(name) + "</td><td>" + esc(flow) + "</td><td>" + esc(pressureLabel) + "</td><td>" + esc(duration) +
@@ -350,7 +350,7 @@
     ".banner strong{color:#9a3412}",
     "ul{margin:0.3rem 0 0.6rem;padding-left:1.15rem}",
     "@page{size:letter;margin:0.55in}",
-    "@media print{body{background:#fff} .no-print{display:none!important} svg,table,.card,.chart{overflow:visible} svg{max-width:100%;height:auto}}",
+    "@media print{body{background:#fff} .no-print,.screen-only{display:none!important} svg,table,.card,.chart{overflow:visible} svg{max-width:100%;height:auto}}",
   ].join("");
 
   function buildHtml(snap) {
@@ -369,7 +369,7 @@
       ? points.map(function (p) {
         return "<tr><td>" + esc(p.name) + "</td><td>" + esc(String(p.flow)) + "</td><td>" + esc(String(p.psi)) + "</td><td>" + esc(p.note) + "</td></tr>";
       }).join("")
-      : "<tr class=\"flag\"><td colspan=\"4\">Not yet run. Enter a rated flow and pressure.</td></tr>";
+      : "<tr class=\"flag screen-only\"><td colspan=\"4\">Not yet run. Enter a rated flow and pressure.</td></tr>";
     var sprSrc = "Sprinkler System Estimator capture (fireToolshed.sprinklerHandoff.v1)";
     var ffSrc = "Fire Flow Calculator capture (fireToolshed.fireFlowHandoff.v1). 20 psi is the hydrant residual, not pump discharge pressure.";
     var demandTable =
@@ -378,7 +378,7 @@
       demandRow("Fire flow", gov.fireFlowGpm != null, gov.fireFlowGpm != null ? gov.fireFlowGpm + " gpm" : "", gov.fireFlowResidualPsi != null ? gov.fireFlowResidualPsi + " psi hydrant residual" : "—", gov.fireFlowMin != null ? gov.fireFlowMin + " min" : "—", ffSrc) +
       "<tr><td><strong>Governing demand</strong></td><td><strong>" +
       (gov.flowGpm != null ? gov.flowGpm + " gpm" : "—") + "</strong></td><td><strong>" +
-      (gov.dischargePsi != null ? round1(gov.dischargePsi) + " psi discharge" : "Discharge not entered") +
+      (gov.dischargePsi != null ? round1(gov.dischargePsi) + " psi discharge" : "<span class=\"screen-only\">Discharge not entered</span>") +
       "</strong></td><td>" + (gov.gallons != null ? gov.gallons.toLocaleString() + " gal (" + esc(gov.volumeSource) + ")" : "—") +
       "</td><td>Greater of the two demands, not the sum" +
       (gov.sumGpm != null ? ". The sum would be " + gov.sumGpm + " gpm and is not used." : ".") +
@@ -387,7 +387,7 @@
     var notes = (gov.dischargeNotes || []).map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("");
     var room = snap.roomPlanHtml
       ? "<div class=\"room\">" + snap.roomPlanHtml + "</div>"
-      : "<p class=\"banner\"><strong>Not yet run.</strong> The pump room plan has not been drawn. Open the Pump Room Size tab after a rating is entered, then print again.</p>";
+      : "<p class=\"banner screen-only\"><strong>Not yet run.</strong> The pump room plan has not been drawn. Open the Pump Room Size tab after a rating is entered, then print again.</p>";
     var code = snap.codeNotesHtml
       ? snap.codeNotesHtml
       : "<ul><li>Performance points follow NFPA 20-2022 §6.2: rated duty, churn not over 140% of rated pressure, and 150% flow at not less than 65% of rated pressure.</li><li>UFC 3-600-01 applies when UFC mode is on. Confirm the adopted edition.</li><li>Diesel fuel storage, when used, follows NFPA 20-2022 §11.4.</li></ul>";
@@ -402,7 +402,7 @@
       "<br><strong>UFC mode</strong> " + (snap.ufcMode ? "On" : "Off") +
       "<br><strong>Driver</strong> " + esc(snap.driverType || "—") +
       "<br><strong>Printed</strong> " + esc(when || "—") + "</p></section>" +
-      "<section class=\"banner\" id=\"printAudit\"><strong>Input check before print.</strong> " +
+      "<section class=\"banner screen-only\" id=\"printAudit\"><strong>Input check (screen only, does not print).</strong> " +
       bad.length + " item" + (bad.length === 1 ? "" : "s") + " missing or not yet run. Blank optional fields are marked “Not entered.”" +
       (bad.length ? "<ul>" + bad.map(function (r) { return "<li>" + esc(r.label) + "</li>"; }).join("") + "</ul>" : "<p>Required inputs are filled.</p>") +
       "</section>" +
@@ -411,16 +411,16 @@
       "<h2>Selected pump rating</h2><p>" +
       (num(snap.ratedGPM) > 0 && num(snap.ratedPSI) > 0
         ? "<strong>" + round0(num(snap.ratedGPM)) + " gpm @ " + round1(num(snap.ratedPSI)) + " psi</strong>"
-        : "<strong>Not entered.</strong>") +
+        : "<strong class=\"screen-only\">Not entered.</strong>") +
       " Duty flow in the form: " + (num(snap.systemFlow) > 0 ? round0(num(snap.systemFlow)) + " gpm" : "—") +
-      ". Discharge demand on this report: " + (gov.dischargePsi != null ? round1(gov.dischargePsi) + " psi (" + esc(gov.dischargeSource) + ")" : "not shown") +
+      (gov.dischargePsi != null ? ". Discharge demand on this report: " + round1(gov.dischargePsi) + " psi (" + esc(gov.dischargeSource) + ")" : "") +
       ".</p>" +
-      "<h2>NFPA 20 test points</h2><table><thead><tr><th>Point</th><th>Flow (gpm)</th><th>Pressure (psi)</th><th>Note</th></tr></thead><tbody>" +
+      "<h2" + (points.length ? "" : " class=\"screen-only\"") + ">NFPA 20 test points</h2><table" + (points.length ? "" : " class=\"screen-only\"") + "><thead><tr><th>Point</th><th>Flow (gpm)</th><th>Pressure (psi)</th><th>Note</th></tr></thead><tbody>" +
       pointRows + "</tbody></table>" +
-      "<h2>Pump curve</h2>" + curveSvg(snap, gov) +
+      "<h2" + (points.length ? "" : " class=\"screen-only\"") + ">Pump curve</h2>" + curveSvg(snap, gov) +
       "<h2>Driver horsepower estimate</h2><p>" + esc(driverLine) + "</p>" +
       (snap.driverDetail ? "<p>" + esc(snap.driverDetail) + "</p>" : "") +
-      "<h2>Pump room plan</h2>" + room +
+      "<h2" + (snap.roomPlanHtml ? "" : " class=\"screen-only\"") + ">Pump room plan</h2>" + room +
       "<h2>Code notes</h2>" + code +
       "<p class=\"meta\">Preliminary only. Confirm the manufacturer curve, the certified test, and the authority having jurisdiction. Report logo follows the shared Toolshed choice (AI&amp;P + Benham, Benham, Haskell, upload, and the other shared options).</p>" +
       "</main></body></html>"

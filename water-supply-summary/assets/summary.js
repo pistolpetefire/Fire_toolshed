@@ -379,7 +379,7 @@
       ? "The sum would be " + gov.sumGpm.toLocaleString() + " gpm and is not the supply."
       : "One or both demands are not saved, so a sum is not shown.";
     body.push('<text x="16" y="200" font-size="12" fill="#475569">' + esc(cap) + "</text>");
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" class="chart" role="img" aria-label="Demand comparison bars" font-family="Arial, Helvetica, sans-serif">' + body.join("") + "</svg>";
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" class="chart' + (gov.sumGpm != null ? "" : " screen-only") + '" role="img" aria-label="Demand comparison bars" font-family="Arial, Helvetica, sans-serif">' + body.join("") + "</svg>";
   }
 
   function firstText() {
@@ -632,11 +632,18 @@
     ".meta{color:#475569;font-family:system-ui,Segoe UI,sans-serif;font-size:0.85rem}",
     "ul{margin:0.3rem 0 0;padding-left:1.15rem}",
     "@page{size:letter;margin:0.55in}",
-    "@media print{body{background:#fff}.no-print{display:none!important}.sheet{border:0;padding:0;margin:0 0 0.6rem}svg,table,.glance div{overflow:visible}svg{max-width:100%;height:auto}}",
+    "@media print{body{background:#fff}.no-print,.screen-only{display:none!important}.sheet{border:0;padding:0;margin:0 0 0.6rem}svg,table,.glance div{overflow:visible}svg{max-width:100%;height:auto}}",
   ].join("");
 
+  /** Unfinished items show on screen for the preparer and are left off the printed client copy. A failed check always prints. */
+  function wip(text) {
+    var s = String(text);
+    return /not yet run|not run|not entered|not saved|not captured|not shown|not checked|no saved|no capture|missing|has not|incomplete|unresolved/i.test(s) && !/\bfail|does not pass/i.test(s);
+  }
+  function screenOnly(text) { return wip(text) ? " screen-only" : ""; }
+
   function serviceLineHtml(sl) {
-    if (!sl || !sl.leadInIn) return "<p class=\"flag\">Service Line Sizer has no saved result with a known demand. Open it and use Toolshed demand to save the lead-in size.</p>";
+    if (!sl || !sl.leadInIn) return "<p class=\"flag screen-only\">Service Line Sizer has no saved result with a known demand. Open it and use Toolshed demand to save the lead-in size.</p>";
     return "<p><strong>Lead-in " + esc(sl.leadInIn) + " in.</strong> at " + round1(num(sl.leadFps)) + " ft/s, riser " + esc(sl.riserIn) + " in. at " + round1(num(sl.riserFps)) + " ft/s, backflow " + esc(sl.bfpIn) + " in. (provisional). Lead-in " + esc(sl.leadLengthFt) + " ft. Friction lead-in / riser " + round1(num(sl.leadFrictionPsi)) + " / " + round1(num(sl.riserFrictionPsi)) + " psi, backflow " + round1(num(sl.bfpLossPsi)) + " psi, valves " + round1(num(sl.valveLossPsi)) + " psi. Source: Service Line Sizer (" + esc(sl.status) + ").</p>";
   }
 
@@ -644,7 +651,7 @@
     var sp = model.supply || {};
     function row(label, r) {
       if (!r) return "";
-      return "<tr><td>" + esc(label) + "</td><td><strong>" + esc(r.status) + "</strong></td><td>" + esc(r.message || "") + "</td></tr>";
+      return "<tr class=\"" + screenOnly(r.status + " " + (r.status === "UNRESOLVED" ? "" : r.message)) + "\"><td>" + esc(label) + "</td><td><strong>" + esc(r.status) + "</strong></td><td>" + esc(r.message || "") + "</td></tr>";
     }
     var rows = row("Sprinkler demand at the base of the riser vs the hydrant test (N^1.85, elevation, margin)", sp.sprinkler) +
       row("Fire flow vs the hydrant test at its residual", sp.fireflow) +
@@ -652,10 +659,11 @@
     var notes = [];
     if (sp.sprinkler) (sp.sprinkler.notes || []).forEach(function (n) { notes.push(n); });
     if (sp.pump) (sp.pump.notes || []).forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); });
-    return "<section class=\"sheet\"><h2>Supply check</h2>" +
+    var checked = [sp.sprinkler, sp.fireflow, sp.pump].some(function (r) { return r && !wip(r.status); });
+    return "<section class=\"sheet" + (checked ? "" : " screen-only") + "\"><h2>Supply check</h2>" +
       (rows ? "<table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>" + rows + "</tbody></table>"
-            : "<p class=\"flag\">" + esc(sp.reason || "Not run: needs a saved flow test and a sprinkler demand.") + "</p>") +
-      notes.map(function (n) { return "<p class=\"flag\">" + esc(n) + "</p>"; }).join("") +
+            : "<p class=\"flag screen-only\">" + esc(sp.reason || "Not run: needs a saved flow test and a sprinkler demand.") + "</p>") +
+      notes.map(function (n) { return "<p class=\"flag" + screenOnly(n) + "\">" + esc(n) + "</p>"; }).join("") +
       (sp.testSource ? "<p class=\"meta\">Flow test used: " + esc(sp.testSource) + ".</p>" : "") + (sp.leadInLossSource ? "<p class=\"meta\">Lead-in loss deducted: " + esc(sp.leadInLossSource) + ".</p>" : "") + "<p class=\"meta\">Elevations and margin come from Sprinkler Calc Import. The margin is a project policy, not a code figure.</p></section>";
   }
 
@@ -664,7 +672,7 @@
     if (calcs.length < 2) return "";
     var rows = calcs.map(function (c) {
       var st = c.supplyStatus === "adequate" ? "Supply covers it" : c.supplyStatus === "pump_required" ? "Short " + round1(Math.abs(num(c.supplyMarginPsi))) + " psi, pump or larger main needed" : "Not checked";
-      return "<tr><td>" + esc(c.areaName || c.fileName || "Calc") + (c.drawingNo ? " (dwg " + esc(c.drawingNo) + ")" : "") + "</td><td>" + round0(num(c.flowGpm)) + " gpm @ " + round1(num(c.pressurePsi)) + " psi</td><td>" + round0(num(c.durationMin)) + " min</td><td>" + esc(st) + "</td><td>" + (c.controlling ? "Controls the chain" : "") + "</td></tr>";
+      return "<tr><td>" + esc(c.areaName || c.fileName || "Calc") + (c.drawingNo ? " (dwg " + esc(c.drawingNo) + ")" : "") + "</td><td>" + round0(num(c.flowGpm)) + " gpm @ " + round1(num(c.pressurePsi)) + " psi</td><td>" + round0(num(c.durationMin)) + " min</td><td>" + "<span class=\"" + screenOnly(st).trim() + "\">" + esc(st) + "</span></td><td>" + (c.controlling ? "Controls the chain" : "") + "</td></tr>";
     }).join("");
     return "<section class=\"sheet\"><h2>Imported hydraulic calcs</h2><table><thead><tr><th>Remote area</th><th>Demand at the source (incl. hose)</th><th>Duration</th><th>Against the hydrant test</th><th></th></tr></thead><tbody>" + rows + "</tbody></table><p class=\"meta\">Each calc is checked on its own. The calc with the smallest supply margin controls pump and loop; the tank is sized from the largest flow × duration of the calcs imported.</p></section>";
   }
@@ -684,7 +692,7 @@
       ["Main", model.loopReport.resultSize ? model.loopReport.resultSize + " in." : (model.loopReport.loopSize ? "Not run (saved inputs only)" : "Not run")],
     ];
     var traceRows = trace(model).map(function (r) {
-      return "<tr><td>" + esc(r.step) + "</td><td>" + esc(r.basis) + "</td><td>" + esc(r.input) + "</td><td>" + esc(r.result) + "</td></tr>";
+      return "<tr class=\"" + screenOnly(r.basis + " " + r.input + " " + r.result) + "\"><td>" + esc(r.step) + "</td><td>" + esc(r.basis) + "</td><td>" + esc(r.input) + "</td><td>" + esc(r.result) + "</td></tr>";
     }).join("");
     var checkRows = auditRows.map(function (r) {
       return "<tr class=\"" + (r.state === "ok" ? "" : "flag") + "\"><td>" + esc(r.step) + "</td><td>" + esc(r.label) + "</td><td>" + (r.state === "ok" ? "Entered" : /^FAIL/.test(r.detail) ? "Check failed" : "Missing or not yet run") + "</td><td>" + esc(r.detail) + "</td></tr>";
@@ -711,7 +719,7 @@
       "<ul><li><strong>Cover</strong> uses the shared project name, then the site, preparer, and date saved on the tank, loop, sprinkler, or flow-test record.</li>" +
       "<li><strong>Greater of, not the sum.</strong> Sprinkler demand and fire flow stay separate. The supply rate is the larger gpm. The volume is the larger of the two flow × duration products.</li>" +
       "<li><strong>Pump discharge</strong> is the sprinkler capture pressure, or the System Demand Pressure entered on Fire Pump Sizer when that entry is not the fire-flow hydrant residual. The 20 psi residual is never the discharge demand.</li>" +
-      "<li><strong>Before print</strong> every cover field and each step is checked. Missing or not-yet-run items stay on the sheet in the input check.</li>" +
+      "<li><strong>Before print</strong> every cover field and each step is checked. Missing or not-yet-run items show on screen only and are left off the printed client copy.</li>" +
       "<li><strong>Logo</strong> is the shared report logo (AI&amp;P + Benham, Benham, Haskell, upload, and the other shared choices).</li>" +
       "<li>Code cites are at section level. This page does not invent table numbers.</li></ul>" +
       "<p>What is not stored is listed at the end of the report. Close this note and use Print / Save PDF when the check is acceptable.</p>" +
@@ -724,31 +732,31 @@
       "<br><strong>Prepared by</strong> " + esc(model.cover.preparer || "—") + "<br><strong>Date</strong> " + esc(coverDate) +
       (model.pathMode ? "<br><strong>Path mode</strong> " + esc(model.pathMode) : "") + "</p>" +
       "<p class=\"meta\">Preliminary chain from saved work in this browser. Not a sealed design and not an authority-having-jurisdiction approval.</p></section>" +
-      "<section class=\"sheet\"><h2>Input check before print</h2><p class=\"meta\">" + bad.length + " item" + (bad.length === 1 ? "" : "s") + " missing or not yet run.</p>" +
+      "<section class=\"sheet screen-only\"><h2>Input check before print</h2><p class=\"meta\">Shown on screen only. It does not print.</p><p class=\"meta\">" + bad.length + " item" + (bad.length === 1 ? "" : "s") + " missing or not yet run.</p>" +
       "<table><thead><tr><th>Step</th><th>Field</th><th>Check</th><th>Detail</th></tr></thead><tbody>" + checkRows + "</tbody></table></section>" +
       "<section class=\"sheet\"><h2>Final results at a glance</h2><div class=\"glance\">" +
-      glance.map(function (c) { return "<div><span class=\"meta\">" + esc(c[0]) + "</span><strong>" + esc(c[1]) + "</strong></div>"; }).join("") +
+      glance.map(function (c) { return "<div class=\"" + screenOnly(c[1]).trim() + "\"><span class=\"meta\">" + esc(c[0]) + "</span><strong>" + esc(c[1]) + "</strong></div>"; }).join("") +
       "</div><p class=\"meta\">Governing flow is the greater of sprinkler demand and fire flow" +
       (g.sumGpm != null ? " (the sum, " + g.sumGpm.toLocaleString() + " gpm, is not used)" : "") +
-      ". Discharge pressure is " + (g.dischargeSource || "not taken from the hydrant residual") + ".</p></section>" +
+      (g.dischargeSource ? ". Discharge pressure is " + g.dischargeSource : "") + ".</p></section>" +
       "<section class=\"sheet\"><h2>How we got here</h2><table><thead><tr><th>Step</th><th>Code basis and edition</th><th>Input</th><th>Result</th></tr></thead><tbody>" +
       traceRows + "</tbody></table></section>" +
       supplySection(model) +
       "<section class=\"sheet\"><h2>Demands</h2>" + barSvg(g) +
-      "<p>Sprinkler " + (g.sprinklerGpm != null ? g.sprinklerGpm + " gpm @ " + (g.sprinklerPsi != null ? g.sprinklerPsi + " psi discharge" : "pressure not saved") : "not captured") +
+      "<p class=\"" + (g.sprinklerGpm == null || g.fireFlowGpm == null || g.dischargePsi == null || g.sprinklerPsi == null ? "screen-only" : "") + "\">Sprinkler " + (g.sprinklerGpm != null ? g.sprinklerGpm + " gpm @ " + (g.sprinklerPsi != null ? g.sprinklerPsi + " psi discharge" : "pressure not saved") : "not captured") +
       ". Fire flow " + (g.fireFlowGpm != null ? g.fireFlowGpm + " gpm @ " + (g.fireFlowResidualPsi || 20) + " psi hydrant residual" : "not captured") +
       ". Pump discharge demand " + (g.dischargePsi != null ? g.dischargePsi + " psi" : "not shown") + ".</p></section>" +
-      calcsSection(model) + "<section class=\"sheet\"><h2>Pump rating and test points</h2>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "<p class=\"meta\">Not required by the supply check, so no pump curve is drawn. An optional pump would be sized on Fire Pump Sizer.</p>" : curveSvg(pump, demandFlow, g.dischargePsi)) +
+      calcsSection(model) + "<section class=\"sheet" + (num(pump.ratedGPM) > 0 || (model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "" : " screen-only") + "\"><h2>Pump rating and test points</h2>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "<p class=\"meta\">Not required by the supply check, so no pump curve is drawn. An optional pump would be sized on Fire Pump Sizer.</p>" : curveSvg(pump, demandFlow, g.dischargePsi)) +
       "<p>" + ((model.supply && model.supply.pump && model.supply.pump.status === "NOT_NEEDED") ? "Optional pump rating saved on Fire Pump Sizer (not used): " : "") + (num(pump.ratedGPM) > 0 ? ("Rated " + round0(num(pump.ratedGPM)) + " gpm @ " + round1(num(pump.ratedPSI)) + " psi. Churn " + (num(pump.churnPSIIn) > 0 ? round1(num(pump.churnPSIIn)) + " psi entered" : round1(num(pump.ratedPSI) * 1.4) + " psi at the NFPA 20-2022 §6.2 limit") + ". 100% is the rating. 150% flow is " + round0(num(pump.ratedGPM) * 1.5) + " gpm at " + round1(num(pump.ratedPSI) * 0.65) + " psi.") : "Pump rating has not been saved.") + "</p>" +
-      (model.discharge.notes || []).map(function (n) { return "<p class=\"flag\">" + esc(n) + "</p>"; }).join("") +
+      (model.discharge.notes || []).map(function (n) { return "<p class=\"flag" + screenOnly(n) + "\">" + esc(n) + "</p>"; }).join("") +
       "</section>" +
-      "<section class=\"sheet\"><h2>Tank volume, shell, selection, and pad</h2><p>" + tankLine + "</p><p>" + pickLine + "</p>" +
+      "<section class=\"sheet" + (model.tankMath || (pick && pick.diaFt) ? "" : " screen-only") + "\"><h2>Tank volume, shell, selection, and pad</h2><p class=\"" + screenOnly(tankLine).trim() + "\">" + tankLine + "</p><p class=\"" + (pick && pick.diaFt ? "" : "screen-only") + "\">" + pickLine + "</p>" +
       "<p class=\"meta\">Allowances are the tank sizer's planning safety percent and the unusable-water percent. Code basis on the tank report is NFPA 22-2023.</p></section>" +
-      "<section class=\"sheet\"><h2>Mains, lead-ins, and velocities</h2>" +
-      (vel ? "<ul>" + vel + "</ul>" : "<p class=\"flag\">" + esc((model.loopReport.errors && model.loopReport.errors[0]) || "Hydrant Loop Sizer has not been run.") + "</p>") +
-      "<p class=\"meta\">" + esc(model.loopReport.basis || "") + " " + esc(model.loopReport.edition || "") + ".</p>" + serviceLineHtml(model.serviceLine) + "</section>" +
-      "<section class=\"sheet\"><h2>Site map or schematic</h2>" + diagram + "</section>" +
-      "<section class=\"sheet\"><h2>What this summary cannot show</h2><ul>" + model.gaps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+      "<section class=\"sheet" + (vel || (model.serviceLine && model.serviceLine.leadInIn) ? "" : " screen-only") + "\"><h2>Mains, lead-ins, and velocities</h2>" +
+      (vel ? "<ul>" + vel + "</ul>" : "<p class=\"flag" + screenOnly((model.loopReport.errors && model.loopReport.errors[0]) || "not run") + "\">" + esc((model.loopReport.errors && model.loopReport.errors[0]) || "Hydrant Loop Sizer has not been run.") + "</p>") +
+      "<p class=\"meta" + screenOnly(model.loopReport.basis || "not run") + "\">" + esc(model.loopReport.basis || "") + " " + esc(model.loopReport.edition || "") + ".</p>" + serviceLineHtml(model.serviceLine) + "</section>" +
+      "<section class=\"sheet" + (model.loopReport.diagram ? "" : " screen-only") + "\"><h2>Site map or schematic</h2>" + diagram + "</section>" +
+      "<section class=\"sheet screen-only\"><h2>What this summary cannot show</h2><ul>" + model.gaps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
       "<p class=\"meta\">Open each tool to change inputs. Print / Save PDF uses this page alone.</p></section>" +
       "</main><script>(function(){var p=document.getElementById('btnPrint');if(p)p.addEventListener('click',function(){window.print();});var h=document.getElementById('btnHelp');var m=document.getElementById('helpModal');var c=document.getElementById('helpClose');if(h&&m)h.addEventListener('click',function(){m.hidden=false;});if(c&&m)c.addEventListener('click',function(){m.hidden=true;});})();<\/script></body></html>"
     );

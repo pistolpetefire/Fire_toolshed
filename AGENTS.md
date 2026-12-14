@@ -12,6 +12,7 @@
 
 ## Printouts
 - Printouts and saved reports carry no links or web addresses. Every page loads `shared/print-clean.js`, which handles this; do not remove it.
+- Unfinished items (not run, not entered, missing) show on screen only, using the `screen-only` class in report builders. Failed checks always print.
 
 The deploy workflow runs these tests and publishes the site only if they pass.
 
