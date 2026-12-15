@@ -93,6 +93,8 @@
   white-space: nowrap;
 }
 .wps-project-input {
+  box-sizing: border-box;
+  min-width: 0;
   grid-area: input;
   width: 100%;
   min-height: 2.25rem;
@@ -388,3 +390,22 @@ body.wps-active .chain.wps-legacy {
     display: none !important;
   }
 }
+
+/* Phones: keep the step strip and capture pills to one swipeable row each, so the tool starts on the first screen. */
+@media (max-width: 640px) {
+  .wps-chain,
+  .wps-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .wps-pills { width: 100%; }
+  .wps-chain > *,
+  .wps-pill { flex: 0 0 auto; }
+  .wps-step { min-height: 2.5rem; }
+  .wps-btn { min-height: 2.5rem; }
+}
+.wps-hub a { color: var(--wps-blue, #1e3a8a); text-underline-offset: 3px; }
+.wps-hub a.wps-hub-card { color: inherit; }
+.wps-hub .lead { color: #475569; }
+.wps-hub-card { border-color: #cbd5e1; }
