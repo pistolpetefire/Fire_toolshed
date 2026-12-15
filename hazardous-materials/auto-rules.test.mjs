@@ -8,6 +8,9 @@ const mk = (o = {}) => ({name: 'X', components: '', physicalState: '', hazards: 
 let p = mk({questions: ['Toxic: the physical state was not read, so liquid or solid could not be chosen.']});
 assert.deepEqual(applyAutoRules(p, table), ['R2']); assert.deepEqual(p.questions, []);
 assert.match(p.hazards[0].classification, /^liquid or solid/); assert.match(p.hazards[0].rationale, /Rule R2/);
+// R2: oral, dermal and inhalation toxic rows that end up in the same class merge into one row, keeping each code's evidence
+p = mk({hazards: ['H302', 'H311', 'H331'].map(c => ({type: 'Toxic', classification: 'Acute Category ' + c, sdsEvidence: c, codeReference: 'IFC', rationale: 'Read.'})), questions: ['Toxic: the physical state was not read, so liquid or solid could not be chosen.']});
+applyAutoRules(p, table); assert.equal(p.hazards.length, 1); assert.equal(p.hazards[0].sdsEvidence, 'H302 H311 H331');
 // R2: corrosive with no state is the stricter liquid limit
 p = mk({hazards: [{type: 'Corrosive', classification: 'Skin corrosion Category 1', rationale: ''}], questions: ['Corrosive hazard: the physical state was not read, so liquid or solid could not be chosen.']});
 applyAutoRules(p, table); assert.match(p.hazards[0].classification, /^liquid \(state not read/); assert.deepEqual(p.questions, []);

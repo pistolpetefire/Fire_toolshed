@@ -1,6 +1,7 @@
 // Pure workspace operations. Source documents, product analysis and located
 // inventory have independent identities; an SDS is never a quantity statement.
 import {validateSources} from './databases.mjs?v=20261130i';
+import {mergeSameHazards} from './auto-rules.mjs?v=20261215a';
 export const WORKSPACE_SCHEMA = 'fireToolshed.sdsWorkspace.v1';
 export const OWNER_COLUMNS = {
   inventoryId:'Inventory ID', materialId:'Material ID', product:'Product', manufacturer:'Manufacturer', productNumber:'Product number', sdsRevision:'SDS revision',
@@ -274,7 +275,7 @@ export function assessmentFromWorkspace(w) {
   const roomFor=r=>{if(!r.building||!r.room)return '';const key=JSON.stringify([r.building,r.room,r.controlArea]);if(!roomKeys.has(key)){const id='ROOM-'+encodeURIComponent(key);roomKeys.set(key,id);rooms.push({id,number:r.room,name:r.building,controlArea:r.controlArea||'',sheet:'',notes:'[Complete room, control-area and building review.]',references:'',reviewedBy:'',reviewedAt:'',reviewBasis:''});}return roomKeys.get(key);};
   for(const p of w.products){const all=w.inventory.filter(i=>i.materialId===p.id),active=all.filter(i=>!['No longer used','Duplicate'].includes(i.onSite));
     const located=active.length?active:all.length?[]:[null];
-    for(const r of located){materials.push({...copy(p),id:r?r.id:p.id,bulkProductId:p.id,bulkInventoryId:r?.id||'',location:r?[r.building,r.room,r.controlArea].filter(Boolean).join(' / '):'',process:r?.process||'',storage:r?.storage??null,closedUse:r?.closedUse??null,openUse:r?.openUse??null,totalQuantity:r?.totalQuantity??null,unit:r?.unit||'',inventorySource:r?r.source+'; '+r.confirmedBy+'; '+r.confirmedAt:'',roomId:r?roomFor(r):'',questions:[...p.questions,...(r&&r.quantityBasis!=='Maximum expected'?['Inventory is not confirmed as maximum expected.']:[]),...(r?.onSite==='Unknown'?['Owner presence confirmation pending.']:[])],reviewedBy:'',reviewedAt:''});}
+    for(const r of located){materials.push({...copy(p),hazards:mergeSameHazards(copy(p.hazards)),reviewerNotes:text(p.reviewerNotes),id:r?r.id:p.id,bulkProductId:p.id,bulkInventoryId:r?.id||'',location:r?[r.building,r.room,r.controlArea].filter(Boolean).join(' / '):'',process:r?.process||'',storage:r?.storage??null,closedUse:r?.closedUse??null,openUse:r?.openUse??null,totalQuantity:r?.totalQuantity??null,unit:r?.unit||'',inventorySource:r?r.source+'; '+r.confirmedBy+'; '+r.confirmedAt:'',roomId:r?roomFor(r):'',questions:[...p.questions,...(r&&r.quantityBasis!=='Maximum expected'?['Inventory is not confirmed as maximum expected.']:[]),...(r?.onSite==='Unknown'?['Owner presence confirmation pending.']:[])],reviewedBy:'',reviewedAt:''});}
   }
   return {schema:'fireToolshed.hazardousMaterials.v1',project:copy(w.project),documents:w.sources.map(s=>({id:s.id,name:s.name,sha256:s.sha256})),materials,hmis:{rooms,changes:[]},bulkWorkspaceId:w.id,bulkInventoryAudit:copy(w.imports),bulkExcludedInventory:w.inventory.filter(r=>['No longer used','Duplicate'].includes(r.onSite))};
 }

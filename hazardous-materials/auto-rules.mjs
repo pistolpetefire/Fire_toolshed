@@ -27,6 +27,20 @@ function iaRuledOut(p, table) {
   return !VOLATILE_NAME.test(p.name + ' ' + (p.components || ''));
 }
 
+/** Joins hazard rows that name the same code class (type and classification), keeping every piece of SDS evidence. R2 can give several
+ *  toxic rows (oral, dermal, inhalation) the same classification once the state is set aside, and the assessment allows one row per class. */
+export function mergeSameHazards(hazards) {
+  const out = [], seen = new Map(), add = (a, b) => !b || a.includes(b) ? a : a ? a + ' ' + b : b;
+  for (const h of hazards || []) {
+    const key = String(h.type ?? '').trim().toLowerCase() + '|' + String(h.classification ?? '').toLowerCase();
+    const first = String(h.type ?? '').trim() ? seen.get(key) : null;
+    if (!first) { out.push(h); if (String(h.type ?? '').trim()) seen.set(key, h); continue; }
+    first.sdsEvidence = add(first.sdsEvidence, h.sdsEvidence); first.rationale = add(first.rationale, h.rationale);
+    if (Array.isArray(h.databaseChecks) && h.databaseChecks.length) first.databaseChecks = [...(first.databaseChecks || []), ...h.databaseChecks];
+  }
+  return out;
+}
+
 /** Applies the rules to one material (mutates it). Returns the rule ids that fired. */
 export function applyAutoRules(p, table) {
   if (p.reviewedBy || !Array.isArray(p.questions)) return [];
@@ -49,6 +63,7 @@ export function applyAutoRules(p, table) {
       h.rationale += ' Rule R2: the physical state was not read; the code limit is the same for liquids and solids, so the result does not depend on it.';
       h.classification = 'liquid or solid (state not read; same limit)';
     }
+    p.hazards = mergeSameHazards(p.hazards);
     log('R2', 'Toxic and highly toxic have identical solid and liquid limits (IFC Table 5003.1.1(2)).');
   }
   // R2, corrosive: the liquid limit (gallons) is the stricter one
@@ -57,6 +72,7 @@ export function applyAutoRules(p, table) {
       h.rationale += ' Rule R2: the physical state was not read; counted as a liquid, the stricter limit.';
       h.classification = 'liquid (state not read; the stricter limit applies)';
     }
+    p.hazards = mergeSameHazards(p.hazards);
     log('R2', 'Corrosive with no state is counted as a liquid, the stricter limit.');
   }
   // R2, flash point read with no state: count it as a liquid

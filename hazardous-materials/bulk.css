@@ -12,3 +12,4 @@ td .choice{display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;min-width:
 .workspace-actions button.danger:hover{background:#fce5e2;color:#812b22}
 .panel>h2:first-child,.panel>details:first-child{margin-top:0}
 @media(max-width:700px){.hero h1{font-size:1.7rem}.hero p{font-size:1rem}.panel{padding:16px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat{padding:10px}.stat strong{font-size:1.35rem}}
+.material-notes{display:flex;flex-direction:column;gap:4px;font-size:.84rem;margin-bottom:8px;min-width:180px}.material-notes textarea{min-height:64px}

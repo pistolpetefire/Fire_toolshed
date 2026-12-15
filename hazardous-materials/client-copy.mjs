@@ -1,4 +1,4 @@
-import {basisLabel} from './core.mjs?v=20261203a';
+import {basisLabel} from './core.mjs?v=20261215a';
 // Client-facing SDS summary. Contains only what was read from each manufacturer SDS for products with no open reading question.
 // Internal wording (outstanding items, verification status, reader questions) is deliberately absent; held-back products are returned to the engineer, never written to the client file.
 const fileName = n => String(n || '').replace(/#U([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)));
