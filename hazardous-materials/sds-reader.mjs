@@ -23,6 +23,14 @@ const TITLES = {
   9: /^physical(?:and|&|\/|,)chemical|^physicalproperties/, 10: /^stability(?:and|&)reactiv|^reactivitydata/,
   11: /^toxicolog/, 12: /^ecolog/, 13: /^disposal/, 14: /^transport/, 15: /^regulat/, 16: /^otherinformation/,
 };
+// Fixed EU-format subsection titles (REACH Annex II, and the "3.1 Composition" variant). A scan can lose a main heading printed white on a grey band;
+// its first numbered subsection then marks where the section starts. Used only when the main heading itself is not found.
+const SUBTITLES = {
+  2: /^classificationof(?:the)?(?:substance|mixture)/,
+  3: /^(?:substances?|mixtures?|composition|dangerouscomponents|hazardouscomponents|hazardousingredients)\W*$/,
+  7: /^precautionsforsafehandling/, 9: /^informationonbasicphysical/, 10: /^reactivity\W*$/, 14: /^unnumber/,
+};
+const SUBNUMBERED = /^0?(\d{1,2})\.[12]\.?\s+([A-Za-z][^\n]*)$/;
 const squash = t => String(t).toLowerCase().replace(/[\s\-]+/g, '');
 const NUMBERED = /^[\s*·•§#\-]*(?:SECTION|SEC\.?)?[\s.:]*0?(\d{1,2})\s*[.,:\-–—─‐‑‒―−)]*\s*([A-Za-z][^\n]*)$/i;
 const TRAILING = /^(.{6,90}?)\s+0?(\d{1,2})\.?\s*$/;
@@ -68,6 +76,8 @@ export function splitSections(pages) {
     if (m && TITLES[Number(m[1])]?.test(squash(m[2]))) { cands.push({n: Number(m[1]), i}); return; }
     m = t.match(TRAILING);
     if (m && TITLES[Number(m[2])]?.test(squash(m[1]))) { cands.push({n: Number(m[2]), i}); return; }
+    m = t.match(SUBNUMBERED);
+    if (m && SUBTITLES[Number(m[1])]?.test(squash(m[2]))) { cands.push({n: Number(m[1]), i, sub: true}); return; }
     // title alone (number printed elsewhere): only for the sections that matter and only for a short, title-like line
     for (const n of [1, 2, 3, 7, 9, 10, 14]) {
       if (TITLES[n].test(squash(t)) && t.length < 80 && !/[.;,]$/.test(t) && (t === t.toUpperCase() || /^[A-Z]/.test(t)) && !/\d/.test(t.replace(/\(s\)/i, ''))) { cands.push({n, i, loose: true}); return; }
@@ -75,12 +85,12 @@ export function splitSections(pages) {
   });
   // a contents list runs upward and the real heading comes again later; a heading with no later twin is a real section whose text is empty or sits elsewhere
   const nextIsHeading = c => { for (let k = c.i + 1; k < Math.min(lines.length, c.i + 4); k++) { if (!lines[k].t.trim()) continue; return cands.some(x => x.i === k && x.n > c.n) && cands.some(x => x.n === c.n && x.i > c.i && !x.loose); } return false; }; // a lower number is a field label
-  const second = cands.find(c => c.n === 2 && !c.loose);
+  const second = cands.find(c => c.n === 2 && !c.loose && !c.sub);
   const found = {};
   let from = -1;
   for (let n = 1; n <= 16; n++) {
     const opts = cands.filter(c => c.n === n && c.i > from && !nextIsHeading(c) && !(n === 1 && second && c.i > second.i));
-    const pick = opts.find(c => !c.loose) || opts[0];
+    const pick = opts.find(c => !c.loose && !c.sub) || opts.find(c => !c.loose) || opts[0];
     if (pick) { found[n] = pick; from = pick.i; }
   }
   const out = {};
@@ -433,7 +443,7 @@ function gatherHazards(s2) {
   const add = (code, via, text) => { if (code && !found.has(code)) found.set(code, {via, text: clean(text).slice(0, 90)}); };
   for (const m of s2.matchAll(/\bH(2\d\d|3\d\d|4\d\d)(?![0-9A-Za-z])/g)) {
     const code = 'H' + m[1];
-    const line = s2.slice(Math.max(0, m.index - 40), m.index + 60).split('\n')[0];
+    const line = s2.slice(Math.max(s2.lastIndexOf('\n', m.index) + 1, m.index - 40), m.index + 60).split('\n')[0]; // the code's own line, not the one above it
     if (/\(H\d00s\)/i.test(s2.slice(m.index - 1, m.index + 8))) continue;
     add(code, 'code', line);
   }

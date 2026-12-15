@@ -51,7 +51,7 @@ test('running it twice does not duplicate or overwrite existing hazard records',
 // Per-hazard review: keep one, drop another, add Class IIIB, or keep none.
 {
   const {decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203m');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261215b');
   const hz = (type, classification) => ({type, classification, category: 'Physical', sdsEvidence: 'x', codeReference: 'IBC/IFC', rationale: 'x', databaseChecks: []});
   const w = freshWorkspace(), p = newProduct('MAT-1', 'X', []);
   Object.assign(p, {identityStatus: 'Confirmed', hazards: [hz('Flammable liquid', 'Class IB'), hz('Toxic', 'liquid')], questions: ['q']});

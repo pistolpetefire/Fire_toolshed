@@ -162,7 +162,7 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
 {
   const {readSds} = await import('./sds-reader.mjs');
   const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261203m');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261215b');
   const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
   const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
   if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));
@@ -348,4 +348,25 @@ test('R16 still applies when the only class read is a liquid class from the flas
   const r = readSds([{number: 1, text: 'SECTION 1: IDENTIFICATION\nProduct: Way oil\nHazard statements = This product does not meet the criteria for classification\nSECTION 3: COMPOSITION\nMineral oil\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: liquid\nFlash Point: 400°F COC\n' + body}]);
   assert.ok(r.hazards.some(h => h.type === 'Combustible liquid'), 'the flash point class stays');
   assert.ok(!r.questions.some(q => /heading was not found|No hazard statement/.test(q)), 'the unread-section question is settled by R16');
+});
+
+test('a scan that loses the grey-band "2. Hazards identification" heading still reads Section 2 from "2.1 Classification of the substance or mixture"', () => {
+  // OCR text of the MATinspired Chromium-6 Detection Fluid SDS (scanned). The white-on-grey section headings for 2 and 3 do not survive OCR.
+  const p1 = '1.1 Product identifier: MATinspired Chromium-6 Detection Fluid - MQ\nSupplier: MATinspired B.V.\n1.2 Relevant identified uses of the substance or mixture and uses advised against\nDetection of chromium-6 in coatings and/or layers of paint\n' +
+    '2.1 Classification of the substance or mixture\nClassification in accordance with Regulation (EC) No 1272/2008\nGHS05 — Corrosive\nSkin Corr. 1B. H314 Causes severe skin burns and eye damage\nH315 Causes skin irritation\nH319 Causes serious eye irritation\nSignal word\nDanger';
+  const p2 = 'Code letter and hazard designation of the product:\nC Corrosive\nHazard-determining components of labeling:\nSulfuric acid\n3. Compesitianfinformation on ingrodients.\n3.1 Composition:\nChemical characterisation: Mixtures\nDescription: Aqueous mixture\n3.2 Dangerous components\nCAS: 7664-93-9 Sulfuric acid 5-10%\n' +
+    '4.1 Description of first aid measures\nAfter skin contact: Rinse with plenty of water. Remove contaminated clothes.\nAfter eye contact: Rinse with plenty of water. Consult an eye doctor.';
+  const p4 = '9.1 information on basic physical and chemical properties\nAppearance Colourless liquid\nOdour Odourless\nFlash point Not applicable\n10.1 Reactivity\nOxidants';
+  const r = readSds([{number: 1, text: p1}, {number: 2, text: p2}, {number: 4, text: p4}]);
+  assert.ok(!r.questions.some(q => /heading was not found/.test(q)), 'Section 2 is found from its 2.1 subsection');
+  const c = r.hazards.find(h => /Corrosive/.test(h.type));
+  assert.ok(c, 'the SDS states Skin Corr. 1B, H314: corrosive');
+  assert.match(c.sdsEvidence, /Skin Corr\. 1B\. H314 Causes severe skin burns/, 'the evidence quotes the H314 line itself');
+  assert.deepEqual(r.casSection3, ['7664-93-9'], 'Section 3 is found from 3.1 Composition');
+  assert.equal(r.physicalState, 'Liquid');
+});
+
+test('a "2.1" subsection is not used when the main Section 2 heading is present', () => {
+  const S = splitSections([{number: 1, text: 'SECTION 1: IDENTIFICATION\nProduct: X\nSECTION 2: HAZARDS IDENTIFICATION\nFlammable liquid Category 2 H225\n2.1 Classification of the substance or mixture\nFlam. Liq. 2\nSECTION 3: COMPOSITION\nAcetone 67-64-1 100%'}]);
+  assert.match(S[2].text, /^Flammable liquid Category 2 H225/, 'Section 2 starts at its main heading');
 });
