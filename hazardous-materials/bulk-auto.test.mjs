@@ -51,7 +51,7 @@ test('running it twice does not duplicate or overwrite existing hazard records',
 // Per-hazard review: keep one, drop another, add Class IIIB, or keep none.
 {
   const {decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261215b');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216a');
   const hz = (type, classification) => ({type, classification, category: 'Physical', sdsEvidence: 'x', codeReference: 'IBC/IFC', rationale: 'x', databaseChecks: []});
   const w = freshWorkspace(), p = newProduct('MAT-1', 'X', []);
   Object.assign(p, {identityStatus: 'Confirmed', hazards: [hz('Flammable liquid', 'Class IB'), hz('Toxic', 'liquid')], questions: ['q']});
@@ -94,3 +94,18 @@ test('running it twice does not duplicate or overwrite existing hazard records',
   if (needsRecheck({...ai, reviewedBy: 'Cassie'})) throw Error('R20 leaves decided records alone');
   console.log('ok R20');
 }
+
+test('saved names that are label wording are read again, even on reviewed records; typed names stay', async () => {
+  const page = 'SAFETY DATA SHEET\nSECTION 1 : IDENTIFICATION\nProduct identifier used on\nthe label:\nProduct Name:   Example Mounted Wheel\nProduct Code:   Bonded\nManufacturer Name:   Example Abrasives, Inc.\n' + FILL + '\nSECTION 2 : HAZARD(S) IDENTIFICATION\nNot a hazardous mixture.\nSECTION 9: PHYSICAL AND CHEMICAL PROPERTIES\nPhysical state: Solid';
+  const {w, getPages} = await workspace([['Example Mounted Wheel_Example Abrasives, Inc_[1]', [page]], ['Other_Example Abrasives, Inc', [page]]]);
+  const a = (await processAll(w, getPages)).workspace;
+  // Records saved before the fix: the old reader gave "used on" and the file-copy marker as maker. One was already decided by a person.
+  Object.assign(a.products[0], {name: 'used on the label:', manufacturer: '[1]', reviewedBy: 'Cassie'});
+  Object.assign(a.products[1], {name: 'Typed by hand'});
+  const b = (await processAll(a, getPages)).workspace;
+  assert.equal(b.products[0].name, 'Example Mounted Wheel');
+  assert.equal(b.products[0].manufacturer, 'Example Abrasives, Inc.');
+  assert.equal(b.products[0].reviewedBy, 'Cassie', 'the review decision stays');
+  assert.equal(b.products[1].name, 'Typed by hand');
+  assert.ok(b.audit.some(e => e.type === 'Product name read again'));
+});

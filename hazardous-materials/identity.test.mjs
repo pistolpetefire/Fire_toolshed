@@ -67,3 +67,23 @@ test('file-name guess keeps a multi-word maker together', async () => {
   const g = f('MOBIL_SHC_634_EXXON_MOBIL_CORPORATION.pdf');
   assert.notEqual(g.manufacturer, 'CORPORATION');
 });
+
+test('"Product identifier used on the label" is a label: the name is read from its own line or the Product Name line', async () => {
+  const {identityFromFileName: f, junkName} = await import('./bulk-core.mjs');
+  // Wrapped heading, name on a "Product Name:" line, two makers side by side.
+  const a = split(['SAFETY DATA SHEET\nSECTION 1 : IDENTIFICATION\nProduct identifier used on\nthe label:\nProduct Name:   Example Discs\nProduct Code:   Example\nManufacturer Name:   Example Abrasives, Inc.   Example Canada, Inc.\nSECTION 2 : HAZARD(S) IDENTIFICATION\nx'])[0];
+  assert.equal(a.name, 'Example Discs'); assert.equal(a.manufacturer, 'Example Abrasives, Inc.');
+  // Name on the same line; "Product Code(s)" keeps only the code.
+  const b = split(['SECTION 1. IDENTIFICATION\nProduct identifier used on the label :   EXAMPLE BRAKE CLEANER\nProduct Code(s)   M705C\nSECTION 2. HAZARDS IDENTIFICATION\nx'])[0];
+  assert.equal(b.name, 'EXAMPLE BRAKE CLEANER'); assert.equal(b.productNumber, 'M705C');
+  // Name on the next line with a stray " :" after it.
+  assert.equal(extractIdentity('SECTION 1. IDENTIFICATION\nProduct identifier used on the label\nExample Z60 :\nProduct Code(s)   :   Z60').name, 'Example Z60');
+  // Empty "Product identifier" heading over a "Product Code(s)" line: the name is on the "Product Name" line.
+  const c = extractIdentity('Section 1: Identification\n1.1. Product identifier\nProduct Code(s)   471\nProduct Name   Example 550\nSynonyms   x');
+  assert.equal(c.name, 'Example 550'); assert.equal(c.productNumber, '471');
+  // File-copy markers are not part of the maker.
+  assert.deepEqual(f('Example Wheel_Example Abrasives, Inc_[1].pdf'), {name: 'Example Wheel', manufacturer: 'Example Abrasives, Inc'});
+  assert.deepEqual(f('Example Wheel_Example Abrasives, Inc_.pdf'), {name: 'Example Wheel', manufacturer: 'Example Abrasives, Inc'});
+  for (const n of ['used on', 'used on the label:', 'USED ON LABEL:', 'Product Code(s) 471', 'Red Grease_Example Industries, Inc']) assert.ok(junkName(n), n);
+  for (const n of ['Example Discs', 'Used Oil Absorbent', 'R-22']) assert.ok(!junkName(n), n);
+});

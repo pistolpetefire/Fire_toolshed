@@ -1,6 +1,6 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, touch, validateWorkspace} from './bulk-core.mjs?v=20261215b';
+import {confirmSegments, junkMaker, junkName, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216a';
 import {readSds} from './sds-reader.mjs?v=20261215b';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {checkCas} from './cas-check.mjs?v=20261215b';
@@ -32,11 +32,21 @@ const aiImported = h => /^SDS-[0-9a-f]{8}-[0-9a-f-]{27}\b/i.test(String(h.sdsEvi
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
   && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale) || aiImported(h));
 
+/** A saved name that is label wording or a file name, or a maker that is a file-copy marker: fixed on the next run. */
+export const needsNameFix = p => (junkName(p.name) || junkMaker(p.manufacturer)) && !!p.sourceId;
+
 /** Read every material that has readable text and no hazard record yet. */
 export async function autoRead(w, getPages, table, ld50) {
   let read = 0;
   const attention = [];
   const scanned = [];
+  // Names saved as label wording ("used on the label:") are read again from the page text, whatever the record's review state.
+  const makers = w.products.map(p => p.manufacturer);
+  for (const p of w.products.filter(needsNameFix)) {
+    const src = w.sources.find(s => s.id === p.sourceId);
+    const old = src && repairName(p, src, (await getPages(src)) || [], makers);
+    if (old) touch(w, 'Product name read again', {id: p.id, from: old, to: p.name + (p.manufacturer ? ' / ' + p.manufacturer : '')});
+  }
   for (const p of w.products) {
     const stale = table && needsRecheck(p);
     if ((p.hazards.length && !stale) || p.readingStatus === 'Needs OCR') { if (p.readingStatus === 'Needs OCR') attention.push({material: p.name, why: 'needs OCR'}); continue; }

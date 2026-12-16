@@ -70,8 +70,10 @@ export function compositionCas(value) {
   const other=[...new Set(casIn(value))].filter(c=>!main.has(c));
   return {main:[...main],other};
 }
+// "Product identifier used on the label:" (OSHA/WHMIS wording) is a label, never the name. Some sheets wrap it after "used on".
+const USED_ON=/^(?:1\.1\.?\s*)?(?:GHS\s+)?Product\s+identifier\s+used\s+on\s+(?:the\s+)?label\s*:?\s*(.*)$/i;
 export function extractIdentity(value) {
-  const lines=despace(value).split('\n').map(text).filter(Boolean);
+  const lines=despace(value).split('\n').map(text).filter(Boolean).reduce((a,l)=>{const prev=a.at(-1);if(prev&&/\bproduct\s+identifier\s+used\s+on$/i.test(prev)&&/^(?:the\s+)?label\b/i.test(l))a[a.length-1]=prev+' '+l;else a.push(l);return a;},[]);
   const label=/^(?:\d[.:]|SECTION|SAFETY DATA|ADDRESS|TELEPHONE)/i;
   // Patterns are tried in the order given, across the whole text, so a preferred label (e.g. "Revision date") beats an earlier "Issue date".
   const after=patterns=>{for(const re of patterns)for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){const v=text(m[1]);if(v)return v;const next=lines[i+1]||'';if(!label.test(next))return next;}}return '';};
@@ -81,11 +83,16 @@ export function extractIdentity(value) {
   // Some SDSs print the product name as a bare line under the Section 1 heading, with no "Product identifier" label.
   const bareName=()=>{const h=lines.findIndex(l=>/^(?:SECTION\s+)?1[\s.:\-]+(?:IDENTIFICATION|PRODUCT AND COMPANY)/i.test(l));if(h<0)return '';for(const l of lines.slice(h+1,h+4)){if(label.test(l)||/:/.test(l)||/^(?:Product Use|Synonyms|Company|Relevant|Recommended|Supplier|Manufacturer)\b/i.test(l))continue;return l;}return '';};
   // A flattened two-column table can put several labels on one line: cut the name at the next label.
-  const name=(after([/^(?:1\.1\.?\s*)?(?:Product (?:identifier|name)|Trade Name)\s*:?\s*(.*)$/i])||bareName()).replace(LABEL_STOP,'').replace(/\s{2,}/g,' ').trim();
+  // A "used on the label" heading gives the name on its own line or the next; a "Product Name:" line under it is cleaned by cleanName.
+  let raw=after([USED_ON,/^(?:1\.1\.?\s*)?(?:Product (?:identifier(?!\s+used\s+on\b)|name)|Trade Name)\s*:?\s*(.*)$/i])||bareName();
+  // An empty "Product identifier" heading followed by "Product Code(s) 471": the name is on the "Product Name" line.
+  if(/^Product (?:code|number|no\b)/i.test(raw))raw=after([/^Product Name\s*:?\s*(.*)$/i])||raw;
+  const name=raw.replace(/^Product name\s*:?\s*/i,'').replace(LABEL_STOP,'').replace(/\s+:$/,'').replace(/\s{2,}/g,' ').trim();
   const {main:casMain,other:casOther}=compositionCas(value);
   return {name,
-    manufacturer:(after([/^(?:Company name|MANUFACTURER|Supplier|Manufacturer\/Supplier)\s*:\s*(.*)$/i,/^Company name\s{1,}(.*)$/i,/^Company Identification\s*:?\s*(.*)$/i,/^Manufacturer(?:\/Supplier)?\s{2,}(.*)$/i])||inline(/\bCompany name\s*:?\s+(.+?)(?:\s{2,}|\s+(?:Product|Address|Telephone|Emergency)\b|$)/i)).replace(/\s+(?:Product (?:code|number|name|identifier)|Address|Telephone|Emergency)\b.*$/i,'').trim(),
-    productNumber:after([/^(?:Product code|Product number(?:\(s\))?|Product No\.)\s*:?\s*(.*)$/i])||inline(/\bProduct (?:code|number(?:\(s\))?|No\.)\s*:?\s*([A-Za-z0-9][\w\-\/.]*)/i),
+    // "Manufacturer Name:" can list the US and Canadian companies side by side: keep the first column.
+    manufacturer:(after([/^(?:Company name|MANUFACTURER|Supplier|Manufacturer\/Supplier)\s*:\s*(.*)$/i,/^Manufacturer Name\s*:\s*(.+?)(?:\s{3,}.*)?$/i,/^Company name\s{1,}(.*)$/i,/^Company Identification\s*:?\s*(.*)$/i,/^Manufacturer(?:\/Supplier)?\s{2,}(.*)$/i])||inline(/\bCompany name\s*:?\s+(.+?)(?:\s{2,}|\s+(?:Product|Address|Telephone|Emergency)\b|$)/i)).replace(/\s+(?:Product (?:code|number|name|identifier)|Address|Telephone|Emergency)\b.*$/i,'').trim(),
+    productNumber:after([/^(?:Product code(?:\(s\))?|Product number(?:\(s\))?|Product No\.)\s*:?\s*(.*)$/i])||inline(/\bProduct (?:code|number(?:\(s\))?|No\.)\s*:?\s*([A-Za-z0-9][\w\-\/.]*)/i),
     sdsRevision:after([/^(?:SDS )?Revision date\s*:?\s*(.*)$/i,/^SDS Date of Preparation\s*:?\s*(.*)$/i,/^Issue Date\s*:?\s*(.*)$/i,/^(?:Date of (?:issue|preparation|revision)|Revised|Date revised|Version date|Date issued|Effective date|Last revised)\s*:?\s*(.*)$/i]),
     physicalState:after([/^(?:General Physical Form|Physical state)(?:\s*:\s*|\s{2,})(.*)$/i]),
     cas:casMain.length?casMain.join('; ')+(casOther.length?' | outside Section 3: '+casOther.join('; '):''):casOther.join('; ')};
@@ -95,7 +102,7 @@ const MAKER_SUFFIX=/^(?:corporation|corp|incorporated|inc|llc|l\.l\.c|ltd|limite
 // Names with no spaces use "_" for spaces ("MOBIL_SHC_634_EXXON_MOBIL_CORPORATION.pdf"), so the maker is found by its company ending
 // ("Corporation", "Inc", "LLC"...) plus the word before it, never by the last "_" alone. With no company ending the maker is left blank.
 export function identityFromFileName(name, knownMakers=[]) {
-  const base=String(name||'').split(/[\\/]/).pop().replace(/\.pdf$/i,'').replace(/#U([0-9a-f]{4})/gi,(m,h)=>String.fromCharCode(parseInt(h,16)));
+  const base=String(name||'').split(/[\\/]/).pop().replace(/\.pdf$/i,'').replace(/[_\s]*(?:\[\d+\]|\(\d+\))$/,'').replace(/_+$/,'').replace(/#U([0-9a-f]{4})/gi,(m,h)=>String.fromCharCode(parseInt(h,16)));
   if(/^[0-9a-f]{32,}$/i.test(base))return {name:'',manufacturer:''};
   if(/\s/.test(base)){const i=base.lastIndexOf('_');return i>0?{name:base.slice(0,i).trim(),manufacturer:base.slice(i+1).trim()}:{name:base.trim(),manufacturer:''};}
   // A maker already read from another sheet in this workspace settles where the name ends ("EXXON MOBIL CORPORATION").
@@ -121,12 +128,17 @@ export function identityFromFileName(name, knownMakers=[]) {
   const nm=join(words.slice(0,k));
   return {name:nm.replace(/[\s,]+$/,'').trim(),manufacturer:maker.trim()};
 }
-const SUSPECT_NAME=/^(?:revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
-const cleanName=n=>String(n||'').replace(/\s+(?:Address|Manufacturer)\s*:.*$/i,'').replace(/^[\s•·]+/,'').replace(/^Product (?:name|identifier)\s*:?\s*/i,'').replace(/\s+(?:IDH number|Reference number|Product (?:code|number)|Item number)\b.*$/i,'').replace(/\s{2,}/g,' ').trim();
-const cleanMaker=m=>String(m||'').replace(/^[\s•·\-:\/]+/,'').replace(/^(?:supplier|manufacturer|company(?: name)?|company identification|distributor)\s*:?\s*/i,'').replace(/\s+(?:address|telephone|tel|phone|emergency|street|po box)\b.*$/i,'').replace(/\s{2,}/g,' ').trim().slice(0,70);
-const cleanPn=n=>{const v=String(n||'').replace(/^[A-Za-z ]{0,12}:\s*/,'').trim();if(!v||/^(?:none|n\/?a|not (?:applicable|available)|-+)\.?$/i.test(v))return '';const parts=v.split(/\s*[,;]\s*/).filter(Boolean);return (parts.length>3?parts.slice(0,3).join('; ')+'; ...':parts.join('; ')).slice(0,60);};
+const SUSPECT_NAME=/^(?:revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|used on\b|(?:the )?label\s*:|item\s+label\s+description|product code|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
+/** A saved name that is label wording ("used on the label:"), not a product: worth reading again from the page text. */
+export const junkName=n=>/^(?:used\s+on\b|(?:the\s+)?label\s*:|item\s+label\s+description|product\s+code|(?:trade|commercial)\s+name\b)/i.test(String(n||'').trim())
+  || /_[^_]*\b(?:inc|llc|corp|corporation|ltd|co|company)\.?$/i.test(String(n||'').trim()); // file name with the maker left on ("Red Grease_Cyclo Industries, Inc")
+/** A saved maker that is a file-copy marker ("[1]", "Magnaflux[1]", "CHEM-AQUA, INC (2)"). */
+export const junkMaker=m=>/^\[\d+\]$|\[\d+\]$|\s\(\d+\)$/.test(String(m||'').trim());
+const cleanName=n=>String(n||'').replace(/\s+(?:Address|Manufacturer)\s*:.*$/i,'').replace(/^[\s•·©]+/,'').replace(/^(?:Product (?:name|identifier)|Trade name(?!\s+or\b)|Commercial name)\s*:?\s*/i,'').replace(/\s+(?:IDH number|Reference number|Product (?:code|number)|Item number)\b.*$/i,'').replace(/\s{2,}/g,' ').trim();
+const cleanMaker=m=>String(m||'').replace(/^[\s•·\-:\/~]+/,'').replace(/^of supplier[\s~:]*/i,'').replace(/^(?:supplier|manufacturer|company(?: name)?|company identification|distributor)\s*:?\s*/i,'').replace(/\s+(?:address|telephone|tel|phone|emergency|street|po box)\b.*$/i,'').replace(/\s{2,}/g,' ').trim().slice(0,70);
+const cleanPn=n=>{const v=String(n||'').replace(/^[A-Za-z ]{0,12}:\s*/,'').trim();if(!v||/^(?:none|n\/?a|not (?:applicable|available)|-+)\.?$/i.test(v)||/^recommended use\b/i.test(v))return '';const parts=v.split(/\s*[,;]\s*/).filter(Boolean);return (parts.length>3?parts.slice(0,3).join('; ')+'; ...':parts.join('; ')).slice(0,60);};
 const cleanRev=r=>{let v=String(r||'').replace(/^[\s\/:•\-]+/,'').replace(/^(?:date of (?:issue|preparation|revision)|revision date|revised|issue date)\s*:?\s*/i,'').replace(/\s+(?:date of issue|date of previous|version|revision (?:number|no)|supersedes|print date)\b.*$/i,'').replace(/\s*\/\s*/g,'/').replace(/\s{2,}/g,' ').trim();if(!/\d/.test(v))return '';return v.slice(0,30);};
-const SUSPECT_MAKER=/^(?:supplier|address|telephone|emergency|section|relevant|\d)/i;
+const SUSPECT_MAKER=/^(?:supplier|of supplier|manufac\w*\s*:?$|address|telephone|emergency|section|relevant|\d)/i;
 export function suggestSegments(source, knownMakers=[]) {
   const starts=[1],firstName=n=>norm(extractIdentity(source.pages.slice(n-1,n+1).map(p=>p.text).join('\n')).name);
   let currentName=source.pages.length?firstName(1):'';
@@ -138,9 +150,22 @@ export function suggestSegments(source, knownMakers=[]) {
     }
   }
   return starts.map((start,i)=>{const end=(starts[i+1]||source.pageCount+1)-1;const id={start,end,kind:'SDS',reason:'',...extractIdentity(source.pages.slice(start-1,end).map(p=>p.text).join('\n'))};
-    id.name=cleanName(id.name);id.manufacturer=cleanMaker(id.manufacturer);id.productNumber=cleanPn(id.productNumber);id.sdsRevision=cleanRev(id.sdsRevision);
+    id.name=cleanName(id.name);id.manufacturer=cleanMaker(id.manufacturer);if(SUSPECT_MAKER.test(id.manufacturer))id.manufacturer='';id.productNumber=cleanPn(id.productNumber);id.sdsRevision=cleanRev(id.sdsRevision);
     if(starts.length===1&&source.name){const f=identityFromFileName(source.name,knownMakers);const nk=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,'');if(f.name&&f.manufacturer&&id.name&&nk(f.name).startsWith(nk(id.name))&&nk(f.name).length>nk(id.name).length)id.name=f.name;if((SUSPECT_NAME.test(id.name)||id.name.length<3||/^[0-9a-f]{32,}$/i.test(id.name))&&f.name)id.name=f.name;if(!id.manufacturer||SUSPECT_MAKER.test(id.manufacturer)&&f.manufacturer)id.manufacturer=f.manufacturer;}
-    return id;});
+    id.name=id.name.replace(/\s{2,}/g,' ').trim();return id;});
+}
+/** Read the name again for a saved record whose name is label wording. Returns the old name when it changed, else ''. Hand-typed names are never junk, so they stay. */
+export function repairName(p,source,pages,knownMakers=[]) {
+  const badName=junkName(p.name),badMaker=junkMaker(p.manufacturer);
+  if(!(badName||badMaker)||!pages?.length)return '';
+  const segs=suggestSegments({...source,pages,pageCount:source.pageCount||pages.length},knownMakers);
+  const id=segs.find(s=>s.start===p.pageStart&&s.end===p.pageEnd)||(segs.length===1?segs[0]:null);
+  if(!id)return '';
+  const old=p.name+(p.manufacturer?' / '+p.manufacturer:'');let changed=false;
+  if(badName&&id.name&&id.name.length>=2&&!SUSPECT_NAME.test(id.name)&&!junkName(id.name)){p.name=id.name;changed=true;}
+  if((badMaker||(changed&&(!p.manufacturer||SUSPECT_MAKER.test(p.manufacturer))))&&id.manufacturer&&!junkMaker(id.manufacturer)){p.manufacturer=id.manufacturer;changed=true;}
+  if(changed&&(!p.productNumber||/^\(s\)/i.test(p.productNumber)))p.productNumber=id.productNumber||p.productNumber.replace(/^\(s\)[\s:]*/i,'');
+  return changed?old:'';
 }
 export function confirmSegments(w,sourceId,segments) {
   const s=w.sources.find(s=>s.id===sourceId);if(!s||!s.pageCount)fail('Read this PDF before confirming its page ranges.');
