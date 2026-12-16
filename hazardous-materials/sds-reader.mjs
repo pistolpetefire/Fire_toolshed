@@ -166,7 +166,11 @@ export function flashPoint(text) {
   if (labelled) return {f: labelled.f, op: '', text: labelled.text};
   for (let i = 0; i < lines.length; i++) {
     if (!/flash\s*-?\s*point/i.test(lines[i])) continue;
-    const chunk = lines[i] + ' ' + (lines[i + 1] || '') + (/^(?:closed|open)\s*cup\s*:/i.test(lines[i + 2] || '') ? ' ' + lines[i + 2] : '');
+    // Stacked two-column rows: "Auto-ignition temperature / Flash point" then "248°C (478.4°F) [ASTM E659] / Closed cup: 64°C (147.2°F)".
+    // The first value is the auto-ignition temperature (ASTM E659 is its test), so the cup value under it is the flash point.
+    const stacked = !/\d/.test(lines[i]) && /^(?:closed|open)\s*cup\s*:[^\n]*\d\s*°\s*[CF]\b/i.test(lines[i + 2] || '') && !/\bcup\b/i.test(lines[i + 1] || '')
+      && (/\bE\s*659\b|auto-?\s*ignition/i.test(lines[i + 1] || '') || /^auto-?\s*ignition\b\D*$/i.test(lines[i - 1] || ''));
+    const chunk = stacked ? lines[i] + ' ' + lines[i + 2] : lines[i] + ' ' + (lines[i + 1] || '') + (/^(?:closed|open)\s*cup\s*:/i.test(lines[i + 2] || '') ? ' ' + lines[i + 2] : '');
     const body = chunk.replace(/.*?flash\s*-?\s*point/i, '');
     // Two-column tables can print another row's "Not available." between the label and the value: "Flash point Not available. Closed cup: 18.89°C (66°F)".
     const cup = body.match(/^\s*not (?:available|applicable)\.?\s*(?:closed|open)\s*cup\s*:\s*(-?\d+(?:\.\d+)?)\s*°\s*([CF])\b/i);

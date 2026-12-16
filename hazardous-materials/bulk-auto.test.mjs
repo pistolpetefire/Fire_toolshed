@@ -51,7 +51,7 @@ test('running it twice does not duplicate or overwrite existing hazard records',
 // Per-hazard review: keep one, drop another, add Class IIIB, or keep none.
 {
   const {decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216c');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216d');
   const hz = (type, classification) => ({type, classification, category: 'Physical', sdsEvidence: 'x', codeReference: 'IBC/IFC', rationale: 'x', databaseChecks: []});
   const w = freshWorkspace(), p = newProduct('MAT-1', 'X', []);
   Object.assign(p, {identityStatus: 'Confirmed', hazards: [hz('Flammable liquid', 'Class IB'), hz('Toxic', 'liquid')], questions: ['q']});
@@ -164,4 +164,21 @@ test('joining ranges by hand merges the page records instead of refusing; cuttin
   const a = w.products.find(p => p.name === 'A');
   confirmSegments(w, s.id, [{start: 1, end: 3, kind: 'SDS', name: 'A'}, {start: 4, end: 4, kind: 'SDS', name: 'C'}]);
   assert.deepEqual(w.products.map(p => [p.id === a.id, p.name, p.pageStart, p.pageEnd]), [[true, 'A', 1, 3], [false, 'C', 4, 4]]);
+});
+
+// EXXSOL D60 FLUID: 12 pages, the last holds only the running header (17 characters), so it was marked Needs OCR and the whole SDS went unread.
+test('a short or blank page after Section 10 has started does not stop the SDS being read', async () => {
+  const {w, getPages} = await workspace([['Exxsol', [
+    sheet('EXXSOL D60 FLUID', 'H227 Combustible liquid', 'Physical state: Liquid\nAuto-ignition temperature\nFlash point\n248°C (478.4°F) [ASTM E659]\nClosed cup: 64°C (147.2°F) [ASTM D-56]\nBoiling point: 190 to 211°C (374 to 411.8°F)')[0],
+    'Section 10. Stability and reactivity\n' + FILL, 'EXXSOL™ D60 FLUID']], ['Scan', [sheet('Scanned', 'H225', 'x')[0], ' ', 'Section 10. Stability\n' + FILL]]]);
+  const {confirmSegments} = await import('./bulk-core.mjs');
+  for (const s of w.sources) confirmSegments(w, s.id, structuredClone(s.suggestions)); // confirmed by hand, as the app requires for pages needing OCR
+  assert.ok(w.products.every(p => p.readingStatus === 'Needs OCR'));
+  const r = await processAll(w, getPages);
+  const ex = r.workspace.products.find(p => /EXXSOL/.test(p.name));
+  // 147.2 F is at or above 140 F and below 200 F: Class IIIA (IFC 202).
+  assert.equal(ex.readingStatus, 'Text available');
+  assert.equal(ex.hazards[0].classification, 'Class IIIA');
+  // A missing page before Section 10 still holds the record for OCR.
+  assert.equal(r.workspace.products.find(p => /Scanned/.test(p.name)).readingStatus, 'Needs OCR');
 });

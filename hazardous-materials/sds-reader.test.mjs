@@ -162,7 +162,7 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
 {
   const {readSds} = await import('./sds-reader.mjs');
   const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216c');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216d');
   const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
   const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
   if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));
@@ -369,4 +369,17 @@ test('a scan that loses the grey-band "2. Hazards identification" heading still 
 test('a "2.1" subsection is not used when the main Section 2 heading is present', () => {
   const S = splitSections([{number: 1, text: 'SECTION 1: IDENTIFICATION\nProduct: X\nSECTION 2: HAZARDS IDENTIFICATION\nFlammable liquid Category 2 H225\n2.1 Classification of the substance or mixture\nFlam. Liq. 2\nSECTION 3: COMPOSITION\nAcetone 67-64-1 100%'}]);
   assert.match(S[2].text, /^Flammable liquid Category 2 H225/, 'Section 2 starts at its main heading');
+});
+
+// Stacked two-column rows from ExxonMobil EXXSOL D60 FLUID and ITW Acetone Section 9 (pdf.js text). The first value under
+// "Auto-ignition temperature / Flash point" is the auto-ignition temperature; the "Closed cup" line is the flash point.
+test('stacked auto-ignition and flash point rows: the closed cup value is the flash point', () => {
+  const exxsol = 'Evaporation rate   0.04 (butyl acetate = 1) [In-house method]\nAuto-ignition temperature\nFlash point\n248°C (478.4°F) [ASTM E659]\nClosed cup: 64°C (147.2°F) [ASTM D-56]\n>4 [Estimated]';
+  assert.equal(flashPoint(exxsol).f, 147.2);
+  const acetone = 'Auto-ignition temperature\nFlash point\n465°C (869°F)\nClosed cup: -18°C (-0.4°F). (IP 170)';
+  assert.equal(flashPoint(acetone).f, -0.4);
+  const na = 'Auto-ignition temperature\nFlash point\nNot available.\nClosed cup: -29°C (-20.2°F) [Pensky-Martens Closed Cup]';
+  assert.equal(flashPoint(na).f, -20.2);
+  // The ordinary layout is unchanged.
+  assert.equal(flashPoint('Flash point\nClosed cup: 64°C (147.2°F)').f, 147.2);
 });

@@ -1,7 +1,7 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, junkMaker, junkName, rejoinSplit, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216c';
-import {readSds} from './sds-reader.mjs?v=20261215b';
+import {confirmSegments, junkMaker, junkName, rejoinSplit, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216d';
+import {readSds} from './sds-reader.mjs?v=20261216c';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {checkCas} from './cas-check.mjs?v=20261215b';
 import {settleOral} from './oral.mjs?v=20261215b';
@@ -24,7 +24,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 31;
+const RULES = 32;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 // Rule R20 (owner decision): a result imported from an earlier AI batch (its evidence names the SDS file id) and not yet decided by a person is read
 // again by the fixed rules too, so its stale AI notes do not hold it. Hazards a person entered ("Added by ... after checking the SDS") are never replaced.
@@ -38,6 +38,16 @@ export const needsJoinCheck = s => s.status === 'Ranges confirmed' && s.segments
 
 /** A saved name that is label wording or a file name, or a maker that is a file-copy marker: fixed on the next run. */
 export const needsNameFix = p => (junkName(p.name) || junkMaker(p.manufacturer)) && !!p.sourceId;
+
+const LATE_SECTION = /^\W{0,3}(?:SECTION\s*)?1[0-6]\s*[.:)\-]+\s*[A-Za-z]/im;
+/** True when every page still needing OCR comes after the page where Section 10 or a later section starts, and that page has text. */
+export function lateOcrOnly(src, pages, p) {
+  if (!src?.pages?.length || !pages?.length) return false;
+  const range = n => n >= p.pageStart && n <= p.pageEnd;
+  const ocr = src.pages.filter(x => range(x.number) && x.needsOcr).map(x => x.number);
+  const late = pages.find(x => range(x.number) && !src.pages.find(y => y.number === x.number)?.needsOcr && LATE_SECTION.test(x.text || ''));
+  return ocr.length > 0 && !!late && ocr.every(n => n > late.number);
+}
 
 /** Read every material that has readable text and no hazard record yet. */
 export async function autoRead(w, getPages, table, ld50) {
@@ -58,6 +68,11 @@ export async function autoRead(w, getPages, table, ld50) {
     if (old) touch(w, 'Product name read again', {id: p.id, from: old, to: p.name + (p.manufacturer ? ' / ' + p.manufacturer : '')});
   }
   for (const p of w.products) {
+    // A page with no text after Section 10 has started (a blank or picture-only last page) holds none of the Sections 2, 3 and 9 read here.
+    if (p.readingStatus === 'Needs OCR') {
+      const src = w.sources.find(s => s.id === p.sourceId), all = src ? (await getPages(src)) || [] : [];
+      if (lateOcrOnly(src, all, p)) p.readingStatus = 'Text available';
+    }
     const stale = table && needsRecheck(p);
     if ((p.hazards.length && !stale) || p.readingStatus === 'Needs OCR') { if (p.readingStatus === 'Needs OCR') attention.push({material: p.name, why: 'needs OCR'}); continue; }
     const src = w.sources.find(s => s.id === p.sourceId);
