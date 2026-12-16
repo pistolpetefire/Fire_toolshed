@@ -1,6 +1,6 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, junkMaker, junkName, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216a';
+import {confirmSegments, junkMaker, junkName, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216b';
 import {readSds} from './sds-reader.mjs?v=20261215b';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {checkCas} from './cas-check.mjs?v=20261215b';

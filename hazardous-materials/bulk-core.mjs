@@ -186,7 +186,30 @@ export function confirmSegments(w,sourceId,segments) {
   s.segments=copy(segments);s.status='Ranges confirmed';touch(w,'Source ranges confirmed',sourceId);
   return w.products.filter(p=>p.sourceId===sourceId);
 }
-export function revisionCandidates(w,p) {return w.products.filter(x=>x.id!==p.id&&x.sourceId!==p.sourceId&&((p.productNumber&&keyText(p.productNumber)===keyText(x.productNumber)&&keyText(p.manufacturer)===keyText(x.manufacturer))||keyText(p.name)===keyText(x.name))).map(x=>x.id);}
+// A pair a person marked "not a duplicate" is never flagged again.
+const notDup=(a,b)=>(a.notDuplicates||[]).includes(b.id)||(b.notDuplicates||[]).includes(a.id);
+export function revisionCandidates(w,p) {return w.products.filter(x=>x.id!==p.id&&x.sourceId!==p.sourceId&&!notDup(p,x)&&((p.productNumber&&keyText(p.productNumber)===keyText(x.productNumber)&&keyText(p.manufacturer)===keyText(x.manufacturer))||keyText(p.name)===keyText(x.name))).map(x=>x.id);}
+/** Record that two flagged materials are different products. */
+export function markNotDuplicate(w,aId,bId,who) {
+  const a=w.products.find(p=>p.id===aId),b=w.products.find(p=>p.id===bId);if(!a||!b||a===b)fail('Choose two different materials.');
+  a.notDuplicates=[...new Set([...(a.notDuplicates||[]),b.id])];b.notDuplicates=[...new Set([...(b.notDuplicates||[]),a.id])];
+  touch(w,'Marked not a duplicate',{a:a.id,b:b.id,by:text(who)});return w;
+}
+/** Fold one material into another. The kept record keeps its name, hazards and review; the other's SDS files, inventory rows and notes move to it.
+ *  The removed record is copied whole into the history, so nothing is lost. */
+export function mergeProducts(w,keepId,dropId,who) {
+  const keep=w.products.find(p=>p.id===keepId),drop=w.products.find(p=>p.id===dropId);if(!keep||!drop||keep===drop)fail('Choose two different materials.');
+  keep.sdsIds=[...new Set([...keep.sdsIds,...drop.sdsIds])];
+  for(const r of w.inventory)if(r.materialId===drop.id)r.materialId=keep.id;
+  for(const s of w.sources)for(const seg of s.segments||[])if(seg.materialId===drop.id)seg.materialId=keep.id;
+  if(drop.reviewerNotes&&drop.reviewerNotes!==keep.reviewerNotes)keep.reviewerNotes=[keep.reviewerNotes,drop.reviewerNotes].filter(Boolean).join('\n');
+  keep.mergedFrom=[...(keep.mergedFrom||[]),{id:drop.id,name:drop.name,manufacturer:drop.manufacturer,productNumber:drop.productNumber,sdsRevision:drop.sdsRevision,sourceId:drop.sourceId,pageStart:drop.pageStart,pageEnd:drop.pageEnd},...(drop.mergedFrom||[])];
+  keep.notDuplicates=[...new Set([...(keep.notDuplicates||[]),...(drop.notDuplicates||[])])].filter(id=>id!==keep.id);
+  for(const p of w.products)if(p.notDuplicates?.includes(drop.id))p.notDuplicates=[...new Set(p.notDuplicates.map(id=>id===drop.id?keep.id:id))].filter(id=>id!==p.id);
+  w.products=w.products.filter(p=>p!==drop);
+  touch(w,'Materials merged',{kept:keep.id,removed:copy(drop),by:text(who)});
+  return w;
+}
 export function progress(w) {
   return {received:w.receipts.length,registered:w.sources.length,duplicates:w.receipts.filter(r=>r.outcome==='Exact duplicate').length,failed:w.sources.filter(s=>s.status==='Failed').length,unresolvedSources:w.sources.filter(s=>s.status!=='Ranges confirmed').length,materials:w.products.length,needsOcr:w.products.filter(p=>p.readingStatus==='Needs OCR').length,analyzed:w.products.filter(p=>p.hazards.length).length,reviewed:w.products.filter(p=>p.reviewedBy).length,inventory:w.inventory.length,missingInventory:w.products.filter(p=>!w.inventory.some(r=>r.materialId===p.id)).length};
 }

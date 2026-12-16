@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
-import {freshWorkspace,newPackage,registerSource,setExtractedPages,suggestSegments,confirmSegments,newProduct,revisionCandidates,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,numberOrUnknown,convertQuantity,validateWorkspace,touch} from './bulk-core.mjs';
+import {freshWorkspace,newPackage,registerSource,setExtractedPages,suggestSegments,confirmSegments,newProduct,revisionCandidates,mergeProducts,markNotDuplicate,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,numberOrUnknown,convertQuantity,validateWorkspace,touch} from './bulk-core.mjs';
 import {intakeFiles,archiveWithPdfs,readArchive} from './bulk-documents.mjs';
 import {zipSync,strToU8} from './vendor/fflate.mjs';
 import {validate} from './core.mjs';
@@ -29,4 +29,21 @@ await test('internal Excel export: same-class hazard rows merge, reviewer notes 
  const text=new TextDecoder().decode(xlsxBytes(m));assert.ok(text.includes('Notes: Kept in the lab cabinet; owner to confirm.'));assert.ok(text.includes('>Notes<'));
  assert.equal(workspaceFromAssessment(m).products[0].reviewerNotes,'Kept in the lab cabinet; owner to confirm.');
  const bare=assessmentFromWorkspace(freshWorkspace());validate(bare);});
+await test('flagged duplicates merge into the record kept: SDS files, inventory and notes move, hazards and review stay',()=>{
+ const w=freshWorkspace(),p=product(w),s=source(w,'b'.repeat(64));confirmSegments(w,s.id,[{start:1,end:2,kind:'SDS',name:p.name,manufacturer:p.manufacturer,productNumber:p.productNumber}]);
+ const q=w.products[1];Object.assign(p,{hazards:[hazard],reviewedBy:'Cassie',reviewerNotes:'Kept'});Object.assign(q,{reviewerNotes:'Second shelf'});
+ w.inventory.push({id:'INV-Q',materialId:q.id,onSite:'Yes',storage:5,closedUse:null,openUse:null,totalQuantity:null,unit:'gal'});
+ mergeProducts(w,p.id,q.id,'Cassie');validateWorkspace(w);
+ assert.equal(w.products.length,1);assert.deepEqual(p.sdsIds,[p.sourceId,s.id]);assert.equal(w.inventory[0].materialId,p.id);
+ assert.equal(p.reviewedBy,'Cassie');assert.deepEqual(p.hazards,[hazard]);assert.equal(p.reviewerNotes,'Kept\nSecond shelf');
+ assert.equal(p.mergedFrom[0].id,q.id);assert.equal(w.audit.at(-1).type,'Materials merged');assert.equal(w.audit.at(-1).detail.removed.id,q.id);
+ assert.equal(ownerRows(w).length,1);assert.equal(revisionCandidates(w,p).length,0);
+ assert.throws(()=>mergeProducts(w,p.id,p.id,'x'));});
+await test('"not a duplicate" clears the flag for that pair only, both ways',()=>{
+ const w=freshWorkspace(),p=product(w);for(const sha of ['b','c'])confirmSegments(w,source(w,sha.repeat(64)).id,[{start:1,end:2,kind:'SDS',name:p.name,manufacturer:p.manufacturer,productNumber:p.productNumber}]);
+ const [,q,r]=w.products;assert.equal(revisionCandidates(w,p).length,2);
+ markNotDuplicate(w,p.id,q.id,'Cassie');validateWorkspace(w);
+ assert.deepEqual(revisionCandidates(w,p),[r.id]);assert.deepEqual(revisionCandidates(w,q),[r.id]);
+ // Merging r into q carries the pair mark, so p and the merged q are still not flagged.
+ mergeProducts(w,q.id,r.id,'Cassie');assert.deepEqual(revisionCandidates(w,p),[]);});
 console.log(`${passed} bulk workflow regression groups passed.`);
