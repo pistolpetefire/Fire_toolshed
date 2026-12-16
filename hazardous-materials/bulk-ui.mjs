@@ -1,13 +1,13 @@
 import {clientCopy,maqConcern} from './client-copy.mjs?v=20261215a';
-import {buildOwnerWorkbook,clientFormDefaults,CLIENT_FORM_TITLE} from './owner-validation.mjs?v=20261216b';
-import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,mergeProducts,markNotDuplicate,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261216b';
+import {buildOwnerWorkbook,clientFormDefaults,CLIENT_FORM_TITLE} from './owner-validation.mjs?v=20261216c';
+import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,newPackage,confirmSegments,suggestSegments,revisionCandidates,mergeProducts,markNotDuplicate,progress,makeBatch,analysisPackage,previewAnalysis,applyAnalysis,ownerRows,previewInventory,applyInventory,assessmentFromWorkspace,workspaceFromAssessment,uid} from './bulk-core.mjs?v=20261216c';
 import {clearAll,loadWorkspace,persistWorkspace,storePdf,loadPdf,storePages,loadPages,storageEstimate} from './bulk-storage.mjs?v=20261130i';
-import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261216b';
-import {setExtractedPages} from './bulk-core.mjs?v=20261216b';
+import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261216c';
+import {setExtractedPages} from './bulk-core.mjs?v=20261216c';
 import {validate as validateAssessment} from './core.mjs?v=20261215a';
 import {xlsxBytes} from './xlsx.mjs?v=20261215a';
 import {basisLabel} from './core.mjs?v=20261215a';
-import {processAll,reviewQueue,decideReview,needsRecheck,needsNameFix,sdsRequests} from './bulk-auto.mjs?v=20261216b';
+import {processAll,reviewQueue,decideReview,needsRecheck,needsNameFix,needsJoinCheck,sdsRequests} from './bulk-auto.mjs?v=20261216c';
 import {projectChecklist} from './auto-rules.mjs?v=20261215a';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let w,storedRevision=null,saveChain=Promise.resolve(),busy=false,cancelled=false,sourcePage=0,productPage=0,inventoryPage=0,selectedSource='',segments=[],activeSourcePages=[],selectedProduct='',selected=new Set(),inventoryFile=null,inventoryRows=[],inventoryFingerprint='',inventoryName='',inventoryOverrides={},inventoryPreview=null,analysisPreview=null;
@@ -131,7 +131,7 @@ $('#restore').onchange=guarded(async e=>{if(busy)throw Error('Pause intake befor
  next.revision=(storedRevision??-1)+1;w=next;selected.clear();selectedSource=selectedProduct='';await save();project();render();sourceEditor();productEditor();message('Workspace restored. Reattach any missing originals through Receive SDSs; matching SHA-256 identities are retained.');e.target.value='';});
 try{w=await loadWorkspace();storedRevision=w?.revision??null;if(w)validateWorkspace(w);else{const legacy=localStorage.getItem('fireToolshed.hazardousMaterials.v1');w=legacy?workspaceFromAssessment(validateAssessment(JSON.parse(legacy))):freshWorkspace();await save();}project();render();const estimate=await storageEstimate();if(estimate.quota)$('#save-state').textContent+=' Storage estimate: '+Math.round((estimate.usage||0)/1024/1024)+' / '+Math.round(estimate.quota/1024/1024)+' MiB used.';
 // Items waiting under older rules are processed again on opening, so nobody has to ask for it.
-if(w.products.some(p=>needsRecheck(p)||needsNameFix(p)))await runProcessAll();}
+if(w.products.some(p=>needsRecheck(p)||needsNameFix(p))||w.sources.some(needsJoinCheck))await runProcessAll();}
 catch(e){message('Workspace could not open: '+e.message+'. Restore a JSON backup or allow browser storage.',true);$('#save-state').textContent='Workspace not saved.';document.querySelectorAll('button,input,select').forEach(el=>{if(!['restore','json-backup'].includes(el.id))el.disabled=true;});}
 
 async function runProcessAll(){

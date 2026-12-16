@@ -128,7 +128,7 @@ export function identityFromFileName(name, knownMakers=[]) {
   const nm=join(words.slice(0,k));
   return {name:nm.replace(/[\s,]+$/,'').trim(),manufacturer:maker.trim()};
 }
-const SUSPECT_NAME=/^(?:revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|used on\b|(?:the )?label\s*:|item\s+label\s+description|product code|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
+const SUSPECT_NAME=/^(?:\d{1,3}\s*\/\s*\d{1,3}$|(?:name\s+)?cas\b|revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|used on\b|(?:the )?label\s*:|item\s+label\s+description|product code|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
 /** A saved name that is label wording ("used on the label:"), not a product: worth reading again from the page text. */
 export const junkName=n=>/^(?:used\s+on\b|(?:the\s+)?label\s*:|item\s+label\s+description|product\s+code|(?:trade|commercial)\s+name\b)/i.test(String(n||'').trim())
   || /_[^_]*\b(?:inc|llc|corp|corporation|ltd|co|company)\.?$/i.test(String(n||'').trim()); // file name with the maker left on ("Red Grease_Cyclo Industries, Inc")
@@ -139,11 +139,17 @@ const cleanMaker=m=>String(m||'').replace(/^[\s•·\-:\/~]+/,'').replace(/^of s
 const cleanPn=n=>{const v=String(n||'').replace(/^[A-Za-z ]{0,12}:\s*/,'').trim();if(!v||/^(?:none|n\/?a|not (?:applicable|available)|-+)\.?$/i.test(v)||/^recommended use\b/i.test(v))return '';const parts=v.split(/\s*[,;]\s*/).filter(Boolean);return (parts.length>3?parts.slice(0,3).join('; ')+'; ...':parts.join('; ')).slice(0,60);};
 const cleanRev=r=>{let v=String(r||'').replace(/^[\s\/:•\-]+/,'').replace(/^(?:date of (?:issue|preparation|revision)|revision date|revised|issue date)\s*:?\s*/i,'').replace(/\s+(?:date of issue|date of previous|version|revision (?:number|no)|supersedes|print date)\b.*$/i,'').replace(/\s*\/\s*/g,'/').replace(/\s{2,}/g,' ').trim();if(!/\d/.test(v))return '';return v.slice(0,30);};
 const SUSPECT_MAKER=/^(?:supplier|of supplier|manufac\w*\s*:?$|address|telephone|emergency|section|relevant|\d)/i;
+/** True when the page prints its own page number as 2 or more of a document ("Page 3 of 9", "Page: 3/9", or a bare "3/14" line).
+ *  Such a page continues an SDS, so it can never start a new one, whatever repeated Section 1 text it carries. */
+export function laterPage(t) {
+  const marks=[...String(t||'').matchAll(/\bpage\s*:?\s*(\d{1,3})\s*(?:of|\/)\s*(\d{1,3})\b/gi),...String(t||'').matchAll(/^[ \t]*(\d{1,3})[ \t]*\/[ \t]*(\d{1,3})[ \t]*$/gm)];
+  return marks.some(m=>{const n=+m[1],of=+m[2];return n>=2&&n<=of;});
+}
 export function suggestSegments(source, knownMakers=[]) {
   const starts=[1],firstName=n=>norm(extractIdentity(source.pages.slice(n-1,n+1).map(p=>p.text).join('\n')).name);
   let currentName=source.pages.length?firstName(1):'';
   for(const p of source.pages){const t=p.text;if(p.number===1||/table of contents/i.test(t))continue;
-    if(SECTION1.test(t)&&/product (?:identifier|name)|trade name/i.test(t)){
+    if(SECTION1.test(t)&&/product (?:identifier|name)|trade name/i.test(t)&&!laterPage(t)){
       // A running header repeats the Section 1 heading and product name on later pages of the same SDS: not a new SDS.
       const name=firstName(p.number),continued=/\bcontinued\b/i.test(t.split('\n').slice(0,6).join('\n'))||(name&&name===currentName);
       if(continued)continue;starts.push(p.number);currentName=name;
@@ -172,19 +178,63 @@ export function confirmSegments(w,sourceId,segments) {
   let next=1;for(const seg of segments){if(!Number.isSafeInteger(seg.start)||!Number.isSafeInteger(seg.end)||seg.start!==next||seg.end<seg.start||seg.end>s.pageCount)fail('Ranges must cover every page once, in order, without gaps or overlaps.');if(!['SDS','Not an SDS'].includes(seg.kind))fail('Choose SDS or Not an SDS.');if(seg.kind==='SDS'&&!text(seg.name))fail('Enter a product name for every SDS range.');if(seg.kind==='Not an SDS'&&!text(seg.reason))fail('Explain every non-SDS range.');next=seg.end+1;}
   if(next!==s.pageCount+1)fail('Every PDF page must be accounted for.');
   const linked=new Set();for(const seg of segments){if(seg.kind!=='SDS'||!seg.materialId)continue;const p=w.products.find(p=>p.id===seg.materialId);if(!p||!p.sdsIds.includes(s.id))fail('Selected existing material is not linked to this source.');if(linked.has(p.id))fail('One material cannot be assigned to two different source ranges.');linked.add(p.id);}
-  const existing=w.products.filter(p=>p.sourceId===sourceId);
+  let existing=w.products.filter(p=>p.sourceId===sourceId);
   for(const seg of segments){const owner=existing.find(p=>p.pageStart===seg.start&&p.pageEnd===seg.end);if(seg.materialId&&owner&&owner.id!==seg.materialId)fail('This range already belongs to another material. Keep its existing identity.');}
-  if(existing.some(p=>!segments.some(a=>a.kind==='SDS'&&a.start===p.pageStart&&a.end===p.pageEnd)))fail('This source already has linked material records. Restore the existing ranges or start a separate source revision; analysis/inventory will not be discarded.');
+  // Joining ranges: records whose pages now sit inside one longer SDS range are one SDS that was split by mistake.
+  // They fold into the record for the range's first page; nothing a range would cut in two is changed.
+  const inside=p=>segments.find(a=>a.kind==='SDS'&&a.start<=p.pageStart&&p.pageEnd<=a.end);
+  const exact=p=>segments.some(a=>a.kind==='SDS'&&a.start===p.pageStart&&a.end===p.pageEnd);
+  if(existing.some(p=>!exact(p)&&!inside(p)))fail('This source already has linked material records. Restore the existing ranges or start a separate source revision; analysis/inventory will not be discarded.');
+  const joins=segments.filter(a=>a.kind==='SDS'&&existing.some(p=>!exact(p)&&inside(p)===a));
+  for(const seg of joins){
+    const parts=existing.filter(p=>inside(p)===seg).sort((a,b)=>a.pageStart-b.pageStart);
+    const keep=(seg.materialId&&parts.find(p=>p.id===seg.materialId))||parts[0];
+    const reviewed=parts.filter(p=>p.reviewedBy).map(p=>({id:p.id,name:p.name,pages:p.pageStart+(p.pageEnd>p.pageStart?'-'+p.pageEnd:''),reviewedBy:p.reviewedBy,reviewedAt:p.reviewedAt,hazards:p.hazards.map(h=>h.type+(h.classification&&h.classification!=='Not applicable'?' '+h.classification:''))}));
+    touch(w,'Pages joined into one SDS',{sourceId,pages:seg.start+'-'+seg.end,kept:copy(keep)});
+    for(const p of parts)if(p!==keep)mergeProducts(w,keep.id,p.id,'Pages joined into one SDS');
+    keep.pageStart=seg.start;keep.pageEnd=seg.end;
+    // The kept record was read from part of the SDS only: read it again from all its pages. Earlier reviews stay in the history and are named on the record.
+    keep.hazards=[];keep.questions=[];keep.lowRule=0;keep.reviewedBy='';keep.reviewedAt='';
+    for(const k of ['sdsNone','casChecked','casCleared','oralSafe','oralNote'])delete keep[k];
+    if(reviewed.length)keep.joinedReviews=[...(keep.joinedReviews||[]),...reviewed];
+  }
+  existing=w.products.filter(p=>p.sourceId===sourceId);
   for(const seg of segments.filter(s=>s.kind==='SDS')){
     let p=seg.materialId?w.products.find(p=>p.id===seg.materialId):existing.find(p=>p.pageStart===seg.start&&p.pageEnd===seg.end);
     if(seg.materialId&&(!p||!p.sdsIds.includes(s.id)))fail('Selected existing material is not linked to this source.');
     if(!p){p=newProduct(uid('MAT'),seg.name,[s.id]);p.sourceId=s.id;p.pageStart=seg.start;p.pageEnd=seg.end;w.products.push(p);}
+    const before=JSON.stringify([p.pageStart,p.pageEnd,p.name,p.manufacturer,p.productNumber,p.sdsRevision,p.physicalState,p.cas,p.identityStatus]);
     p.sourceId=s.id;p.pageStart=seg.start;p.pageEnd=seg.end;
     for(const k of ['name','manufacturer','productNumber','sdsRevision','physicalState','cas'])if(seg[k]!==undefined&&text(seg[k]))p[k]=text(seg[k]);
-    p.identityStatus='Confirmed';p.readingStatus=s.pages.slice(seg.start-1,seg.end).some(p=>p.needsOcr)?'Needs OCR':'Text available';p.reviewedBy='';p.reviewedAt='';
+    p.identityStatus='Confirmed';p.readingStatus=s.pages.slice(seg.start-1,seg.end).some(p=>p.needsOcr)?'Needs OCR':'Text available';
+    // A review stands when the record's pages and identity are unchanged.
+    if(before!==JSON.stringify([p.pageStart,p.pageEnd,p.name,p.manufacturer,p.productNumber,p.sdsRevision,p.physicalState,p.cas,p.identityStatus])){p.reviewedBy='';p.reviewedAt='';}
   }
   s.segments=copy(segments);s.status='Ranges confirmed';touch(w,'Source ranges confirmed',sourceId);
   return w.products.filter(p=>p.sourceId===sourceId);
+}
+/** A source confirmed as several SDSs where a range starts on a page that prints its page number as 2 or more ("2/14", "Page 3 of 9")
+ *  was one SDS cut at every page. Join those ranges again (records merge into the first page's record) and return the joined page spans. */
+export function rejoinSplit(w,s,pages,knownMakers=[]) {
+  if(s.status!=='Ranges confirmed'||!(s.segments?.length>1)||!pages?.length)return [];
+  const fresh=suggestSegments({...s,pages,pageCount:s.pageCount||pages.length},knownMakers);
+  const old=s.segments,starts=new Set(fresh.map(a=>a.start));
+  const gone=old.filter(a=>!starts.has(a.start));
+  // Only undo starts the page-number rule refuses, never a split a person made elsewhere.
+  if(!gone.length||fresh.some(a=>!old.some(b=>b.start===a.start))||!gone.every(a=>laterPage(pages[a.start-1]?.text)))return [];
+  const mine=w.products.filter(p=>p.sourceId===s.id),joined=[];
+  const segs=fresh.map(a=>{
+    const olds=old.filter(b=>b.start>=a.start&&b.end<=a.end);
+    if(olds.length===1){const b=olds[0],p=mine.find(p=>p.pageStart===b.start&&p.pageEnd===b.end);return p&&b.kind==='SDS'?{start:b.start,end:b.end,kind:'SDS',reason:'',name:p.name,materialId:p.id}:copy(b);}
+    if(olds.some(b=>b.kind!=='SDS'))return null;
+    const keep=mine.find(p=>p.pageStart===olds[0].start&&p.pageEnd===olds[0].end);
+    const name=keep&&!junkName(keep.name)&&!SUSPECT_NAME.test(keep.name)&&keep.name.length>=3?keep.name:a.name;
+    joined.push(a.start+'-'+a.end);
+    return {start:a.start,end:a.end,kind:'SDS',reason:'',name,...(keep?{materialId:keep.id}:{}),...(keep&&!keep.manufacturer&&a.manufacturer?{manufacturer:a.manufacturer}:{})};
+  });
+  if(segs.some(x=>!x))return [];
+  confirmSegments(w,s.id,segs);s.suggestions=fresh;
+  return joined;
 }
 // A pair a person marked "not a duplicate" is never flagged again.
 const notDup=(a,b)=>(a.notDuplicates||[]).includes(b.id)||(b.notDuplicates||[]).includes(a.id);

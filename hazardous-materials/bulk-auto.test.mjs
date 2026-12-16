@@ -51,7 +51,7 @@ test('running it twice does not duplicate or overwrite existing hazard records',
 // Per-hazard review: keep one, drop another, add Class IIIB, or keep none.
 {
   const {decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216b');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216c');
   const hz = (type, classification) => ({type, classification, category: 'Physical', sdsEvidence: 'x', codeReference: 'IBC/IFC', rationale: 'x', databaseChecks: []});
   const w = freshWorkspace(), p = newProduct('MAT-1', 'X', []);
   Object.assign(p, {identityStatus: 'Confirmed', hazards: [hz('Flammable liquid', 'Class IB'), hz('Toxic', 'liquid')], questions: ['q']});
@@ -108,4 +108,60 @@ test('saved names that are label wording are read again, even on reviewed record
   assert.equal(b.products[0].reviewedBy, 'Cassie', 'the review decision stays');
   assert.equal(b.products[1].name, 'Typed by hand');
   assert.ok(b.audit.some(e => e.type === 'Product name read again'));
+});
+
+// One 3-page SDS that was saved as one record per page before pages printing "2/3" stopped starting new SDSs.
+test('a sheet saved one record per page is joined back into one record on the next run; reviews, notes and inventory are kept', async () => {
+  const {confirmSegments} = await import('./bulk-core.mjs');
+  const {needsJoinCheck, reviewQueue} = await import('./bulk-auto.mjs');
+  const one = sheet('Grabber Adhesive', 'H225 Highly flammable liquid', 'Physical state: Liquid\nBoiling point: 130 °F\nFlash point: -0.4 °F')[0];
+  // Later pages repeat a Section 1 block with a different name (the rebranded maker's original), as the real sheet does.
+  const head = 'SECTION 1: IDENTIFICATION\nProduct identifier: Titebond Adhesive\n';
+  const pages = [one + '\n1/3', head + 'Name CAS number %\n2/3\n' + FILL, head + 'Section 16 other\n3/3\n' + FILL];
+  const two = [sheet('Other A', 'H225 Highly flammable liquid', 'Flash point: -4 °F\nBoiling point: 133 °F')[0], sheet('Other B', 'Not a hazardous mixture.', 'Physical state: Liquid')[0]];
+  const {w, getPages} = await workspace([['Grabber', pages], ['Two', two]]);
+  const [g, t] = w.sources;
+  // The ranges as the app confirmed them before the fix, one per page.
+  confirmSegments(w, g.id, [1, 2, 3].map(n => ({start: n, end: n, kind: 'SDS', name: n === 1 ? 'Grabber Adhesive' : n + '/3'})));
+  assert.equal(t.suggestions.length, 2);
+  confirmSegments(w, t.id, structuredClone(t.suggestions));
+  const parts = w.products.filter(p => p.sourceId === g.id);
+  Object.assign(parts[1], {reviewedBy: 'Cassie', reviewedAt: '2026-12-16T00:00:00Z', reviewerNotes: 'Shelf 4'});
+  w.inventory.push({id: 'INV-1', materialId: parts[2].id, storage: 5, closedUse: null, openUse: null, totalQuantity: null, unit: 'gal', location: '', process: '', inventorySource: '', roomId: ''});
+  const other = w.products.find(p => p.sourceId === t.id && /Other B/.test(p.name));
+  Object.assign(other, {reviewedBy: 'Cassie', reviewedAt: '2026-12-16T00:00:00Z', hazards: [{type: 'No applicable code hazard identified', classification: 'Not applicable', category: 'Not applicable', sdsEvidence: 'Determined by Cassie after checking the SDS.', codeReference: 'IBC/IFC', rationale: 'Reviewer determination.', databaseChecks: []}]});
+  assert.equal(w.sources.filter(needsJoinCheck).length, 2);
+
+  const r = await processAll(w, getPages);
+  const n = r.workspace;
+  validateWorkspace(n);
+  const mine = n.products.filter(p => p.sourceId === g.id);
+  assert.deepEqual(mine.map(p => [p.id, p.name, p.pageStart, p.pageEnd]), [[parts[0].id, 'Grabber Adhesive', 1, 3]]);
+  assert.deepEqual(n.sources.find(s => s.id === g.id).segments.map(s => [s.start, s.end]), [[1, 3]]);
+  const p = mine[0];
+  // Read again from all three pages: -0.4 F flash point, 130 F boiling point is Class IB (IFC 202).
+  assert.equal(p.hazards[0].classification, 'Class IB');
+  assert.equal(p.reviewerNotes, 'Shelf 4');
+  assert.equal(n.inventory.find(i => i.id === 'INV-1').materialId, p.id);
+  assert.equal(p.reviewedBy, '');
+  assert.ok(p.questions.some(q => /one per page/.test(q) && /2\/3, p\.2, by Cassie/.test(q)), 'the reviewed page is named and the whole SDS goes back for review');
+  assert.ok(reviewQueue(n).includes(p));
+  assert.equal(n.audit.filter(a => a.type === 'Materials merged').length, 2, 'removed records are copied whole into the history');
+  assert.ok(n.audit.some(a => a.type === 'Pages joined into one SDS' && a.detail.kept.id === p.id));
+  // A real two-product PDF is left alone, review included.
+  const keptOther = n.products.find(x => x.id === other.id);
+  assert.equal(n.products.filter(x => x.sourceId === t.id).length, 2);
+  assert.equal(keptOther.reviewedBy, 'Cassie');
+  assert.equal(n.sources.filter(needsJoinCheck).length, 0, 'checked once');
+});
+
+test('joining ranges by hand merges the page records instead of refusing; cutting a record in two is still refused', async () => {
+  const {confirmSegments} = await import('./bulk-core.mjs');
+  const {w} = await workspace([['Four', ['a', 'b', 'c', 'd'].map(x => x + FILL)]]);
+  const s = w.sources[0];
+  confirmSegments(w, s.id, [{start: 1, end: 1, kind: 'SDS', name: 'A'}, {start: 2, end: 3, kind: 'SDS', name: 'B'}, {start: 4, end: 4, kind: 'SDS', name: 'C'}]);
+  assert.throws(() => confirmSegments(w, s.id, [{start: 1, end: 2, kind: 'SDS', name: 'A'}, {start: 3, end: 4, kind: 'SDS', name: 'C'}]), /already has linked material records/);
+  const a = w.products.find(p => p.name === 'A');
+  confirmSegments(w, s.id, [{start: 1, end: 3, kind: 'SDS', name: 'A'}, {start: 4, end: 4, kind: 'SDS', name: 'C'}]);
+  assert.deepEqual(w.products.map(p => [p.id === a.id, p.name, p.pageStart, p.pageEnd]), [[true, 'A', 1, 3], [false, 'C', 4, 4]]);
 });

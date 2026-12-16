@@ -1,6 +1,6 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, junkMaker, junkName, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216b';
+import {confirmSegments, junkMaker, junkName, rejoinSplit, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216c';
 import {readSds} from './sds-reader.mjs?v=20261215b';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {checkCas} from './cas-check.mjs?v=20261215b';
@@ -32,6 +32,10 @@ const aiImported = h => /^SDS-[0-9a-f]{8}-[0-9a-f-]{27}\b/i.test(String(h.sdsEvi
 export const needsRecheck = p => !p.reviewedBy && p.lowRule !== RULES && p.readingStatus !== 'Needs OCR'
   && p.hazards.every(h => h.fromCasTable || h.type === 'No applicable code hazard identified' || /^Read by fixed rules/.test(h.rationale) || aiImported(h));
 
+const JOIN_CHECK = 1;
+/** A confirmed source split into several SDSs that has not been checked for a one-record-per-page split. */
+export const needsJoinCheck = s => s.status === 'Ranges confirmed' && s.segments?.length > 1 && s.joinCheck !== JOIN_CHECK;
+
 /** A saved name that is label wording or a file name, or a maker that is a file-copy marker: fixed on the next run. */
 export const needsNameFix = p => (junkName(p.name) || junkMaker(p.manufacturer)) && !!p.sourceId;
 
@@ -42,6 +46,12 @@ export async function autoRead(w, getPages, table, ld50) {
   const scanned = [];
   // Names saved as label wording ("used on the label:") are read again from the page text, whatever the record's review state.
   const makers = w.products.map(p => p.manufacturer);
+  // One SDS saved as one record per page (its pages print "2/14", "Page 3 of 9"...) is joined back into one record and read again.
+  for (const s of w.sources.filter(needsJoinCheck)) {
+    const joined = rejoinSplit(w, s, (await getPages(s)) || [], makers);
+    s.joinCheck = JOIN_CHECK;
+    if (joined.length) attention.push({material: s.name, why: 'pages ' + joined.join(', ') + ' had been saved as separate materials; joined back into one SDS and read again'});
+  }
   for (const p of w.products.filter(needsNameFix)) {
     const src = w.sources.find(s => s.id === p.sourceId);
     const old = src && repairName(p, src, (await getPages(src)) || [], makers);
@@ -77,6 +87,8 @@ export async function autoRead(w, getPages, table, ld50) {
     if (mine.some(pg => pg.ocr)) { scanned.push(p.name); for (const h of p.hazards) h.sdsEvidence += ' [Read from a scanned page; compare with the original.]'; }
     p.questions = r.questions;
     p.reviewedBy = ''; p.reviewedAt = '';
+    // Records joined back into this SDS had been reviewed page by page: ask for one review of the whole sheet. The old decisions are in the history.
+    if (p.joinedReviews?.length) { p.questions.push('This SDS had been saved as separate materials, one per page, and is now one record read from all its pages. Earlier reviews of the separate pages (' + p.joinedReviews.map(j => j.name + ', p.' + j.pages + ', by ' + j.reviewedBy).join('; ') + ') are kept in the history. Review the whole SDS again.'); delete p.joinedReviews; }
     if (table && ld50) { settleOral(p, r, table, ld50); if (p.oralNote) p.casCleared = [p.oralNote]; }
     read++;
     if (p.questions.length || !p.hazards.length) attention.push({material: p.name, why: p.questions[0] || 'no hazards found'});

@@ -28,6 +28,30 @@ test('a running Section 1 header on later pages does not split one SDS', () => {
   const r = split(['SECTION 1: IDENTIFICATION\nProduct name: Foo\n' + filler, 'SECTION 1: IDENTIFICATION (continued)\nProduct name: Foo\n' + filler, 'Section 9 ' + filler]);
   assert.deepEqual(r.map(x => [x.start, x.end, x.name]), [[1, 3, 'Foo']]);
 });
+// Grabber GDWAV layout: every page carries the first page's text (Section 1 heading, product identifier) as a hidden layer,
+// then its own page number on a bare line ("2/14"). Bare-line text taken from the SDS; the filler stands for the rest of the page.
+test('pages printing their own page number 2 or more never start a new SDS', async () => {
+  const {laterPage} = await import('./bulk-core.mjs');
+  const head = 'Safety Data Sheet\nTitebond PROvantage Subfloor Adhesive\nGHS product identifier\nSection 1.   Identification\nSection 2. Hazards identification\n';
+  const pages = [head + 'Section 3: Composition/information on ingredients\n1/14\n' + filler];
+  for (let n = 2; n <= 14; n++) pages.push(head + 'Section 4: First-aid measures\n' + n + '/14\nName   CAS number   %\n' + filler);
+  assert.deepEqual(split(pages).map(x => [x.start, x.end]), [[1, 14]]);
+  assert.equal(laterPage('Page 2 of 9'), true);
+  assert.equal(laterPage('Page: 3/9'), true);
+  assert.equal(laterPage('x\n 5 / 14 \ny'), true);
+  assert.equal(laterPage('Page 1 of 4'), false);
+  assert.equal(laterPage('Revision date 6/2/2015'), false, 'dates are not page numbers');
+  assert.equal(laterPage('x\n12/4\ny'), false, 'a number larger than the page total is not a page number');
+  // A second SDS whose first page says "Page 1 of 3" still splits off.
+  const r = split(['SECTION 1: IDENTIFICATION\nProduct name: Foo\nPage 1 of 2\n' + filler, 'Page 2 of 2\n' + filler, 'SECTION 1: IDENTIFICATION\nProduct name: Bar\nPage 1 of 1\n' + filler]);
+  assert.deepEqual(r.map(x => [x.start, x.end, x.name]), [[1, 2, 'Foo'], [3, 3, 'Bar']]);
+});
+test('a page number or table heading is never taken as the product name', () => {
+  const w = freshWorkspace(), pkg = newPackage(w, 't');
+  const {source} = registerSource(w, {name: 'Grabber GDWAV Drywall Adhesive_Grabber Construction Products.pdf', sha256: 'b'.repeat(64), bytes: 1}, pkg.id, 'x');
+  setExtractedPages(w, source.id, [{text: 'Section 1.   Identification\nSection 2. Hazards identification\nName   CAS number   %\n' + filler}]);
+  assert.equal(suggestSegments(source)[0].name, 'Grabber GDWAV Drywall Adhesive');
+});
 test('two different products in one PDF still split', () => {
   const r = split(['SECTION 1: IDENTIFICATION\nProduct name: Foo\n' + filler, 'Section 9 ' + filler, 'SECTION 1: IDENTIFICATION\nProduct name: Bar\n' + filler]);
   assert.deepEqual(r.map(x => [x.start, x.end, x.name]), [[1, 2, 'Foo'], [3, 3, 'Bar']]);
