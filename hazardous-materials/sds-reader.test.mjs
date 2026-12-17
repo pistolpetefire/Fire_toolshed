@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readSds, splitSections, flashPoint, phOf, components} from './sds-reader.mjs';
+import {readSds, splitSections, flashPoint, boilingPointF, phOf, components} from './sds-reader.mjs';
 
 const pg = (...t) => t.map((text, i) => ({number: i + 1, text}));
 const FILL = 'This safety data sheet is provided for the product named above. '.repeat(8);
@@ -162,7 +162,7 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
 {
   const {readSds} = await import('./sds-reader.mjs');
   const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261216d');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261217b');
   const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
   const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
   if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));
@@ -382,4 +382,23 @@ test('stacked auto-ignition and flash point rows: the closed cup value is the fl
   assert.equal(flashPoint(na).f, -20.2);
   // The ordinary layout is unchanged.
   assert.equal(flashPoint('Flash point\nClosed cup: 64°C (147.2°F)').f, 147.2);
+});
+
+// Wikoff AFA-6749 NP ACETATE Section 9 (pdf.js text): "Boiling Point/Range 78-121 °C" with "Flash point < 22 °C".
+// The range starts at 78 °C = 78 x 9/5 + 32 = 172.4 °F (hand calc). Read as a minus sign it became -121 °C, which made a Class IB ink Class IA.
+test('a boiling range is read from its initial (lower) boiling point, not as a negative number', () => {
+  assert.equal(boilingPointF('Boiling Point/Range   78-121 °C'), 172.4);
+  assert.equal(boilingPointF('Boiling point: -42 °C'), -42 * 9 / 5 + 32);
+  const ink = pg(acetone[0].text.replace('Acetone, ACS grade', 'Solvent ink'),
+    acetone[1].text.replace('Initial boiling point and range: 56 °C (133 °F)', 'Boiling Point/Range   78-121 °C').replace('Flash point: -20 °C (-4 °F) closed cup', 'Flash point   < 22 °C'));
+  const r = readSds(ink);
+  assert.equal(r.hazards.find(h => h.type === 'Flammable liquid').classification, 'Class IB', 'IFC 202: flash point under 73 °F with boiling point at or above 100 °F');
+});
+
+// Photo Systems PRO 14 Section 3 (pdf.js text): exposure-limit columns sit between the CAS number and a last "Weight %" column
+// printed without % signs. The 2 of "2mg/m³" is an exposure limit, not the potassium hydroxide percentage (5-10).
+test('a Weight % column printed last is read past the exposure-limit columns', () => {
+  const rows = components('3. COMPOSITION/INFORMATION ON INGREDIENTS\nChemical Name   CAS   OHSA PEL   ACGIH TLV   Weight %\nPOTASSIUM SULFITE   10117-38-1   N.E.   N.E.   20-30\nPOTASSIUM HYDROXIDE   1310-58-3   N.E.   2mg/m³   5-10\nHYDROQUINONE   123-31-9   2mg/m³   2mg/m³   1-5\nDIETHANOLAMINE 85%   111-42-2   2ppm   1 ppm   1-5');
+  assert.deepEqual(rows.map(r => r.conc), ['20-30%', '5-10%', '1-5%', '1-5%']);
+  assert.equal(rows[1].name, 'POTASSIUM HYDROXIDE');
 });

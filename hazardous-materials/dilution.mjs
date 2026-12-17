@@ -6,7 +6,7 @@
 //   classification, and nothing on the sheet says what the solution is. A reviewer decides whether a hazard drops out.
 //   The ingredient percentages are scaled by the dilution, so every rule that turns on concentration (the corrosive mixture
 //   limit, the toxic cut-offs, the oxidizer bands, the Appendix E classes) sees the solution's own numbers.
-import {uid} from './bulk-core.mjs?v=20261216d';
+import {uid} from './bulk-core.mjs?v=20261217b';
 
 const DILUTED = /\(diluted to [\d.]+%\)$/;
 

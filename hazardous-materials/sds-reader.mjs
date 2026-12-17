@@ -196,7 +196,8 @@ export function boilingPointF(text) {
   for (let i = 0; i < lines.length; i++) {
     if (!/(?:initial\s+)?boiling\s*point/i.test(lines[i])) continue;
     const body = (lines[i] + ' ' + (lines[i + 1] || '')).replace(/.*?boiling\s*point(?: and boiling range| range)?/i, '');
-    const m = body.match(/(-?\d+(?:\.\d+)?)\s*°?\s*([CF])\b/i);
+    // A range ("78-121 °C") is an initial and a final boiling point: the lower end is the initial boiling point, and the hyphen is not a minus sign.
+    const m = body.match(/(?<![\d.])(-?\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*\d+(?:\.\d+)?)?\s*°?\s*([CF])\b/i);
     if (m) return /f/i.test(m[2]) ? num(m[1]) : toF(num(m[1]), 'C');
   }
   return null;
@@ -327,6 +328,7 @@ export function components(text) {
   // "Ingredient name | % | CAS" tables put the percentage between the name and the CAS number.
   const percentMiddle = lines.some(l => /\b(?:ingredient|component|chemical)(?: name)?\s+%\s+(?:identifiers|CAS)\b/i.test(l));
   const percentFirst = lines.some(l => PERCENT_FIRST.test(l) || /^\s*%:?\s+CAS[- ]?No/i.test(l));
+  const percentLast = lines.some(l => /\bCAS\b.*\s(?:weight|wt\.?)\s*%\s*$/i.test(l) && /\b(?:PEL|TLV|REL|exposure)\b/i.test(l));
   const percentColumn = lines.some(l => /\b(?:CAS(?:[ -]*(?:No\.?|number|#))?|product identifier)\s+(?:%|wt\.? ?%|weight ?%)/i.test(l));
   for (let i = 0; i < lines.length; i++) {
     const cm = lines[i].match(/\b(\d{2,7}-\d{2}-\d)\b/);
@@ -359,6 +361,11 @@ export function components(text) {
         rows.some(r => r.cas === cm[1]) || rows.push({name: nm || '(name not on same line)', cas: cm[1], conc: clean(pct).replace(/(\d),(\d)/g, '$1.$2').replace(/\s*%?$/, '%')});
         continue;
       }
+    }
+    // "Chemical Name  CAS  OSHA PEL  ACGIH TLV  Weight %": the percentage is the last column, so exposure limits ("2mg/m³") before it are not read.
+    if (percentLast && !lead && !middle) {
+      const last = lines[i].slice(cm.index + cm[1].length).match(/\s((?:[<>]=?|[≤≥~])?\s*\d+(?:\.\d+)?(?:\s*(?:-|–|to)\s*(?:<=?|≤)?\s*\d+(?:\.\d+)?)?)\s*%?\s*$/);
+      if (last) { rows.some(r => r.cas === cm[1]) || rows.push({name: name || '(name not on same line)', cas: cm[1], conc: clean(last[1]).replace(/\s*%?$/, '%')}); continue; }
     }
     const nextPct = j => lines[j] && !/\d{2,7}-\d{2}-\d/.test(lines[j]) && /^[<>≤≥~]?\s*\d/.test(lines[j]) ? lines[j] : '';
     const own = lines[i].slice(cm.index + cm[1].length), unclassed = own.replace(GHS_CLASS, ' ');

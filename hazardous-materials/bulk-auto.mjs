@@ -1,12 +1,12 @@
 // One-step processing for large SDS deliveries: confirm every clean single-SDS source, then read each SDS by fixed rules (no AI).
 // Combined, unreadable (needs OCR) and ambiguous sources are left alone and listed. Nothing here makes a network call.
-import {confirmSegments, junkMaker, junkName, rejoinSplit, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261216d';
-import {readSds} from './sds-reader.mjs?v=20261216c';
+import {confirmSegments, junkMaker, junkName, rejoinSplit, repairName, touch, validateWorkspace} from './bulk-core.mjs?v=20261217b';
+import {readSds} from './sds-reader.mjs?v=20261217b';
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {checkCas} from './cas-check.mjs?v=20261215b';
-import {settleOral} from './oral.mjs?v=20261215b';
+import {checkCas} from './cas-check.mjs?v=20261217b';
+import {settleOral} from './oral.mjs?v=20261217b';
 import {applyAutoRules} from './auto-rules.mjs?v=20261215a';
-import {appendixEClasses} from './appendix-e.mjs?v=20261217a';
+import {appendixEClasses} from './appendix-e.mjs?v=20261217b';
 
 const copy = x => structuredClone(x);
 
@@ -25,7 +25,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 33;
+const RULES = 34;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 // Rule R20 (owner decision): a result imported from an earlier AI batch (its evidence names the SDS file id) and not yet decided by a person is read
 // again by the fixed rules too, so its stale AI notes do not hold it. Hazards a person entered ("Added by ... after checking the SDS") are never replaced.
