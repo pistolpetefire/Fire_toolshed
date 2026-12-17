@@ -550,6 +550,11 @@ export function readSds(pages0, opts = {}) {
   const state = physicalStateOf(s9) || physicalStateOf(s2) || '';
   const isAerosol = /aerosol/i.test(state) || (oldHazards && /aerosol (?:container|adhesive|spray|product)/i.test(fullText)) || codes.some(c => /^H22[239]$/.test(c)); // H229 (pressurized container) is an aerosol statement too
   const isLiquid = !isAerosol && (/liquid/i.test(state) || (!state && codes.some(c => /^H22[4-7]$/.test(c))));
+  // A solid the sheet itself describes as a powder or dust. The code's toxic and highly toxic definitions are tested on a dust,
+  // not on a vapour, so for these the GHS inhalation category converts to the code's limits differently (rule R25, owner decision).
+  const isArticle = /\bas a solid article\b|physical state\s*:?\s*(?:wire|rod|bar|plate|sheet|ingot)s?\b|product use\s*:?\s*welding (?:wire|rod|electrode)/i.test(fullText);
+  const dustForm = /solid|powder/i.test(state) && !isAerosol && !isArticle
+    && /\b(?:powder(?:ed|s)?|pulver\w*|\bdusts?\b|fines)\b/i.test(s9 + '\n' + (S[1]?.text ?? '') + '\n' + s2);
   const hazards = [];
   const via = {code: 'hazard statement', class: 'GHS class table', phrase: 'standard hazard wording', 'r-phrase': 'pre-GHS R-phrase'};
   const evidence = (only) => {
@@ -612,7 +617,10 @@ export function readSds(pages0, opts = {}) {
     if (!row) continue;
     let [type0, cls0, category] = row;
     // Table E104.2: inhalation Category 2 is Toxic, Category 1 is Highly toxic. Without a category it stays Highly toxic.
-    if (c === 'H330' && /inhal[^\n]{0,40}?category\s*2\b|H330[^\n]{0,30}?category\s*2\b/i.test(s2) && !/inhal[^\n]{0,40}?category\s*1\b/i.test(s2)) { type0 = 'Toxic'; cls0 = 'Acute inhalation Category 2'; }
+    // Rule R25 (owner decision): on a powder or dust the category converts against the code's dust limits instead. OSHA's
+    // 4-hour Category 2 range for a dust is 0.05 to 0.5 mg/L, which is 0.2 to 2 mg/L over one hour, at or under the 2 mg/L
+    // highly toxic limit (IFC 202), so a Category 2 dust stays highly toxic.
+    if (c === 'H330' && /inhal[^\n]{0,40}?category\s*2\b|H330[^\n]{0,30}?category\s*2\b/i.test(s2) && !/inhal[^\n]{0,40}?category\s*1\b/i.test(s2) && !dustForm) { type0 = 'Toxic'; cls0 = 'Acute inhalation Category 2'; }
     let type = type0, cls = cls0, why = 'Hazard recognised as ' + c + ' (' + type0 + ', ' + cls0 + ').';
     if (type === 'Oxidizer') {
       const cats = (s2.match(/oxidi[sz]ing (?:liquid|solid)s?[^\n]*/gi) || []).map(clean).slice(0, 3).join('; ');
@@ -631,6 +639,13 @@ export function readSds(pages0, opts = {}) {
     const dup = hazards.find(h => h.type === type && h.classification === cls);
     if (dup) { if (!dup.sdsEvidence.includes(c)) dup.sdsEvidence += ' ' + c + '.'; continue; }
     mk(type, cls, category, evidence([c]), why);
+  }
+  // Rule R25 (owner decision): "harmful if inhaled" on a powder or dust is a code toxic. H332 is GHS Category 4, whose
+  // 4-hour range for a dust is 1.0 to 5.0 mg/L (OSHA 1910.1200 Appendix A, Table A.1.3); over one hour that is 4 to 20 mg/L,
+  // inside the IFC 202 toxic band for a dust (over 2 and up to 20 mg/L). On a liquid, gas or aerosol H332 is not a code hazard.
+  if (dustForm && codes.includes('H332') && !hazards.some(h => h.type === 'Toxic' || h.type === 'Highly toxic')) {
+    mk('Toxic', 'solid', 'Health', evidence(['H332']) + '. ' + where(9) + ': the product is a powder or dust.',
+      'Rule R25: H332 is acute inhalation Category 4. For a dust that is a 4-hour LC50 of 1.0 to 5.0 mg/L, which is 4 to 20 mg/L over one hour, within the toxic band of the IFC definition (over 2 and up to 20 mg/L for a dust, mist or fume).');
   }
   if (codes.includes('H302') && !codes.some(c => c === 'H300' || c === 'H301')) {
     const row = hazards.find(h => h.type === 'Toxic');
@@ -693,6 +708,7 @@ export function readSds(pages0, opts = {}) {
     // ASTM D4359 is the code's own test for whether a material is a liquid or a solid.
     testedSolid: /\bis a solid\b[^\n]{0,20}ASTM\s*D\s*-?\s*4359/i.test(s9),
     powderForm: /\b(?:powder(?:ed|s)?|pulver|granul\w*|flakes?|thermal spray)\b/i.test(s9 + '\n' + (S[1]?.text ?? '')),
+    dustForm,
     // The sheet itself calls the product a solid article or a wire, rod or bar (rule R15).
     solidArticle: /\bas a solid article\b|physical state\s*:?\s*(?:wire|rod|bar|plate|sheet|ingot)s?\b|product use\s*:?\s*welding (?:wire|rod|electrode)/i.test(fullText),
     incompatibilities: '', storageInformation: '', generalNotes: '',
