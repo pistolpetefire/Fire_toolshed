@@ -4,9 +4,9 @@ import {WORKSPACE_SCHEMA,OWNER_COLUMNS,freshWorkspace,validateWorkspace,touch,ne
 import {clearAll,loadWorkspace,persistWorkspace,storePdf,loadPdf,storePages,loadPages,storageEstimate} from './bulk-storage.mjs?v=20261130i';
 import {intakeFiles,readPdf,fingerprint,archiveWithPdfs,readArchive} from './bulk-documents.mjs?v=20261216d';
 import {setExtractedPages} from './bulk-core.mjs?v=20261216d';
-import {validate as validateAssessment} from './core.mjs?v=20261215a';
+import {validate as validateAssessment} from './core.mjs?v=20261217b';
 import {xlsxBytes} from './xlsx.mjs?v=20261215a';
-import {basisLabel} from './core.mjs?v=20261215a';
+import {basisLabel} from './core.mjs?v=20261217b';
 import {addDilution} from './dilution.mjs?v=20261217a';
 import {processAll,reviewQueue,decideReview,needsRecheck,needsNameFix,needsJoinCheck,sdsRequests} from './bulk-auto.mjs?v=20261217a';
 import {projectChecklist} from './auto-rules.mjs?v=20261215a';

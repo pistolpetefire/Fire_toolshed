@@ -1,6 +1,6 @@
-import {mountHmis} from './hmis-ui.mjs?v=20261215a';
+import {mountHmis} from './hmis-ui.mjs?v=20261217b';
 import {RESULTS,databaseSource,databaseStatus} from './databases.mjs?v=20261130i';
-import {fresh,material,validate,issues,warnings,review,invalidate,BASES,basisLabel} from './core.mjs?v=20261215a';
+import {fresh,material,validate,issues,warnings,review,invalidate,BASES,basisLabel} from './core.mjs?v=20261217b';
 import {xlsxBytes} from './xlsx.mjs?v=20261215a';
 import {exportName} from '../shared/export-name.mjs';
 const $=s=>document.querySelector(s),key='fireToolshed.hazardousMaterials.v1';let m=fresh();try{const saved=localStorage.getItem(key);if(saved)m=validate(JSON.parse(saved));}catch{ $('#message').textContent='Saved data could not be loaded. Import your JSON backup.';}

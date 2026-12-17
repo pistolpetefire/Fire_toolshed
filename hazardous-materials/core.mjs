@@ -1,5 +1,5 @@
 import {databaseStatus,databaseText,validateSources} from './databases.mjs?v=20261130i';
-import {normalizeHmis} from './hmis.mjs?v=20261215a';
+import {normalizeHmis} from './hmis.mjs?v=20261217b';
 import {semanticChecks} from './semantic.mjs?v=20261130i';
 export const SCHEMA='fireToolshed.hazardousMaterials.v1';
 export const BASES=['IBC Chapter 3','NFPA 400'];
