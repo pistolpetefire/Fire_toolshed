@@ -25,7 +25,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 34;
+const RULES = 35;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 // Rule R20 (owner decision): a result imported from an earlier AI batch (its evidence names the SDS file id) and not yet decided by a person is read
 // again by the fixed rules too, so its stale AI notes do not hold it. Hazards a person entered ("Added by ... after checking the SDS") are never replaced.
