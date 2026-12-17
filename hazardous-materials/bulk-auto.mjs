@@ -6,6 +6,7 @@ import {casTokens, validCas} from './cas.mjs?v=20261203h';
 import {checkCas} from './cas-check.mjs?v=20261215b';
 import {settleOral} from './oral.mjs?v=20261215b';
 import {applyAutoRules} from './auto-rules.mjs?v=20261215a';
+import {appendixEClasses} from './appendix-e.mjs?v=20261217a';
 
 const copy = x => structuredClone(x);
 
@@ -24,7 +25,7 @@ export function confirmClean(w) {
   return {confirmed, left};
 }
 
-const RULES = 32;
+const RULES = 33;
 /** When the reading rules change, every undecided record this app read itself is read again. Saved decisions and hand entries stay. */
 // Rule R20 (owner decision): a result imported from an earlier AI batch (its evidence names the SDS file id) and not yet decided by a person is read
 // again by the fixed rules too, so its stale AI notes do not hold it. Hazards a person entered ("Added by ... after checking the SDS") are never replaced.
@@ -113,6 +114,15 @@ export async function autoRead(w, getPages, table, ld50) {
   if (table) for (const p of w.products) {
     const fired = applyAutoRules(p, table);
     if (fired.length && !p.questions.length && p.hazards.length) { const i = attention.findIndex(a => a.material === p.name); if (i >= 0) attention.splice(i, 1); }
+  }
+  // Rules R22 to R24: IFC Appendix E classes for water-reactive, unstable (reactive) and organic peroxide materials. These come
+  // from the code and the chemical, not from the CAS hazard list, so they run whether or not a hazard table was supplied.
+  for (const p of w.products) {
+    if (p.reviewedBy || !Array.isArray(p.questions) || p.readingStatus === 'Needs OCR') continue;
+    const {hazards: extra, questions: asks} = appendixEClasses(p);
+    if (extra.length) p.hazards.push(...extra);
+    for (const q of asks) if (!p.questions.includes(q)) p.questions.push(q);
+    if ((extra.length || asks.length) && !attention.some(a => a.material === p.name)) attention.push({material: p.name, why: asks[0] || extra[0].type + ' ' + extra[0].classification});
   }
   return {read, attention, scanned, hits};
 }
