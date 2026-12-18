@@ -162,7 +162,7 @@ test('real-packet regressions: aspiration wording is not acute oral toxicity; en
 {
   const {readSds} = await import('./sds-reader.mjs');
   const {reviewQueue, decideReview} = await import('./bulk-auto.mjs');
-  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261217b');
+  const {freshWorkspace, newProduct} = await import('./bulk-core.mjs?v=20261218a');
   const pad = '\nHandle with care and keep the container closed. Store in a cool dry place with adequate ventilation. '.repeat(4);
   const r = readSds([{number: 1, text: 'SECTION 2: Hazards identification\nH319 Causes serious eye irritation.\nSECTION 3: Composition\nPhenol 108-95-2 <1% H301 H314\nSECTION 9: Physical and chemical properties\nPhysical state: solid' + pad}]);
   if (!r.questions.some(q => /Ingredient hazard to confirm.*H301.*108-95-2/.test(q))) throw Error('ingredient hazard not queued: ' + r.questions.join('|'));
@@ -401,4 +401,65 @@ test('a Weight % column printed last is read past the exposure-limit columns', (
   const rows = components('3. COMPOSITION/INFORMATION ON INGREDIENTS\nChemical Name   CAS   OHSA PEL   ACGIH TLV   Weight %\nPOTASSIUM SULFITE   10117-38-1   N.E.   N.E.   20-30\nPOTASSIUM HYDROXIDE   1310-58-3   N.E.   2mg/m³   5-10\nHYDROQUINONE   123-31-9   2mg/m³   2mg/m³   1-5\nDIETHANOLAMINE 85%   111-42-2   2ppm   1 ppm   1-5');
   assert.deepEqual(rows.map(r => r.conc), ['20-30%', '5-10%', '1-5%', '1-5%']);
   assert.equal(rows[1].name, 'POTASSIUM HYDROXIDE');
+});
+
+// Rule R25 (owner decision, 2026-12-17): a powder or dust that meets the code's definition is toxic. The conversion is the
+// one in Kev's OSHA guide: a 4-hour dust LC50 times 4 is the one-hour value the IFC definition uses (over 2 to 20 mg/L toxic,
+// 2 mg/L or less highly toxic). Category 4 dust is 1.0 to 5.0 mg/L over 4 hours, so 4 to 20 over one hour: toxic.
+// Category 2 dust is 0.05 to 0.5, so 0.2 to 2 over one hour: highly toxic, not toxic.
+const dustSheet = (hazardLines, stateLine = 'Physical state: Solid (powder)') => pg(
+`SAFETY DATA SHEET
+SECTION 1: IDENTIFICATION
+Product identifier: Test powder
+${FILL}
+SECTION 2: HAZARDS IDENTIFICATION
+${hazardLines}
+${FILL}
+SECTION 3: COMPOSITION/INFORMATION ON INGREDIENTS
+Test substance 7439-98-7 100%
+${FILL}
+SECTION 9: PHYSICAL AND CHEMICAL PROPERTIES
+${stateLine}
+Odour: none
+${FILL}
+SECTION 10: STABILITY AND REACTIVITY
+Stable.
+${FILL}`);
+
+test('R25: harmful if inhaled on a powder is a code toxic', () => {
+  const r = readSds(dustSheet('H332 Harmful if inhaled.'));
+  assert.equal(r.dustForm, true);
+  const row = r.hazards.find(h => h.type === 'Toxic');
+  assert.ok(row, 'expected a toxic row: ' + JSON.stringify(r.hazards.map(h => h.type)));
+  assert.equal(row.classification, 'solid');
+  assert.match(row.rationale, /Rule R25/);
+  assert.match(row.rationale, /4 to 20 mg\/L over one hour/);
+});
+
+test('R25: harmful if inhaled on a liquid is still not a code hazard', () => {
+  const r = readSds(dustSheet('H332 Harmful if inhaled.', 'Physical state: Liquid'));
+  assert.equal(r.dustForm, false);
+  assert.deepEqual(r.hazards.map(h => h.type), ['No applicable code hazard identified']);
+});
+
+test('R25: a solid article is not a dust', () => {
+  const r = readSds(dustSheet('H332 Harmful if inhaled.', 'Physical state: wire\nThe product is supplied as a solid article.'));
+  assert.equal(r.dustForm, false);
+  assert.ok(!r.hazards.some(h => h.type === 'Toxic'));
+});
+
+test('R25: fatal if inhaled Category 2 stays highly toxic on a dust, toxic on a liquid', () => {
+  const dust = readSds(dustSheet('Acute toxicity, inhalation (Category 2)\nH330 Fatal if inhaled.'));
+  assert.ok(dust.hazards.some(h => h.type === 'Highly toxic'), JSON.stringify(dust.hazards.map(h => [h.type, h.classification])));
+  const liquid = readSds(dustSheet('Acute toxicity, inhalation (Category 2)\nH330 Fatal if inhaled.', 'Physical state: Liquid'));
+  const row = liquid.hazards.find(h => h.type === 'Toxic');
+  assert.ok(row, JSON.stringify(liquid.hazards.map(h => [h.type, h.classification])));
+  assert.equal(row.classification, 'liquid');
+  assert.match(row.rationale, /Acute inhalation Category 2/);
+  assert.ok(!liquid.hazards.some(h => h.type === 'Highly toxic'));
+});
+
+test('R25: a dust that already reads toxic from another route gains no second row', () => {
+  const r = readSds(dustSheet('H301 Toxic if swallowed.\nH332 Harmful if inhaled.'));
+  assert.equal(r.hazards.filter(h => h.type === 'Toxic').length, 1);
 });

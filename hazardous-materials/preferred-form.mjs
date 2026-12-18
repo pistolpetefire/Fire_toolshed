@@ -1,4 +1,4 @@
-import {validate,workbookRows,issues,basisLabel} from './core.mjs?v=20261215a';
+import {validate,workbookRows,issues,basisLabel} from './core.mjs?v=20261217b';
 import {databaseText,databaseStatus} from './databases.mjs?v=20261130i';
 import {matchHazard,evaluateGroup} from './maq-bridge.mjs?v=20261217a';
 const classification=h=>[h.type,h.classification].filter(Boolean).join(' \u2014 ')||'UNCLASSIFIED';

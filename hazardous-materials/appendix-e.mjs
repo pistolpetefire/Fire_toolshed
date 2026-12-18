@@ -10,7 +10,7 @@
 //   (IFC 5001.2.2 classifies a mixture as a whole), so the concentration decides and a person settles it.
 //   Where the appendix itself gives a concentration, that concentration governs and no person is needed.
 import {casTokens, validCas} from './cas.mjs?v=20261203h';
-import {upperPercent, partConc} from './cas-check.mjs?v=20261217b';
+import {upperPercent, partConc} from './cas-check.mjs?v=20261218a';
 
 // CAS numbers of the named examples. Chemicals whose CAS number could not be confirmed are left out: a missing entry
 // changes nothing, a wrong one would misclassify a product.

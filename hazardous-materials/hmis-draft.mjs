@@ -4,8 +4,22 @@
 import {rowsFromAssessor, inputFromRows, assess} from '../h-class-assigner/core.mjs';
 import {evaluate as evalH, fromAssignment} from '../h-occupancy-requirements/core.mjs';
 import {evaluate as evalIfc} from '../ifc-hazmat-storage/core.mjs';
-import {TOPICS} from './hmis.mjs?v=20261215a';
+import {TOPICS, CONTAINMENT_KEYS} from './hmis.mjs?v=20261217b';
+import {assessArea} from './containment.mjs?v=20261217b';
 const PLACE = '[Complete or explain why not applicable.]';
+/** The room's containment entries as numbers. A blank field stays null, so the containment module calls it unresolved. */
+export function containmentInput(room = {}) {
+  const n = k => { const v = String(room[k] ?? '').trim().replace(/,/g, ''); return v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
+  const outdoor = /^out/i.test(String(room.exposure ?? '').trim());
+  return {
+    outdoor, openToWeather: !/^(y|yes|true)/i.test(String(room.weatherProtection ?? '').trim()),
+    largestVesselGal: n('largestVesselGal'), aggregateGal: n('aggregateGal'),
+    largestVesselLb: n('largestVesselLb'), aggregateLb: n('aggregateLb'),
+    roomAreaSqft: n('floorArea'), designAreaSqft: n('designArea'), densityGpmSqft: n('sprinklerDensity'),
+    safetyFactor: n('designAllowance') === null ? 0 : n('designAllowance') / 100,
+    containmentAreaSqft: n('containmentArea') === null ? n('floorArea') : n('containmentArea'), rainfallInches: n('rainfall'),
+  };
+}
 const q = (v, u) => v == null ? 'UNKNOWN' : `${v} ${u || ''}`.trim();
 export function editionOf(project) { const m = String(project.edition || '').match(/\b(2021|2024)\b/); return m ? m[1] : null; }
 export function sprinklerOf(project) { const s = String(project.sprinkler || '').trim(); return /^(yes|y|sprinklered|fully|throughout)/i.test(s) ? true : /^(no|none|unsprinklered)/i.test(s) ? false : null; }
@@ -57,7 +71,18 @@ export function draftRoomNotes(engine, m, room) {
   // 6 Spill control
   T[5].push(...cite(['h-415-9-1-4']));
   T[5].push(...citeIfc(['ifc-5004-2-1', 'ifc-5004-2-2']));
-  T[5].push('UNRESOLVED: spill control, drainage and secondary containment under the IFC are not evaluated; record them.');
+  // IFC 5004.2: the spill control check and the containment volume, from the room's own entries. Which classes need
+  // containment at all is Table 5004.2.2, which this tool does not read, so that stays a reviewer item.
+  // The sizing carries IFC section numbers, so it is written only for an edition the IFC tool has loaded. For any other
+  // edition the "not loaded" line above already says why nothing is cited.
+  if (ifc && ifc.editionStatus === 'LOADED') {
+    const con = assessArea(containmentInput(room));
+    T[5].push(con.spill.basis);
+    if (con.threshold.basis) T[5].push(con.threshold.basis);
+    if (con.volume.complete) T[5].push(`Containment volume required: ${con.volume.totalGal} gallons (${con.volume.parts.map(p => p.label.toLowerCase() + ' ' + p.gallons + ' gal').join(' plus ')}). ${con.volume.basis}`);
+    for (const u of con.unresolved) { T[5].push('UNRESOLVED: ' + u); unres.push(u); }
+    T[5].push('UNRESOLVED: Table 5004.2.2 decides which of these materials need secondary containment indoors and outdoors; record the row for each class, and the drainage and monitoring design (IFC 5004.2.2.5 and 5004.2.2.6).');
+  } else T[5].push('UNRESOLVED: spill control, drainage and secondary containment under the IFC are not evaluated; record them.');
   // 7 Ventilation
   T[6].push(...cite(['h-415-9-1-7']));
   T[6].push(...citeIfc(['ifc-5004-3']));
