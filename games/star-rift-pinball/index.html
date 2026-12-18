@@ -360,6 +360,12 @@ function step(dt) {
         if (!S.lanes[k]) { S.lanes[k] = 1; add(200); sfx('lane'); checkLanes(); }
       } else if (!inside && b.y > 130) b.inL[k] = 0;
     }
+    // ball rolled back down the launch lane: put it back on the plunger
+    if (b.x > 432 && b.y > 760 && sp2 < 80 * 80 && b.hold <= 0) {
+      if (balls.length === 1) { serve(); return; }
+      b.x = 451; b.y = 781; b.vx = 0; b.vy = -1250; sfx('launch');
+      continue;
+    }
     // stuck ball safety
     if (sp2 < 12 * 12 && b.x < 430 && b.hold <= 0) {
       b.still += dt;
