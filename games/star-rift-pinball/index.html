@@ -822,6 +822,7 @@ function collideFlipper(b, f) {
   const vfx = -f.w * ry, vfy = f.w * rx;
   const vn = (b.vx - vfx) * nx + (b.vy - vfy) * ny;
   if (vn < 0) { b.vx -= 1.4 * vn * nx; b.vy -= 1.4 * vn * ny; }
+  return true;
 }
 function ballBall(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
@@ -864,7 +865,9 @@ function step(dt) {
       const imp = collideWall(b, w);
       if (imp === false) continue;
       if (w.sling != null && imp > 60) {
-        b.vx += w.nx * 330; b.vy += w.ny * 330;
+        if (S.t - (b.srt || 0) > 2) b.sr = 0;
+        if ((b.sr || 0) < 2) { b.vx += w.nx * 330; b.vy += w.ny * 330; b.sr = (b.sr || 0) + 1; b.srt = S.t; }
+        else { b.vx *= 0.6; b.vy *= 0.6; }
         slingFlash[w.sling] = 1; add(25); sfx('sling'); buzz(8);
         if (theme.bolts) bolt(b.x, b.y, w.nx, w.ny, theme.boltBig);
         burst(b.x, b.y, theme.sparkSling, 6, 200, 0.3);
@@ -875,6 +878,7 @@ function step(dt) {
     for (const bp of bumpers) {
       const h = collideCircle(b, bp, 0.5);
       if (h) {
+        b.sr = 0;
         const sp = Math.max(520, Math.hypot(b.vx, b.vy) * 0.8);
         b.vx = h.nx * sp; b.vy = h.ny * sp;
         bp.f = 1; add(bp.pts + (bp.big ? 50 * S.wave : 0));
@@ -884,7 +888,7 @@ function step(dt) {
         S.shake = Math.max(S.shake, 0.12);
       }
     }
-    for (const f of flips) collideFlipper(b, f);
+    for (const f of flips) if (collideFlipper(b, f)) b.sr = 0;
 
     const sp2 = b.vx * b.vx + b.vy * b.vy;
     if (sp2 > MAXV * MAXV) { const k = MAXV / Math.sqrt(sp2); b.vx *= k; b.vy *= k; }
