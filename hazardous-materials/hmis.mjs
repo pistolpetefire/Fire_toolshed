@@ -1,7 +1,11 @@
-import {basisLabel} from './core.mjs?v=20261215a';
-import {issues} from './core.mjs?v=20261215a';
+import {basisLabel} from './core.mjs?v=20261217b';
+import {issues} from './core.mjs?v=20261217b';
 
 export const QUANTITIES=['storage','closedUse','openUse','totalQuantity'];
+// Room entries for the IFC 5004.2 spill control and secondary containment sizing. Kept as text, like the other room
+// fields: blank means not entered, and the containment module reports it as unresolved rather than taking it as zero.
+export const CONTAINMENT_KEYS=['exposure','weatherProtection','floorArea','designArea','sprinklerDensity','designAllowance','rainfall','containmentArea','largestVesselGal','aggregateGal','largestVesselLb','aggregateLb'];
+export const CONTAINMENT_LABELS={exposure:'Indoor or outdoor area',weatherProtection:'Outdoor: under approved weather protection (yes/no)',floorArea:'Room or area floor area (sq ft)',designArea:'Sprinkler design area (sq ft)',sprinklerDensity:'Sprinkler design density (gpm per sq ft)',designAllowance:'Design allowance on the sprinkler flow (%)',rainfall:'24-hour rainfall, 25-year storm (inches)',containmentArea:'Outdoor containment area open to rain (sq ft)',largestVesselGal:'Largest single liquid vessel (gallons)',aggregateGal:'Total liquid capacity in the area (gallons)',largestVesselLb:'Largest single solid vessel (pounds)',aggregateLb:'Total solid capacity in the area (pounds)'};
 export const TOPICS=['Scope and operations','Inventory and hazard classifications','Control area / occupancy and MAQ evaluation','Containers and liquid transfer','Incompatible materials and separation','Spill control and secondary containment','Ventilation','Signage and identification','Fire protection and alarms','Egress and other safeguards'];
 const nonblank=x=>typeof x==='string'&&!!x.trim();
 const bad=message=>{throw Error(message);};
@@ -11,7 +15,8 @@ export function normalizeHmis(m){
  const ids=new Set();
  for(const room of m.hmis.rooms){
   if(!nonblank(room.id)||ids.has(room.id))bad('Room IDs must be unique.');ids.add(room.id);
-  for(const k of ['number','name','controlArea','sheet','notes','references','reviewedBy','reviewedAt','reviewBasis'])if(typeof room[k]!=='string')bad('Invalid room '+k);
+  for(const k of CONTAINMENT_KEYS)room[k]??='';
+  for(const k of ['number','name','controlArea','sheet','notes','references','reviewedBy','reviewedAt','reviewBasis',...CONTAINMENT_KEYS])if(typeof room[k]!=='string')bad('Invalid room '+k);
  }
  for(const r of m.materials){r.roomId??='';if(typeof r.roomId!=='string'||(r.roomId&&!ids.has(r.roomId)))bad('Material refers to an unknown room.');}
  const changes=new Set();
@@ -21,7 +26,7 @@ export function normalizeHmis(m){
  }
  return m.hmis;
 }
-export function newRoom(id){return {id,number:'',name:'',controlArea:'',sheet:'',notes:TOPICS.map(t=>t+'\n[Complete or explain why not applicable.]').join('\n\n'),references:'',reviewedBy:'',reviewedAt:'',reviewBasis:''};}
+export function newRoom(id){return {id,number:'',name:'',controlArea:'',sheet:'',...Object.fromEntries(CONTAINMENT_KEYS.map(k=>[k,''])),notes:TOPICS.map(t=>t+'\n[Complete or explain why not applicable.]').join('\n\n'),references:'',reviewedBy:'',reviewedAt:'',reviewBasis:''};}
 // Compare the actual current record, not a caller-supplied revision counter. Any
 // inventory or room change invalidates all rooms, including shared-area effects.
 export function basis(m){
