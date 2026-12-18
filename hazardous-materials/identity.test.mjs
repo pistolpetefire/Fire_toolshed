@@ -108,6 +108,13 @@ test('"Product identifier used on the label" is a label: the name is read from i
   // File-copy markers are not part of the maker.
   assert.deepEqual(f('Example Wheel_Example Abrasives, Inc_[1].pdf'), {name: 'Example Wheel', manufacturer: 'Example Abrasives, Inc'});
   assert.deepEqual(f('Example Wheel_Example Abrasives, Inc_.pdf'), {name: 'Example Wheel', manufacturer: 'Example Abrasives, Inc'});
-  for (const n of ['used on', 'used on the label:', 'USED ON LABEL:', 'Product Code(s) 471', 'Red Grease_Example Industries, Inc']) assert.ok(junkName(n), n);
-  for (const n of ['Example Discs', 'Used Oil Absorbent', 'R-22']) assert.ok(!junkName(n), n);
+  for (const n of ['used on', 'used on the label:', 'USED ON LABEL:', 'Product Code(s) 471', 'Red Grease_Example Industries, Inc', 'Product form: Mixture', 'Product Description AFA-6749 NP ACETATE', 'FINISH Classic Powder - Regular Product Identification Code']) assert.ok(junkName(n), n);
+  for (const n of ['Example Discs', 'Used Oil Absorbent', 'R-22', 'Product Formulation Cleaner']) assert.ok(!junkName(n), n);
+});
+
+// Section 1 layouts from the Bremen sheets (field values only).
+test('"Product form" ahead of the name, a "Product Description" name line, and "Product Identification Code" on the name line', () => {
+  assert.equal(extractIdentity('SECTION 1: Identification of the substance/mixture and of the company/undertaking\n1.1.   Product identifier\nProduct form:   Mixture\nProduct name:   SONIC-KLEEN\nProduct code:   SK-06; SK-30').name, 'SONIC-KLEEN');
+  assert.equal(extractIdentity('1. IDENTIFICATION OF THE SUBSTANCE/PREPARATION AND OF THE COMPANY/UNDERTAKING\nProduct Identifier\nProduct Description   AFA-6749 NP ACETATE\nProduct Identifier   3.470.3.006749').name, 'AFA-6749 NP ACETATE');
+  assert.equal(extractIdentity('1. IDENTIFICATION OF THE PREPARATION AND THE COMPANY IDENTIFICATION.\nTrade Name:   FINISH Classic Powder - Regular   Product Identification Code\n03635-01018-Xi').name, 'FINISH Classic Powder - Regular');
 });

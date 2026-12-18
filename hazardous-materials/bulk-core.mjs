@@ -51,12 +51,12 @@ export function setExtractedPages(w,sourceId,pages) {
   s.pages=pages.map((p,i)=>({number:i+1,text:text(p.text),needsOcr:!text(p.text)||text(p.text).length<60||(!!p.ocr&&p.confidence<60),...(p.ocr?{ocr:true}:{})}));s.pageCount=pages.length;
   s.status=s.pages.some(p=>p.needsOcr)?'Needs OCR / range review':'Review page ranges';s.error='';touch(w,'Source text extracted',sourceId);
 }
-import {despace} from './sds-reader.mjs?v=20261217a';
+import {despace} from './sds-reader.mjs?v=20261218a';
 import {validCas,dashCas} from './cas.mjs?v=20261203h';
 import {semanticChecks} from './semantic.mjs?v=20261130i';
 export {validCas};
 const SECTION1=/^\s*(?:SECTION\s+)?1[\s.:\-]+(?:IDENTIFICATION|PRODUCT AND COMPANY)/im;
-const LABEL_STOP=/\s+(?:Product (?:code|number(?:\(s\))?|No\.|name|identifier)|Company (?:name|Identification)|Manufacturer\/Supplier|Recommended use|Product Use|Synonyms)\b.*$/i;
+const LABEL_STOP=/\s+(?:Product (?:Identification Code|code|number(?:\(s\))?|No\.|name|identifier)|Company (?:name|Identification)|Manufacturer\/Supplier|Recommended use|Product Use|Synonyms)\b.*$/i;
 const casIn=t=>dashCas(t).match(/\b\d{2,7}-\d{2}-\d\b/g)?.filter(validCas)||[];
 // Section 3 is the declared composition, so its CAS numbers come first. Valid CAS numbers named only elsewhere
 // (toxicology, regulatory lists) are kept but labeled: they may be undisclosed ingredients or only list references.
@@ -86,8 +86,9 @@ export function extractIdentity(value) {
   // A "used on the label" heading gives the name on its own line or the next; a "Product Name:" line under it is cleaned by cleanName.
   let raw=after([USED_ON,/^(?:1\.1\.?\s*)?(?:Product (?:identifier(?!\s+used\s+on\b)|name)|Trade Name)\s*:?\s*(.*)$/i])||bareName();
   // An empty "Product identifier" heading followed by "Product Code(s) 471": the name is on the "Product Name" line.
-  if(/^Product (?:code|number|no\b)/i.test(raw))raw=after([/^Product Name\s*:?\s*(.*)$/i])||raw;
-  const name=raw.replace(/^Product name\s*:?\s*/i,'').replace(LABEL_STOP,'').replace(/\s+:$/,'').replace(/\s{2,}/g,' ').trim();
+  // The same with "Product form: Mixture" first (the name is on the "Product name" line) or a "Product Description" line holding the name.
+  if(/^Product (?:code|number|no\b|form\b|type\b)/i.test(raw))raw=after([/^Product Name\s*:?\s*(.*)$/i])||raw;
+  const name=raw.replace(/^Product (?:name|description)\s*:?\s*/i,'').replace(LABEL_STOP,'').replace(/\s+:$/,'').replace(/\s{2,}/g,' ').trim();
   const {main:casMain,other:casOther}=compositionCas(value);
   return {name,
     // "Manufacturer Name:" can list the US and Canadian companies side by side: keep the first column.
@@ -130,7 +131,7 @@ export function identityFromFileName(name, knownMakers=[]) {
 }
 const SUSPECT_NAME=/^(?:\d{1,3}\s*\/\s*\d{1,3}$|(?:name\s+)?cas\b|revision date|supplier|other means|s\/synonyms|\(label identity\)|relevant identified|product name|s:|used on\b|(?:the )?label\s*:|item\s+label\s+description|product code|\d+\s.*(?:ave|st|street|road|rd)\b)/i;
 /** A saved name that is label wording ("used on the label:"), not a product: worth reading again from the page text. */
-export const junkName=n=>/^(?:used\s+on\b|(?:the\s+)?label\s*:|item\s+label\s+description|product\s+code|(?:trade|commercial)\s+name\b)/i.test(String(n||'').trim())
+export const junkName=n=>/^(?:used\s+on\b|(?:the\s+)?label\s*:|item\s+label\s+description|product\s+code|(?:trade|commercial)\s+name\b|product\s+form\s*:|product\s+description\b)|\sproduct\s+identification\s+code$/i.test(String(n||'').trim())
   || /_[^_]*\b(?:inc|llc|corp|corporation|ltd|co|company)\.?$/i.test(String(n||'').trim()); // file name with the maker left on ("Red Grease_Cyclo Industries, Inc")
 /** A saved maker that is a file-copy marker ("[1]", "Magnaflux[1]", "CHEM-AQUA, INC (2)"). */
 export const junkMaker=m=>/^\[\d+\]$|\[\d+\]$|\s\(\d+\)$/.test(String(m||'').trim());
