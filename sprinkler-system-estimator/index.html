@@ -7,7 +7,7 @@
   <meta name="description" content="Preliminary sprinkler system demand and pressure estimator for charette / concept design. Not a final Hazen-Williams hydraulic calculation.">
   <title>Sprinkler System Estimator · Fire Toolshed</title>
   <link rel="stylesheet" href="../shared/water-path-shell.css?v=7">
-  <link rel="stylesheet" href="./assets/styles.css?v=1.10.0">
+  <link rel="stylesheet" href="./assets/styles.css?v=1.11.0">
 </head>
 <body>
   <div id="waterPathShell" class="no-print"></div>
@@ -17,7 +17,7 @@
       <div>
         <p class="eyebrow">Fire Toolshed</p>
         <h1>Sprinkler System Estimator</h1>
-        <p class="version" id="appVersion">Version 1.10.0-prelim</p>
+        <p class="version" id="appVersion">Version 1.11.0-prelim</p>
         <p class="version" id="codeEdition">Code basis: <strong>NFPA 13-2022</strong> (Florida 9th Edition reference) · UFC 3-600-01 · FM planning</p>
       </div>
       <div class="top-actions no-print">
@@ -253,7 +253,7 @@
           <h2>Storage / ESFR demand</h2>
           <p class="hint">
             Sprinkler demand = number of heads × K × √P. Hose is added after the sprinkler demand is rounded to the nearest gpm.
-            Built-in cells are only the figures named for this module. Each one is labeled and editable. Anything else stays blank until you type it.
+            Built-in cells come from NFPA 13-2022 Table 23.3.1 and FM Data Sheet 8-9 Tables 3, 7 and 8. Each one is labeled and editable. Anything else stays blank until you type it.
             This mode is wet pipe only. The older criteria presets (K-25.2 at 60 psi and K-14.0 at 75 psi) are unchanged planning presets and are not these table cells.
           </p>
           <div class="field-grid two">
@@ -263,7 +263,7 @@
                 <option value="2022" selected>NFPA 13-2022</option>
                 <option value="custom">Other edition (user-entered values)</option>
               </select>
-              <span class="sub">Built-in ESFR rows are NFPA 13-2022 Table 23.3.1 only. Another edition does not reuse those cells.</span>
+              <span class="sub">Built-in NFPA cells are 2022 Table 23.3.1 only. Another edition does not reuse those cells.</span>
             </div>
             <div class="field" id="storageEditionLabelWrap">
               <label for="storageEditionLabel">Edition you are using</label>
@@ -275,16 +275,28 @@
               <span class="sub">Required from your copy. This tool does not assume a revision.</span>
             </div>
             <div class="field">
-              <label for="storageCase">Built-in arrangement</label>
+              <label for="storageCase">Storage arrangement</label>
               <select id="storageCase" data-storage-driver="1">
-                <option value="class-iv-35-40" selected>Class IV, 35 ft storage, 40 ft ceiling (sample)</option>
+                <option value="class-iv-35-40" selected>Open-frame racks</option>
+                <option value="pile">Solid-piled, palletized, shelf or bin-box</option>
                 <option value="tower-85-shielded">Tower, 85 ft, quick-response K-25.2, shielded fire</option>
                 <option value="custom">User-entered arrangement</option>
               </select>
             </div>
             <div class="field">
               <label for="storageCommodity">Commodity</label>
-              <input id="storageCommodity" type="text" data-storage-driver="1" value="Class IV" autocomplete="off">
+              <select id="storageCommodity" data-storage-driver="1">
+                <option value="">Not selected</option>
+                <option value="Class I">Class I</option>
+                <option value="Class II">Class II</option>
+                <option value="Class III">Class III</option>
+                <option value="Class IV" selected>Class IV</option>
+                <option value="Cartoned unexpanded plastic">Cartoned unexpanded plastic</option>
+                <option value="Cartoned expanded plastic">Cartoned expanded plastic</option>
+                <option value="Exposed unexpanded plastic">Exposed unexpanded plastic</option>
+                <option value="Exposed expanded plastic">Exposed expanded plastic</option>
+              </select>
+              <span class="sub">For mixed storage, choose the highest hazard present.</span>
             </div>
             <div class="field">
               <label for="storageHeightFt">Storage height</label>
@@ -304,9 +316,11 @@
               <label for="storageKSelect">K-factor</label>
               <select id="storageKSelect" data-storage-driver="1">
                 <option value="25.2" selected>K-25.2</option>
+                <option value="22.4">K-22.4</option>
+                <option value="19.6">K-19.6</option>
                 <option value="16.8">K-16.8</option>
                 <option value="14">K-14</option>
-                <option value="22.4">K-22.4</option>
+                <option value="11.2">K-11.2</option>
                 <option value="other">Other (type it)</option>
               </select>
             </div>
@@ -316,16 +330,28 @@
                 <input id="storageK" type="number" data-storage-driver="1" min="0" step="0.1" value="25.2">
                 <span class="suffix">K</span>
               </div>
-              <span class="sub">Editable. The list above only jumps to K-factors the brief mentions.</span>
+              <span class="sub">Editable.</span>
             </div>
             <div class="field">
               <label for="storageOrientation">Orientation</label>
-              <input id="storageOrientation" type="text" data-storage-driver="1" value="pendent" autocomplete="off">
-              <span class="sub">The Class IV K-25.2 sample is pendent. The brief does not state orientation for the other K-factors.</span>
+              <select id="storageOrientation" data-storage-driver="1">
+                <option value="pendent" selected>Pendent</option>
+                <option value="upright">Upright</option>
+              </select>
             </div>
             <div class="field">
-              <label for="storageResponse">Response type</label>
-              <input id="storageResponse" type="text" data-storage-driver="1" placeholder="quick-response for the 85 ft tower case" autocomplete="off">
+              <label for="storageResponse">Response type (FM)</label>
+              <select id="storageResponse" data-storage-driver="1">
+                <option value="quick-response" selected>Quick response</option>
+                <option value="standard-response">Standard response</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="storageCoverage">Coverage</label>
+              <select id="storageCoverage" data-storage-driver="1">
+                <option value="standard" selected>Standard coverage</option>
+                <option value="extended">Extended coverage (FM K-25.2EC)</option>
+              </select>
             </div>
             <div class="field" style="grid-column:1/-1">
               <label for="storageFireCase">FM fire case</label>
@@ -341,7 +367,7 @@
             <div class="field">
               <label for="storageNfpaHeads">NFPA heads</label>
               <input id="storageNfpaHeads" type="number" min="0" step="1" value="12">
-              <span class="sub" id="storageNfpaHeadsHint">NFPA 13-2022 Table 23.3.1</span>
+              <span class="sub" id="storageNfpaHeadsHint">12 from the original brief. Table 23.3.1 lists pressure only.</span>
             </div>
             <div class="field">
               <label for="storageNfpaPsi">NFPA end pressure</label>
@@ -352,8 +378,8 @@
             </div>
             <div class="field">
               <label for="storageFmHeads">FM heads</label>
-              <input id="storageFmHeads" type="number" min="0" step="1" value="12">
-              <span class="sub" id="storageFmHeadsHint">FM Data Sheet 8-9, Tables 8 and 14</span>
+              <input id="storageFmHeads" type="number" min="0" step="1" value="9">
+              <span class="sub" id="storageFmHeadsHint">FM Data Sheet 8-9, Table 3, 7 or 8</span>
             </div>
             <div class="field">
               <label for="storageFmPsi">FM end pressure</label>
@@ -384,7 +410,7 @@
                 <input id="storageFmHose" type="number" min="0" step="50" value="250">
                 <span class="suffix">gpm</span>
               </div>
-              <span class="sub">Starts as the NFPA Table 20.15.2.6 sample so the comparison can add 250 gpm. Replace it from FM Data Sheet 3-26 Table 2 if your revision differs.</span>
+              <span class="sub">Filled from FM Data Sheet 8-9 Table 14 by head count and coverage until you type your own.</span>
             </div>
             <div class="field">
               <label for="storageFmDuration">FM duration</label>
@@ -392,7 +418,7 @@
                 <input id="storageFmDuration" type="number" min="0" step="5" value="60">
                 <span class="suffix">min</span>
               </div>
-              <span class="sub">Starts as the NFPA Table 20.15.2.6 sample (60 min). Replace it from FM Data Sheet 3-26 Table 2 if your revision differs.</span>
+              <span class="sub">Filled from FM Data Sheet 8-9 Table 14 until you type your own.</span>
             </div>
             <div class="field" style="grid-column:1/-1">
               <label for="storageDs326Table2">FM Data Sheet 3-26 Table 2</label>
@@ -804,7 +830,7 @@
       <div id="reportLogoPrint" class="report-logo-print"></div>
       <p class="eyebrow">Fire Toolshed · Preliminary Charette Report</p>
       <h1>Sprinkler System Demand Estimate</h1>
-      <p>Version <span id="printVersion">1.10.0-prelim</span> · Code basis: NFPA 13-2022 · Not a final Hazen-Williams hydraulic calculation</p>
+      <p>Version <span id="printVersion">1.11.0-prelim</span> · Code basis: NFPA 13-2022 · Not a final Hazen-Williams hydraulic calculation</p>
     </section>
     <section class="print-only print-meta">
       <div><b>Project</b> <span id="printProject">—</span></div>
@@ -916,7 +942,7 @@
           <li><strong>NFPA 13:</strong> Density-area light / ordinary / extra. Dry uses +30% design area (typical dry/double-interlock rule).</li>
           <li><strong>UFC 3-600-01:</strong> Full Table 9-3 density/area/K by hazard, wet/dry, ceiling height. Hose from Table 9-4. High bay (&gt;60–100 ft) uses 12 sprinklers @ 7 psi, K25.2 (wet only).</li>
           <li><strong>AF Sundown:</strong> Fixed wet criteria 0.20 gpm/sf over 5,000 sf, K8.0, 130 sf/head. No dry path.</li>
-          <li><strong>FM Global:</strong> Planning placeholders — cite the actual DS. Storage/ESFR wet only. In Storage mode, cite FM Data Sheet 8-9 Tables 8 and 14 and Data Sheet 3-26 Table 2 and section 2.3.1.14, and type the revision you are using.</li>
+          <li><strong>FM Global:</strong> Planning placeholders — cite the actual DS. Storage/ESFR wet only. In Storage mode, cite the FM Data Sheet 8-9 table shown in the comparison, Table 14, and Data Sheet 3-26 Table 2 and section 2.3.1.14, and type the revision you are using.</li>
         </ul>
 
         <h3>System type</h3>
@@ -965,7 +991,7 @@
         <ul>
           <li>No node-by-node Hazen-Williams analysis or remote-area proof.</li>
           <li>Presets are starting points — cite adopted edition, tables, and AHJ direction.</li>
-          <li>Storage mode stores only the ESFR rows named in the tool: Class IV at 35 ft storage and a 40 ft ceiling, and the 85 ft quick-response K-25.2 shielded tower case, plus the 250 gpm / 60 min hose sample. It does not fill the rest of NFPA 13 Table 23.3.1, FM Data Sheet 8-9, or FM Data Sheet 3-26.</li>
+          <li>Storage mode is wet pipe only. NFPA 13-2022 Table 23.3.1 covers ceiling-only ESFR (the 45 ft row for cartoned expanded plastic is not loaded). FM Data Sheet 8-9 is loaded for Class 1 to 3 in open-frame racks (Table 7), Class 4 and cartoned unexpanded plastic in racks (Table 8) and in solid-piled, palletized, shelf or bin-box storage (Table 3), with hose and duration from Table 14. FM cells were transcribed from a ©2010–2022 copy. Other FM tables, NFPA Tables 23.5 and 23.6, and FM Data Sheet 3-26 are not loaded.</li>
           <li>Sloped-ceiling +30% area (UFC when slope &gt; 2:12) is not auto-applied; increase design area manually if required.</li>
         </ul>
       </div>
@@ -973,9 +999,9 @@
   </div>
 
   <script src="../shared/water-path-shell.js?v=8"></script>
-  <script src="../shared/report-logo.js?v=1.10.0"></script>
-  <script src="../shared/submittal-mode.js?v=1.10.0"></script>
-  <script src="./assets/storage.js?v=1.10.0"></script>
-  <script src="./assets/app.js?v=1.10.0"></script>
+  <script src="../shared/report-logo.js?v=1.11.0"></script>
+  <script src="../shared/submittal-mode.js?v=1.11.0"></script>
+  <script src="./assets/storage.js?v=1.11.0"></script>
+  <script src="./assets/app.js?v=1.11.0"></script>
 <aside class="noprint" style="padding:12px 20px;text-align:center;font:14px system-ui"><a href="../peer-review/" target="_blank" rel="noopener">Use this result in a Peer Review Case ↗</a></aside><aside class="noprint" style="text-align:center;padding:12px"><a href="../sprinkler-review/">Open the related technical review →</a></aside></body>
 </html>

@@ -31,7 +31,7 @@ function warn(msg) {
 const verJs = (APP_JS.match(/APP_VERSION\s*=\s*"([^"]+)"/) || [])[1];
 const verHtml = (HTML.match(/id="appVersion"[^>]*>([^<]+)/) || [])[1];
 ok("APP_VERSION present", !!verJs, verJs);
-ok("Version is 1.10.0-prelim", verJs === "1.10.0-prelim", verJs);
+ok("Version is 1.11.0-prelim", verJs === "1.11.0-prelim", verJs);
 if (verHtml && verJs && !String(verHtml).includes(verJs)) {
   warn(`HTML static version "${verHtml}" differs from JS APP_VERSION "${verJs}" (ok if JS overwrites at runtime)`);
 }
@@ -414,7 +414,7 @@ vm.runInNewContext(
 const Storage = storageSandbox.FireToolshedStorage;
 const sampleEv = Storage.evaluate(Storage.sampleInput());
 ok("Storage sample NFPA 12 x 25.2 x sqrt(25) = 1512", sampleEv.nfpa.sprinklerGpm === 1512, String(sampleEv.nfpa.rawGpm));
-ok("Storage sample FM rounds 1912.5 to 1913", sampleEv.fm.sprinklerGpm === 1913 && Math.abs(sampleEv.fm.rawGpm - 1912.5) < 0.05, String(sampleEv.fm.rawGpm));
+ok("Storage sample FM Table 8: 9 x 25.2 x sqrt(40) = 1434", sampleEv.fm.sprinklerGpm === 1434 && Math.abs(sampleEv.fm.rawGpm - 1434.4) < 0.05, String(sampleEv.fm.rawGpm));
 ok("Storage sample hose 250 gpm and 60 min", sampleEv.nfpa.hoseGpm === 250 && sampleEv.nfpa.durationMin === 60 && sampleEv.fm.hoseGpm === 250 && sampleEv.fm.durationMin === 60);
 const k14 = Storage.kFactorFlag({ edition: "2022", commodity: "Class IV", storageFt: 35, ceilingFt: 40, kFactor: 14 });
 const k224 = Storage.kFactorFlag({ edition: "2022", commodity: "Class IV", storageFt: 35, ceilingFt: 40, kFactor: 22.4 });
@@ -423,7 +423,7 @@ ok("Storage K-14 and K-22.4 not permitted at the sample row", k14.permitted === 
 ok("Storage K-16.8 permitted at 52 psi", k168.permitted === true && k168.pressurePsi === 52);
 const towerEv = Storage.evaluate(Storage.fillFromRows(Storage.applyCase("tower-85-shielded", Storage.blankInput())));
 ok("Storage tower 12 x 25.2 x sqrt(50) rounds to 2138", towerEv.fm.sprinklerGpm === 2138 && Math.abs(towerEv.fm.rawGpm - 2138.3) < 0.05, String(towerEv.fm.rawGpm));
-ok("Storage keeps only the brief's rows", Storage.NFPA_2022_ROWS.length === 4 && Storage.FM_ROWS.length === 2);
+ok("Storage FM tables 3, 7, 8 loaded plus the tower row", Object.keys(Storage.FM_TABLES).join() === "3,7,8" && Storage.FM_ROWS.length === 1);
 ok("Restored ESFR planning presets remain", /id: "esfr-k252-40"/.test(APP_JS) && /headPsi: 60/.test(APP_JS) && /id: "esfr-k14-40"/.test(APP_JS) && /headPsi: 75/.test(APP_JS));
 ok("HTML has storage mode", HTML.includes('value="storage"') && HTML.includes('id="storageDemandPanel"'));
 ok("Estimator verify tab stays removed", !HTML.includes("verify-tab.js"));
@@ -432,7 +432,7 @@ ok("Estimator verify tab stays removed", !HTML.includes("verify-tab.js"));
 try {
   const live = await fetch("http://127.0.0.1:4180/sprinkler-system-estimator/assets/app.js");
   const txt = await live.text();
-  ok("Live JS 1.10.0-prelim", /1\.10\.0-prelim/.test(txt));
+  ok("Live JS 1.11.0-prelim", /1\.11\.0-prelim/.test(txt));
   ok("Live no af-sundown-dry", !txt.includes("af-sundown-dry"));
   ok("Live no storage-dry", !txt.includes("ds8-9-storage-dry"));
   ok("Live has handoff", txt.includes("fireToolshed.sprinklerHandoff.v1"));

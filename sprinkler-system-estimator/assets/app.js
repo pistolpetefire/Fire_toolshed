@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.10.0-prelim";
+  const APP_VERSION = "1.11.0-prelim";
   const STORAGE_KEY = "sprinklerSystemEstimator.v1";
   /** Shared handoff payload for Fire Pump Sizer (and future tank sizer) */
   const HANDOFF_KEY = "fireToolshed.sprinklerHandoff.v1";
@@ -270,13 +270,14 @@
           ceilingFt: 40,
           kFactor: 25.2,
           orientation: "pendent",
-          response: "",
+          response: "quick-response",
+          coverage: "standard",
           fireCase: "",
           nfpaHeads: 12,
           nfpaPsi: 25,
           nfpaHeadsSource: "builtin",
           nfpaPsiSource: "builtin",
-          fmHeads: 12,
+          fmHeads: 9,
           fmPsi: 40,
           fmHeadsSource: "builtin",
           fmPsiSource: "builtin",
@@ -1301,6 +1302,9 @@
       state.flowTest = { ...defaultState().flowTest, ...(parsed.flowTest || {}) };
       state.basisNotes = { ...defaultState().basisNotes, ...(parsed.basisNotes || {}) };
       state.storage = { ...defaultState().storage, ...(parsed.storage || {}) };
+      // Saved projects from before 1.11 had no response or coverage; refill built-in cells from the tables.
+      if (!state.storage.response) state.storage.response = "quick-response";
+      if (window.FireToolshedStorage) state.storage = window.FireToolshedStorage.fillFromRows(state.storage);
     } catch (_) { /* ignore */ }
   }
 
@@ -1348,6 +1352,7 @@
     s.ceilingFt = fieldValue("storageCeilingFt");
     s.orientation = fieldValue("storageOrientation");
     s.response = fieldValue("storageResponse");
+    s.coverage = fieldValue("storageCoverage") || "standard";
     s.fireCase = fieldValue("storageFireCase");
     s.ds326Table2 = fieldValue("storageDs326Table2");
     s.ds326Section = fieldValue("storageDs326Section");
@@ -1372,10 +1377,9 @@
     track("storageNfpaPsi", "nfpaPsi", "nfpaPsiSource");
     track("storageFmHeads", "fmHeads", "fmHeadsSource");
     track("storageFmPsi", "fmPsi", "fmPsiSource");
-    const hoseTouched =
-      document.activeElement &&
-      ["storageNfpaHose", "storageNfpaDuration", "storageFmHose", "storageFmDuration"].indexOf(document.activeElement.id) >= 0;
-    if (hoseTouched) s.hoseSource = "user";
+    const focusId = (document.activeElement && document.activeElement.id) || "";
+    if (focusId === "storageNfpaHose" || focusId === "storageNfpaDuration") s.hoseSource = "user";
+    if (focusId === "storageFmHose" || focusId === "storageFmDuration") s.fmHoseSource = "user";
     s.nfpaHose = fieldValue("storageNfpaHose");
     s.nfpaDuration = fieldValue("storageNfpaDuration");
     s.fmHose = fieldValue("storageFmHose");
@@ -1595,6 +1599,7 @@
     setS("storageK", s.kFactor == null ? "" : s.kFactor);
     setS("storageOrientation", s.orientation || "");
     setS("storageResponse", s.response || "");
+    setS("storageCoverage", s.coverage || "standard");
     setS("storageFireCase", s.fireCase || "");
     setS("storageNfpaHeads", s.nfpaHeads == null ? "" : s.nfpaHeads);
     setS("storageNfpaPsi", s.nfpaPsi == null ? "" : s.nfpaPsi);
@@ -1608,7 +1613,7 @@
     setS("storageDs326Section", s.ds326Section || "");
     if ($("storageKSelect")) {
       const n = parseFloat(s.kFactor);
-      const known = [25.2, 16.8, 14, 22.4];
+      const known = [25.2, 22.4, 19.6, 16.8, 14, 11.2];
       const hit = known.find((k) => Number.isFinite(n) && Math.abs(n - k) < 0.051);
       $("storageKSelect").value = hit != null ? String(hit) : "other";
     }
@@ -1665,6 +1670,14 @@
   }
 
   function renderStorageCompare() {
+    // Keep the FM hose fields in step with Table 14 while the user edits head count.
+    const fmSide = state._storageEval && state._storageEval.fm;
+    if (fmSide && state.storage && state.storage.fmHoseSource !== "user" && fmSide.hoseGpm != null) {
+      state.storage.fmHose = fmSide.hoseGpm;
+      state.storage.fmDuration = fmSide.durationMin;
+      if ($("storageFmHose")) $("storageFmHose").value = fmSide.hoseGpm;
+      if ($("storageFmDuration")) $("storageFmDuration").value = fmSide.durationMin;
+    }
     const host = $("storageCompare");
     const perm = $("storagePermission");
     const ev = state._storageEval;
@@ -1708,6 +1721,7 @@
         `<br><span class="sub">${S.formatInt(side.heads)} × ${side.kFactor} × √${side.psi} = ${S.format1(side.rawGpm)} gpm, shown as ${S.formatInt(side.sprinklerGpm)} gpm</span>` +
         `<br><span class="sub">Hose ${S.formatInt(side.hoseGpm)} gpm · ${S.formatInt(side.durationMin)} min · total ${S.formatInt(side.totalGpm)} gpm</span>` +
         differ +
+        (side.flagStatus === "permitted" ? `<br><span class="sub">${escapeHtml(side.flagMessage)}</span>` : "") +
         `<br><span class="sub">${escapeHtml(side.citation || "")}</span>`;
     };
     if (host) {
@@ -1719,7 +1733,7 @@
       host.innerHTML = governLine +
         `<table class="storage-compare"><thead><tr><th>Item</th><th>NFPA</th><th>FM</th></tr></thead><tbody>` +
         `<tr><td>Sprinkler demand</td><td>${cell(ev.nfpa)}</td><td>${cell(ev.fm)}</td></tr>` +
-        `<tr><td>Hose and duration</td><td>${escapeHtml(ev.hoseCitation || "")}</td><td>Same sample until you replace it from Data Sheet 3-26 Table 2.</td></tr>` +
+        `<tr><td>Hose and duration</td><td>${escapeHtml(ev.hoseCitation || "")}</td><td>${escapeHtml((ev.fm.hoseCitation || "") + ". " + (ev.fm.hoseNote || ""))}</td></tr>` +
         `<tr><td>${escapeHtml(ds.citation || "FM Data Sheet 3-26")}</td><td colspan="2">${escapeHtml(ds.note || "")}` +
         `<br>Table 2: ${escapeHtml(ds.table2 || "not entered")}` +
         `<br>Section 2.3.1.14: ${escapeHtml(ds.section || "not entered")}</td></tr>` +
@@ -1975,6 +1989,7 @@
       if (e && e.target && e.target.id === "storageCase") {
         st = S.applyCase(st.caseId, st);
         st.hoseSource = "builtin";
+        st.fmHoseSource = "builtin";
       }
       st.nfpaPsiSource = "builtin";
       st.nfpaHeadsSource = "builtin";
