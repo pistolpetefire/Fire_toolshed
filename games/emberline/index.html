@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emberline</title>
+<meta name="claude:search" content="Emberline is a vertical space shooter for phone and iPad. Drag to fly a starfighter, graze enemy fire to charge a Nova blast, pick upgrades as you level, and beat five sector bosses. It resembles a bullet-hell shmup with roguelite upgrades.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#07050f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;600;800&display=swap">
+<style>
+:root{--ink:#eef4ff;--dim:#aab8d6;--hot:#ff8a3d;--ion:#5fd4ff;--panel:rgba(12,14,32,.78);--line:rgba(150,180,255,.24)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#07050f;color:var(--ink);font-family:Oxanium,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-variant-numeric:tabular-nums}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:12px;min-height:44px;padding:8px 14px;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--ion);outline-offset:3px}
+button:active{transform:scale(.97)}
+[hidden]{display:none!important}
+.col{width:min(600px,100%,70.6vh);margin:0 auto}
+@media (max-aspect-ratio:600/760){.col{width:100%}}
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(env(safe-area-inset-top) + 8px) 12px 0}
+#xp{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#xp i{display:block;height:100%;background:linear-gradient(90deg,#2aa8ff,#9ff6ff);transform-origin:left;transform:scaleX(0)}
+#top{display:flex;justify-content:space-between;align-items:flex-start;margin-top:8px;gap:10px;text-shadow:0 1px 6px #000}
+#score{font-size:24px;font-weight:800;line-height:1.1}
+#lvl{font-size:12px;color:var(--dim);font-weight:600}
+#mult{font-size:15px;font-weight:800;color:var(--dim);margin-left:8px}
+#mult.on{color:var(--hot)}
+#right{display:flex;gap:10px;align-items:center}
+#hull{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;max-width:170px}
+#hull i{width:12px;height:16px;border-radius:3px;border:1px solid rgba(255,255,255,.35);transform:skewX(-10deg)}
+#hull i.f{background:linear-gradient(#aef3ff,#2f9fe8);border-color:#bff4ff}
+#hull i.s{background:#ffd45c;border-color:#fff0b0;margin-left:4px}
+#pause{pointer-events:auto;width:44px;padding:0;display:grid;place-items:center;background:rgba(12,14,32,.55)}
+#boss{margin-top:8px;text-align:center}
+#boss b{font-size:13px;font-weight:600;text-shadow:0 1px 6px #000}
+#boss div{height:8px;margin-top:3px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+#boss i{display:block;height:100%;background:linear-gradient(90deg,#ff3d6e,#ffb03d);transform-origin:left}
+#nova{position:fixed;right:max(14px,calc(50% - min(300px,35.3vh) + 14px));bottom:calc(env(safe-area-inset-bottom) + 18px);width:76px;height:76px;border-radius:50%;border:0;padding:5px;--p:0;background:conic-gradient(#ffc14d calc(var(--p)*1%),rgba(255,255,255,.16) 0);opacity:.78;touch-action:none}
+#nova span{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:#0c0e20;font-weight:800;font-size:13px}
+#nova small{font-size:11px;color:var(--dim)}
+#nova.ready{opacity:1;animation:pulse .8s ease-in-out infinite alternate}
+#nova.ready span{background:radial-gradient(circle,#fff3c4,#ff9d2e);color:#2a1200}
+#nova.ready small{color:#2a1200}
+@keyframes pulse{to{transform:scale(1.09)}}
+#banner{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;opacity:0;text-shadow:0 2px 18px #000}
+#banner small{display:block;font-size:16px;color:var(--ion);font-weight:600}
+#banner b{display:block;font-size:clamp(30px,8vw,50px);font-weight:800}
+#banner.show{animation:ban 2.6s cubic-bezier(.16,1,.3,1)}
+#banner.warn small{color:#ff5468}
+@keyframes ban{0%{opacity:0;transform:scale(1.25);filter:blur(8px)}16%,76%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-14px)}}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px);overflow:auto;touch-action:pan-y;text-align:center}
+#title{justify-content:space-between;background:linear-gradient(rgba(5,3,14,.55),transparent 30%,transparent 55%,rgba(5,3,14,.9))}
+h1{font-size:clamp(46px,14vw,88px);font-weight:800;line-height:.95;margin-top:1vh;color:#fff;text-shadow:0 0 30px rgba(255,138,61,.55),0 4px 0 #7a2c14}
+.home{display:inline-flex;align-items:center;min-height:44px;color:var(--dim);font-size:14px;font-weight:600;text-decoration:none}
+#best{color:var(--dim);font-size:14px;margin-top:10px}
+.stack{display:flex;flex-direction:column;gap:10px;width:min(360px,100%)}
+#ships{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#ships button[aria-pressed=true]{border-color:var(--ion);background:rgba(36,108,170,.6)}
+#ships button[data-locked]{opacity:.45}
+#shipdesc{font-size:13px;color:var(--dim);min-height:34px}
+.go{background:linear-gradient(#ffab55,#f0561f);border-color:#ffc98a;color:#220a00;font-weight:800;font-size:20px;min-height:56px}
+.row{display:flex;gap:8px}.row button{flex:1;font-size:13px;padding:6px}
+#levelup,#paused,#over{background:rgba(5,4,16,.72)}
+h2{font-size:30px;font-weight:800}
+#cards{display:flex;flex-direction:column;gap:10px;width:min(380px,100%)}
+#cards button{text-align:left;padding:14px 16px;background:linear-gradient(135deg,rgba(34,50,100,.95),rgba(16,16,40,.95));animation:card .35s cubic-bezier(.16,1,.3,1) backwards}
+#cards button:nth-child(2){animation-delay:.05s}#cards button:nth-child(3){animation-delay:.1s}
+#cards button.fusion{border-color:#ffc14d;background:linear-gradient(135deg,rgba(120,70,10,.95),rgba(50,14,30,.95))}
+#cards b{display:block;font-size:19px;font-weight:800}
+#cards span{display:block;font-size:14px;color:#c8d4f0;margin:2px 0 8px}
+#cards em{display:flex;gap:4px}#cards em i{width:16px;height:5px;border-radius:2px;background:rgba(255,255,255,.18)}#cards em i.f{background:var(--ion)}#cards em i.n{background:var(--hot)}
+@keyframes card{from{opacity:0;transform:translateY(24px)}}
+.wait #cards{pointer-events:none}
+#hint{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 112px);text-align:center;font-size:15px;font-weight:600;pointer-events:none;text-shadow:0 2px 8px #000}
+#build{color:var(--dim);font-size:14px;max-width:360px;line-height:1.6}
+#ostats b{display:block;font-size:46px;font-weight:800;color:var(--hot)}#ostats span{color:var(--dim)}
+@media (max-height:560px){h1{margin-top:0;font-size:40px}.screen{gap:6px;justify-content:flex-start}}
+@media (prefers-reduced-motion:reduce){#banner.show,#cards button,#nova.ready{animation-duration:.01s}#banner.show{animation:ban 2.6s step-end}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Game field"></canvas>
+<div id="hud" hidden><div class="col">
+ <div id="xp"><i></i></div>
+ <div id="top"><div style="text-align:left"><div><span id="score">0</span><span id="mult">×1</span></div><div id="lvl">LV 1</div></div>
+  <div id="right"><div id="hull"></div><button id="pause" data-a="pause" aria-label="Pause"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="4" height="14" rx="1"/><rect x="10" y="1" width="4" height="14" rx="1"/></svg></button></div></div>
+ <div id="boss" hidden><b></b><div><i></i></div></div>
+</div></div>
+<p id="hint" hidden>Drag anywhere to fly.<br>Your ship follows your finger’s movement.</p>
+<div id="banner" aria-live="polite"><small></small><b></b></div>
+<button id="nova" aria-label="Nova blast" hidden><span>NOVA<small>50%</small></span></button>
+
+<section class="screen" id="title" hidden>
+ <header><a class="home" href="../console/">← TOOLSHED</a><h1>EMBERLINE</h1><p id="best"></p></header>
+ <div class="stack">
+  <div id="ships"></div><p id="shipdesc"></p>
+  <button class="go" data-a="play">Launch</button>
+  <button id="cont" data-a="cont" hidden></button>
+  <div class="row"><button data-t="easy"></button><button data-t="sens"></button><button data-t="sound"></button></div>
+  <p style="font-size:12px;color:var(--dim)">Graze bullets to charge Nova. Tap the button, or a second finger, to unleash it.</p>
+ </div>
+</section>
+<section class="screen" id="levelup" hidden><h2>Level up</h2><div id="cards"></div><button id="reroll">Reroll (once per sector)</button></section>
+<section class="screen" id="paused" hidden><h2>Paused</h2><p id="build"></p>
+ <div class="stack"><button class="go" data-a="resume">Resume</button><div class="row"><button data-t="sens"></button><button data-t="sound"></button></div><button data-a="quit">Quit to title</button></div></section>
+<section class="screen" id="over" hidden><h2 id="ohead"></h2><div id="ostats"></div>
+ <div class="stack"><button class="go" id="retry" data-a="retry"></button><button id="again" data-a="again">New run</button><button data-a="quit">Title screen</button></div></section>
+
+<script src="../../shared/print-clean.js"></script>
+<script src="gfx.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
