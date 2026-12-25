@@ -1,0 +1,224 @@
+/* Moonstead: touch input, HUD, sound, saving and the main loop. */
+(function () {
+  const S = window.SIM, $ = id => document.getElementById(id)
+  const load = k => { try { return JSON.parse(localStorage.getItem('moonstead-' + k)) } catch (e) { return null } }
+  const save = (k, v) => { try { localStorage.setItem('moonstead-' + k, JSON.stringify(v)) } catch (e) { /* private browsing */ } }
+  const icon = d => `<svg viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
+  const RES = [
+    ['power', 'Power', '#ffd34d', '<path d="M11 2 4 11h5l-1 7 7-9h-5z"/>'],
+    ['o2', 'Oxygen', '#7fe4ff', '<circle cx="8" cy="11" r="5"/><circle cx="14.5" cy="5.500" r="2.500"/>'],
+    ['water', 'Water', '#5a9bff', '<path d="M10 2c3 4 5 6.500 5 9.500a5 5 0 0 1-10 0C5 8.500 7 6 10 2z"/>'],
+    ['food', 'Food', '#7ee879', '<path d="M4 16C3 8 8 3 17 3c0 9-5 14-13 13zM4 16l7-7"/>'],
+    ['metal', 'Metal', '#ffab6b', '<path d="M10 2l7 4v8l-7 4-7-4V6zM3 6l7 4 7-4M10 10v8"/>']
+  ]
+  $('stats').innerHTML = RES.map(([k, n, c, p]) => `<div class="stat" id="st-${k}" style="--c:${c};--f:0" aria-label="${n}">${icon(p)}<b></b><small></small><i></i></div>`).join('')
+  const SUN = icon('<circle cx="10" cy="10" r="3.500"/><path d="M10 1.500v2M10 16.500v2M1.500 10h2M16.500 10h2M4 4l1.500 1.500M14.500 14.500 16 16M16 4l-1.500 1.500M5.500 14.500 4 16"/>')
+  const MOON = icon('<path d="M16 12.500A7 7 0 0 1 7.500 4a7 7 0 1 0 8.500 8.500z"/>')
+
+  let view, state, running = false, speed = 1, picking = { type: null, tile: null }, time = 0, last = 0, saveT = 0, hudT = 0
+  let muted = !!load('mute'), ctx
+
+  /* sound: short synth cues, started by the first tap */
+  function tone(f, dur, type = 'sine', vol = .12, slide = 1, delay = 0) {
+    if (muted || !ctx) return
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain()
+    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + dur)
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur)
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur)
+  }
+  const SFX = {
+    build: () => { tone(180, .18, 'square', .08, .6); tone(520, .16, 'triangle', .1, 1.5, .08) },
+    zap: () => { tone(1400, .2, 'sawtooth', .08, .15); tone(90, .3, 'square', .06, .5, .04) },
+    impact: () => tone(110, .6, 'sawtooth', .18, .3),
+    collect: () => [660, 880, 1320].forEach((f, i) => tone(f, .14, 'triangle', .1, 1, i * .06)),
+    goal: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, 'triangle', .11, 1, i * .1)),
+    shower: () => [0, .28, .56].forEach(d => tone(740, .18, 'square', .06, .7, d)),
+    night: () => tone(330, 1.2, 'sine', .12, .5), day: () => tone(330, 1.2, 'sine', .12, 2),
+    no: () => tone(160, .15, 'square', .06, .8)
+  }
+
+  function toast(text, kind = '') {
+    const d = document.createElement('div'); d.textContent = text; d.className = kind
+    $('toast').append(d); while ($('toast').children.length > 2) $('toast').firstChild.remove()
+    setTimeout(() => d.remove(), 3400)
+  }
+
+  function dock(thumbs) {
+    $('dock').innerHTML = S.ORDER.map(k => `<button data-k="${k}"><img alt="" src="${thumbs[k]}"><em>${S.B[k].name}</em><strong></strong></button>`).join('')
+    for (const b of $('dock').children) b.onclick = () => {
+      picking = { type: picking.type === b.dataset.k ? null : b.dataset.k, tile: null }; tone(600, .07, 'triangle'); card(); hud()
+    }
+  }
+
+  let cardKey = ''
+  function card() {
+    const el = $('card'), t = picking.tile, type = picking.type
+    let html = ''
+    if (type) {
+      const d = S.B[type], why = d.unlock && state.peak < d.unlock ? `Unlocks at ${d.unlock} crew` : state.res.metal < d.cost ? `Need ${Math.ceil(d.cost - state.res.metal)} more metal` : 'Tap a lit tile'
+      html = `<div class="txt"><b>${d.name}</b><span>${d.desc}</span><span class="warn">${why}</span></div><button data-a="cancel">Cancel</button>`
+    } else if (t && t.b) {
+      const d = S.B[t.b], status = t.hp < 1 ? 'Damaged. Another hit destroys it.' : t.on === false && d.power < 0 ? (t.dry ? 'Stopped: no water.' : 'Stopped: not enough power.') : d.desc
+      html = `<div class="txt"><b>${d.name}</b><span class="${t.hp < 1 || t.on === false ? 'warn' : ''}">${status}</span></div>` +
+        (t.hp < 1 ? '<button data-a="repair">Repair 10</button>' : '') + (t.b === 'lander' ? '' : `<button data-a="remove">Scrap +${Math.floor(d.cost / 2)}</button>`) + '<button data-a="cancel">Close</button>'
+    } else if (t) {
+      const what = t.dep === 'ice' ? ['Blue ice', 'Put an ice drill here.'] : t.dep === 'ore' ? ['Orange ore', 'A mine here gets double metal.'] : ['Open ground', 'Pick a module below to build.']
+      html = `<div class="txt"><b>${what[0]}</b><span>${what[1]}</span></div><button data-a="cancel">Close</button>`
+    }
+    if (html === cardKey) return
+    cardKey = html; el.innerHTML = html; el.hidden = !html
+    for (const b of el.querySelectorAll('button')) b.onclick = () => {
+      if (b.dataset.a === 'repair') { if (!S.repair(state, picking.tile)) { SFX.no(); toast('Repair needs 10 metal', 'bad') } }
+      else { if (b.dataset.a === 'remove') S.remove(state, picking.tile); picking = { type: null, tile: null } }
+      drain(); card(); hud()
+    }
+  }
+
+  function hud() {
+    const r = S.rates(state)
+    for (const [k] of RES) {
+      const el = $('st-' + k), v = state.res[k], cap = k === 'power' ? r.store : S.CAP[k], net = k === 'power' ? r.power : r.net[k]
+      el.children[1].textContent = Math.floor(v)
+      el.children[2].textContent = (net >= .05 ? '+' : '') + (Math.abs(net) < .05 ? '0' : net.toFixed(1))
+      el.style.setProperty('--f', Math.min(1, v / cap))
+      el.classList.toggle('low', k === 'power' ? v < 15 && net < 0 : k !== 'metal' && v < 30 && net < 0)
+    }
+    const phase = state.t % S.SOL, day = phase < S.DAY, left = Math.ceil(day ? S.DAY - phase : S.SOL - phase)
+    $('clock').classList.toggle('night', !day)
+    $('arc').style.strokeDashoffset = 113.1 * (day ? phase / S.DAY : (phase - S.DAY) / S.NIGHT)
+    if ($('skyicon').dataset.d !== String(day)) { $('skyicon').dataset.d = String(day); $('skyicon').innerHTML = day ? SUN : MOON }
+    $('sol').textContent = `Sol ${S.sol(state)} · ${day ? 'night in ' : 'sunrise in '}${left}s`
+    $('crew').textContent = `Crew ${state.pop} of ${r.beds} beds`
+    const g = S.GOALS[state.goal]
+    $('goal').children[0].textContent = g ? g[0] : 'Moonstead stands. Keep it growing.'
+    $('goal').children[1].textContent = g ? '+' + g[2] + ' metal' : ''
+    for (const b of $('dock').children) {
+      const d = S.B[b.dataset.k], locked = d.unlock && state.peak < d.unlock
+      b.classList.toggle('sel', picking.type === b.dataset.k)
+      b.classList.toggle('locked', !!locked)
+      b.classList.toggle('poor', !locked && state.res.metal < d.cost)
+      b.lastChild.textContent = locked ? d.unlock + ' crew' : d.cost
+    }
+    card()
+  }
+
+  function drain() {
+    for (const e of state.events.splice(0)) {
+      view.event(e)
+      if (SFX[e.type]) SFX[e.type]()
+      if (e.type === 'night') toast('Night. Solar arrays are dark.')
+      if (e.type === 'day') toast('Sunrise. Solar is back.', 'good')
+      if (e.type === 'shower') toast(`${e.n} meteors coming. Tap them.`, 'bad')
+      if (e.type === 'damaged') toast(`${S.B[e.tile.b].name} hit. Tap it to repair.`, 'bad')
+      if (e.type === 'destroyed') toast('A module was destroyed', 'bad')
+      if (e.type === 'arrive') toast(`${e.n} new crew landed`, 'good')
+      if (e.type === 'leave') toast(`Crew member evacuated: out of ${e.why}`, 'bad')
+      if (e.type === 'goal') toast(`${e.text}: done. +${e.reward} metal`, 'good')
+      if (e.type === 'collect') toast(`+${e.pod.amount} ${e.pod.kind === 'o2' ? 'oxygen' : e.pod.kind}`, 'good')
+      if (e.type === 'won') end('Moonstead is home', `24 people live here now. It took ${S.sol(state)} sols.`, 'Keep building', true)
+      if (e.type === 'over') end('The base went quiet', `The crew evacuated after running out of ${e.why}, on sol ${S.sol(state)}.`, 'Try again', false)
+    }
+  }
+
+  function record() {
+    const b = load('best') || { pop: 0, sols: 0, win: 0 }
+    b.pop = Math.max(b.pop, state.peak); b.sols = Math.max(b.sols, S.sol(state)); if (state.won) b.win = b.win ? Math.min(b.win, S.sol(state)) : S.sol(state)
+    save('best', b)
+  }
+  const bestText = () => { const b = load('best'); return b ? `Best: ${b.pop} crew, ${b.sols} sols${b.win ? `, founded on sol ${b.win}` : ''}` : '' }
+
+  let mode = 'title'
+  function end(title, text, button, won) {
+    record(); running = false; mode = won ? 'won' : 'over'
+    save('run', won ? state : null)
+    $('stitle').textContent = title; $('stext').textContent = text; $('how').hidden = true
+    $('go').textContent = button; $('again').hidden = !won; $('best').textContent = bestText(); $('screen').hidden = false
+  }
+  function pause() {
+    if (!running) return
+    running = false; mode = 'paused'; save('run', state); record()
+    $('stitle').textContent = 'Paused'; $('stext').textContent = `Sol ${S.sol(state)}, ${state.pop} crew.`; $('how').hidden = false
+    $('go').textContent = 'Resume'; $('again').hidden = false; $('best').textContent = bestText(); $('screen').hidden = false
+  }
+  function fresh() { state = S.create(); view.setup(state); save('run', null) }
+  function play() {
+    picking = { type: null, tile: null }; cardKey = ''; $('card').hidden = true
+    $('screen').hidden = true; $('hud').hidden = false; $('bottom').hidden = false
+    running = true; mode = 'play'; view.view.x = view.view.z = 0; view.place(); hud()
+  }
+  const unlockAudio = () => { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A() } if (ctx && ctx.state !== 'running') ctx.resume() }
+
+  /* one finger pans, two pinch, a short press is a tap */
+  const pts = new Map(); let moved = 0, pinch = 0
+  function tap(x, y) {
+    const m = view.pickMeteor(state, x, y)
+    if (m) { S.zap(state, m); drain(); return }
+    const t = view.pickTile(x, y)
+    if (!t) { picking.tile = null; card(); return }
+    const pod = state.pods.find(p => p.q === t.q && p.r === t.r)
+    if (pod) { state.pods.splice(state.pods.indexOf(pod), 1); S.collect(state, pod); drain(); hud(); return }
+    if (picking.type) {
+      const why = S.build(state, picking.type, t)
+      if (!why) { if (state.res.metal < S.B[picking.type].cost) picking.type = null }
+      else if (t.b) picking = { type: null, tile: t }
+      else { SFX.no(); toast(why, 'bad') }
+    } else { picking.tile = picking.tile === t ? null : t; tone(500, .06, 'triangle') }
+    drain(); hud()
+  }
+  const cv = $('cv')
+  cv.addEventListener('pointerdown', e => {
+    unlockAudio(); try { cv.setPointerCapture(e.pointerId) } catch (err) { /* synthetic event */ }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) moved = 0; else moved = 99
+    // Meteors are moving targets, so they fire on touch down.
+    if (running && pts.size === 1) { const m = view.pickMeteor(state, e.clientX, e.clientY); if (m) { S.zap(state, m); drain(); moved = 99 } }
+  })
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p || !running) return
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY
+    moved += Math.abs(dx) + Math.abs(dy)
+    if (pts.size === 1 && moved > 8) view.pan(dx, dy)
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) view.zoom(d / pinch); pinch = d }
+  })
+  const up = e => { if (pts.delete(e.pointerId) && e.type === 'pointerup' && moved <= 12 && running && !pts.size) tap(e.clientX, e.clientY); if (pts.size < 2) pinch = 0 }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up)
+  cv.addEventListener('wheel', e => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : .9) }, { passive: false })
+  document.addEventListener('gesturestart', e => e.preventDefault())
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
+  window.addEventListener('resize', () => view && view.resize())
+
+  $('pause').onclick = pause
+  $('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('speed').textContent = speed + '×' }
+  const sound = () => { $('snd').textContent = muted ? 'Sound off' : 'Sound on' }
+  $('snd').onclick = () => { muted = !muted; save('mute', muted); unlockAudio(); sound() }
+  $('go').onclick = () => { unlockAudio(); if (mode === 'over') fresh(); play() }
+  $('again').onclick = () => { unlockAudio(); fresh(); play() }
+  sound()
+
+  const pins = $('pins')
+  function loop(now) {
+    requestAnimationFrame(loop)
+    const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; time += dt
+    if (running) {
+      for (let i = 0; i < speed && running; i++) { S.step(state, dt); drain() }
+      hudT -= dt; if (hudT <= 0) { hudT = .2; hud() }
+      saveT -= dt; if (saveT <= 0) { saveT = 4; if (running) save('run', state) }
+    }
+    view.frame(state, running ? dt * speed : dt * .5, time, picking)
+    const off = running ? state.meteors.map(m => view.pin(m)).filter(p => p.off) : []
+    while (pins.children.length > off.length) pins.lastChild.remove()
+    while (pins.children.length < off.length) pins.append(document.createElement('i'))
+    off.forEach((p, i) => { pins.children[i].style.transform = `translate(${p.x}px,${p.y}px)` })
+  }
+
+  setTimeout(() => {
+    try { view = window.SCENE.make(cv) } catch (e) { $('go').textContent = 'No 3D on this device'; $('stext').textContent = 'Moonstead needs WebGL. Close other tabs and reload.'; return }
+    dock(view.thumbs(S.ORDER))
+    const old = load('run')
+    state = old && old.tiles && !old.over ? Object.assign(old, { events: [], meteors: [], pods: [] }) : S.create()
+    view.setup(state)
+    $('go').disabled = false; $('go').textContent = old && old.tiles && !old.over ? 'Continue' : 'Start colony'
+    $('again').hidden = !(old && old.tiles && !old.over); $('best').textContent = bestText()
+    requestAnimationFrame(loop)
+    window.MOONSTEAD = { get state() { return state }, view, hud }
+  }, 30)
+})()

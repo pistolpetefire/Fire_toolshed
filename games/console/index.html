@@ -41,9 +41,9 @@
   .brand { color: #b6f25c; font-size: 13px; letter-spacing: 1px; text-align: center; margin: 6px 0 4px; }
   .sub { color: #7d8a72; font-size: 8px; text-align: center; line-height: 1.7; }
   .cart {
-    display: grid; grid-template-columns: 18px 1fr; gap: 8px; width: 100%; text-align: left; margin-top: 8px;
+    display: grid; grid-template-columns: 18px 1fr; gap: 8px; width: 100%; text-align: left; margin-top: 6px;
     background: var(--shell, #c23b3b); color: #1a120c; border: 0; border-radius: 4px 4px 7px 7px;
-    padding: 0; font-family: inherit; min-height: 54px; box-shadow: 0 3px 0 #1a120c;
+    padding: 0; font-family: inherit; min-height: 48px; box-shadow: 0 3px 0 #1a120c;
   }
   .ridge { background: repeating-linear-gradient(#1a120c 0 2px, transparent 2px 5px); border-radius: 3px 0 0 6px; }
   .label { background: #f4efe4; margin: 6px 6px 6px 0; border-radius: 2px; padding: 6px 7px; text-align: left; }
@@ -105,7 +105,8 @@ const games = [
   { id: "pac", name: "MS PAC", blurb: "Pellets and ghosts.", href: "../ms-pac/", shell: "#be185d" },
   { id: "pinball", name: "PINBALL", blurb: "3 tables. Flip.", href: "../star-rift-pinball/", shell: "#4338ca" },
   { id: "sky", name: "SKY COURIER", blurb: "Fly. Grab rings.", href: "../sky-courier/", shell: "#0369a1" },
-  { id: "ember", name: "EMBERLINE", blurb: "Space shooter. Drag to fly.", href: "../emberline/?v=1", shell: "#c2410c" }
+  { id: "ember", name: "EMBERLINE", blurb: "Space shooter. Drag to fly.", href: "../emberline/?v=1", shell: "#c2410c" },
+  { id: "moon", name: "MOONSTEAD", blurb: "Build a Moon colony.", href: "../moonstead/?v=1", shell: "#475569" }
 ];
 let idx = 0;
 const boot = document.getElementById("boot");

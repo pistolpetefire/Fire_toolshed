@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moonstead</title>
+<meta name="claude:search" content="Moonstead is a 3D moon colony game for phone and iPad. Tap to build, drill ice, grow food, store power for the lunar night and zap meteors. It resembles a survival city builder.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#010207">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Your moon base"></canvas>
+<div id="fade" aria-hidden="true"></div>
+<header id="hud" hidden>
+  <div id="stats"></div>
+  <div id="row">
+    <div id="clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="t"/><circle cx="22" cy="22" r="18" id="arc"/></svg><span id="skyicon"></span></div>
+    <div id="who"><b id="sol"></b><span id="crew"></span></div>
+    <button id="speed" aria-label="Game speed">1×</button>
+    <button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M6 4v12M14 4v12"/></svg></button>
+  </div>
+  <div id="goal"><span></span><b></b></div>
+</header>
+<div id="pins" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="bottom" hidden>
+  <div id="card" hidden></div>
+  <nav id="dock" aria-label="Build"></nav>
+</div>
+<section id="screen" class="title">
+  <div class="inner">
+    <h1 id="stitle">Moonstead</h1>
+    <p id="stext">Six months on the Moon was the old plan. Now you stay. Build a base that can breathe through the night, and grow it to 24 people.</p>
+    <ul id="how">
+      <li><b>Build</b> by picking a module, then tapping a lit tile.</li>
+      <li><b>Tap meteors</b> before they land. Tap supply crates.</li>
+      <li><b>Drag</b> to look around. <b>Pinch</b> to zoom.</li>
+    </ul>
+    <div class="actions">
+      <button id="go" class="primary" disabled>Loading</button>
+      <button id="again" hidden>New colony</button>
+      <button id="snd">Sound on</button>
+    </div>
+    <p id="best"></p>
+  </div>
+</section>
+<script src="../../shared/print-clean.js"></script>
+<script src="three.min.js"></script>
+<script src="sim.js"></script>
+<script src="scene.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
