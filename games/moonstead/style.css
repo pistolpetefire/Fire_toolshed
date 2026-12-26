@@ -11,8 +11,8 @@ button:disabled{opacity:.5}
 [hidden]{display:none!important}
 svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));max-width:640px;margin:0 auto;pointer-events:none}
-#stats{display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.stat{padding:6px 2px 7px;text-align:center;position:relative}
+#stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stat{min-width:0;padding:6px 2px 7px;text-align:center;position:relative}
 .stat svg{width:15px;height:15px;vertical-align:-2px;margin-right:3px;color:var(--c)}
 .stat b{font-size:16px;font-weight:700}
 .stat small{display:block;font-size:11px;color:var(--dim);line-height:1.2}
@@ -77,6 +77,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
   #dock em{font-size:12px}
 }
 @media (max-height:500px){
+  #launch{min-height:44px;padding:4px}
+  h1{font-size:34px}
   #hud{margin:0;max-width:380px}
   #dock button{height:74px;flex-basis:68px}
   #dock img{width:36px;height:36px}
@@ -100,12 +102,23 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 #screen{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;overflow:auto;padding:24px 20px calc(env(safe-area-inset-bottom) + 24px);background:linear-gradient(rgba(1,2,7,0) 15%,rgba(1,2,7,.78) 55%,rgba(1,2,7,.94))}
 #screen .inner{width:min(480px,100%);margin-top:auto}
 h1{font-size:clamp(44px,13vw,76px);line-height:1;letter-spacing:-.02em;text-wrap:balance}
-#stext{margin:12px 0;font-size:16px;color:var(--dim)}
+#stext{margin:10px 0;font-size:16px;color:var(--dim)}
 #how{list-style:none;margin:0 0 18px}
 #how li{padding:3px 0;color:var(--dim)}
 #how b{color:var(--ink)}
+.levels-planet{display:flex;align-items:center;gap:6px;margin-top:6px}
+.levels-planet em{font-style:normal;font-size:13px;color:var(--dim);width:42px}
+#levels button{flex:1;font-weight:700;font-size:16px}
+#levels button.sel{border-color:var(--amber);background:rgba(255,179,71,.2);color:var(--amber)}
+#levels button.done::after{content:'';display:inline-block;width:9px;height:5px;margin-left:6px;border:solid var(--good);border-width:0 0 2px 2px;transform:translateY(-3px) rotate(-45deg)}
+#launch{margin-top:8px;pointer-events:auto;width:100%;background:var(--amber);border-color:var(--amber);color:#1a1005;font-weight:700;font-size:17px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .actions button:not(.primary){flex:1;white-space:nowrap}
 .actions .primary{background:var(--amber);border-color:var(--amber);color:#1a1005;font-weight:700;font-size:17px;flex:1 1 100%}
 #best{margin-top:10px;color:var(--dim);font-size:13px;min-height:1.4em}
 @media (prefers-reduced-motion:reduce){#dock button.hint{animation:none}#toast div{animation:out .5s 2.8s forwards}}
+@media (max-height:500px){
+  #levels:not([hidden]){display:flex;gap:14px}
+  .levels-planet{flex:1;min-width:0}
+  .levels-planet button{min-width:0;padding-left:0;padding-right:0}
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Moonstead</title>
-<meta name="claude:search" content="Moonstead is a 3D moon colony game for phone and iPad. Tap to build, drill ice, grow food, store power for the lunar night and zap meteors. It resembles a survival city builder.">
+<meta name="claude:search" content="Moonstead is a 3D Moon and Mars colony game for phone and iPad, in six levels. Tap to build, drill ice, grow food, store power, zap meteors, launch a rocket and ride out Martian dust storms. It resembles a survival city builder.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#010207">
@@ -22,6 +22,7 @@
     <button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M6 4v12M14 4v12"/></svg></button>
   </div>
   <div id="goal"><span></span><b></b></div>
+  <button id="launch" hidden>Launch to Mars</button>
   <div id="coach" hidden><div class="ct"><b id="ctitle"></b><span id="ctext" role="status"></span></div><div class="cb"><button id="cnext"></button><button id="cskip"></button></div></div>
 </header>
 <div id="cine" hidden>
@@ -38,6 +39,7 @@
 <section id="screen" class="title">
   <div class="inner">
     <h1 id="stitle">Moonstead</h1>
+    <div id="levels" role="group" aria-label="Levels" hidden></div>
     <p id="stext">Six months on the Moon was the old plan. Now you stay. Build a base that can breathe through the night, and grow it to 24 people.</p>
     <ul id="how">
       <li><b>New here?</b> Training walks you through your first base.</li>
@@ -50,6 +52,7 @@
       <button id="again" hidden>New colony</button>
       <button id="train">Training</button>
       <button id="watch">Watch intro</button>
+      <button id="flight" hidden>Watch launch</button>
       <button id="snd">Sound on</button>
     </div>
     <p id="best"></p>

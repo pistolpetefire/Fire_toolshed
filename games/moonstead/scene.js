@@ -207,9 +207,36 @@
       p.push([cyl(.36, .46, .72), 'white', 0, .43], [cyl(.28, .36, .16), 'dark', 0, .87], [ball(.2, true), 'cyan', 0, .94], [new T.TorusGeometry(.46, .035, 8, 32), 'cyan', 0, .24, 0, 1.5708])
       for (let i = 0; i < 6; i++) { const a = i * 1.047; p.push([box(.03, .62, .42), 'panel', Math.sin(a) * .62, .46, Math.cos(a) * .62, 0, a]) }
     }
+    if (type === 'turbine') {
+      p.push([cyl(.05, .11, 1.35, 10), 'white', 0, .72], [box(.14, .14, .26), 'grey', 0, 1.42], [box(.34, .2, .3), 'orange', .36, .17, .3])
+      spin = compose([[ball(.09), 'gold', 0, 0], ...[0, 1, 2].map(i => { const a = i * 2.094; return [box(.12, .68, .03), 'white', -Math.sin(a) * .36, Math.cos(a) * .36, 0, 0, 0, a] })])
+      spin.position.set(0, 1.42, .18); spin.userData.axis = 'z'
+    }
+    if (type === 'fuel') {
+      for (const [x, z] of [[-.34, -.2], [.34, -.2]]) p.push([ball(.3), 'orange', x, .5, z], [cyl(.05, .05, .3, 8), 'grey', x, .18, z], [new T.TorusGeometry(.305, .02, 6, 28), 'white', x, .5, z, 1.5708])
+      p.push([box(.6, .22, .3), 'grey', 0, .18, .34], [cyl(.04, .04, .68, 8), 'gold', 0, .5, -.2, 0, 0, 1.5708], [cyl(.06, .08, .7, 10), 'white', .34, .42, .36], [ball(.06), 'cyan', .34, .8, .36])
+    }
+    if (type === 'pad') {
+      p.push([cyl(.84, .9, .14, 24), 'grey', 0, .1], [new T.TorusGeometry(.62, .025, 6, 40), 'orange', 0, .18, 0, 1.5708],
+        [box(.09, 1.7, .09), 'orange', -.62, .95], [box(.42, .05, .05), 'grey', -.42, 1.3], [box(.42, .05, .05), 'grey', -.42, .8], [ball(.05), 'red', -.62, 1.84], ...ring(.78, 10, .19, 'cyan', .07))
+    }
+    if (type === 'dome') {
+      p.push([cyl(.9, .94, .16, 40), 'white', 0, .12], [ball(.86, true), 'glass', 0, .2], [cyl(.8, .8, .03), 'dark', 0, .21], [cyl(.16, .16, .04, 20), 'cyan', .1, .22, -.02])
+      for (const [x, z, r] of [[0, 0, .24], [-.42, .2, .16], [.4, .26, .18], [.3, -.38, .15], [-.3, -.4, .2]]) p.push([cyl(.025, .035, r * 1.4, 6), 'gold', x, .2 + r * .6, z], [ball(r), 'green', x, .22 + r * 1.6, z])
+      for (let i = 0; i < 4; i++) p.push([new T.TorusGeometry(.865, .014, 6, 48, Math.PI), 'white', 0, .2, 0, 0, i * .785])
+      p.push(...ring(.9, 16, .13, 'win'))
+    }
     const g = compose(p)
     if (spin) { g.add(spin); g.userData.spin = spin }
+    if (type === 'pad') { const r = rocket(); r.position.y = .18; g.add(r); g.userData.rocket = r }
     return g
+  }
+
+  function rocket() {
+    const p = [[cyl(.2, .2, .95, 20), 'white', 0, .72], [new T.ConeGeometry(.2, .42, 20), 'orange', 0, 1.4], [cyl(.11, .17, .16), 'dark', 0, .17],
+      [new T.TorusGeometry(.203, .02, 6, 24), 'gold', 0, .95, 0, 1.5708], [ball(.055), 'cyan', 0, 1.03, .18]]
+    for (let i = 0; i < 3; i++) { const a = i * 2.094; p.push([box(.03, .42, .24), 'orange', Math.sin(a) * .27, .38, Math.cos(a) * .27, 0, a]) }
+    return compose(p)
   }
 
   function hexShape(r, inner) {
@@ -229,17 +256,78 @@
     scene.add(sun, sun.target)
     const shine = new T.DirectionalLight(0x5b86d8, .3); shine.position.set(6, 9, -12); scene.add(shine)
     const amb = new T.HemisphereLight(0x8d9bb8, 0x3a332c, .35); scene.add(amb)
-    scene.add(terrain(), rocks(), stars())
+    const land = terrain(), stones = rocks(), sky = stars(), world = new T.Group()
+    world.add(land, stones); scene.add(world, sky)
     const globe = earth(); camera.add(globe)
     const tex = glowTex()
 
-    const grid = new T.Group(); scene.add(grid)
+    // Mars has a butterscotch sky, rust ground, a lumpy little moon and dust.
+    const marsSky = (() => {
+      const c = canvas(4, 512), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 512)
+      for (const [k, col] of [[0, '#2b1620'], [.14, '#6b3a34'], [.27, '#c47a52'], [.34, '#e3a878'], [1, '#b86c48']]) g.addColorStop(k, col)
+      x.fillStyle = g; x.fillRect(0, 0, 4, 512)
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t
+    })()
+    const black = new T.Color(0x010207)
+    scene.fog = new T.FogExp2(0xb8764f, 0)
+    const phobos = new T.Mesh(new T.DodecahedronGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xd9c3b0, transparent: true, opacity: .8, fog: false })); phobos.scale.set(1.5, 1.1, 1); camera.add(phobos)
+    const dustGeo = new T.BufferGeometry(), motes = new Float32Array(900 * 3)
+    for (let i = 0; i < motes.length; i += 3) motes.set([rnd() * 44 - 22, rnd() * 8, rnd() * 36 - 18], i)
+    dustGeo.setAttribute('position', new T.BufferAttribute(motes, 3))
+    const dust = new T.Points(dustGeo, new T.PointsMaterial({ map: tex, color: 0xffc08a, size: .34, transparent: true, opacity: 0, depthWrite: false })); world.add(dust)
+    // A grey Moon and a red Mars for the flight between them.
+    const planet = (base, dark, cap) => {
+      const c = canvas(512, 256), x = c.getContext('2d'), img = x.createImageData(512, 256)
+      for (let j = 0; j < 256; j++) for (let i = 0; i < 512; i++) {
+        const lat = (j / 256 - .5) * Math.PI, lon = i / 512 * 6.2832, X = Math.cos(lat) * Math.cos(lon), Y = Math.sin(lat), Z = Math.cos(lat) * Math.sin(lon)
+        const n = fbm(X * 3 + 7, Y * 3, Z * 3, 6), k = Math.max(0, Math.min(1, (n - .42) * 3.2)), ice = cap && Math.abs(Y) > .86 + (n - .5) * .2
+        img.data.set([...[0, 1, 2].map(q => ice ? 235 : dark[q] + (base[q] - dark[q]) * k), 255], (j * 512 + i) * 4)
+      }
+      x.putImageData(img, 0, 0)
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
+      const m = new T.Mesh(new T.SphereGeometry(1, 48, 32), new T.MeshStandardMaterial({ map: t, roughness: 1, fog: false })); m.visible = false; scene.add(m); return m
+    }
+    const moonBall = planet([190, 188, 182], [88, 86, 84]), marsBall = planet([214, 112, 62], [120, 58, 40], true)
+    let onMars = false, storm = 0, inSpace = false
+    function theme(planetName) {
+      onMars = planetName === 'mars'
+      land.material.color.setRGB(...(onMars ? [1.45, .66, .4] : [1, 1, 1]))
+      stones.material.color.setHex(onMars ? 0x8a4a34 : 0x6d6b69)
+      scene.background = onMars ? marsSky : black
+      shine.color.setHex(onMars ? 0xc9785a : 0x5b86d8)
+      amb.color.setHex(onMars ? 0xf0b090 : 0x8d9bb8); amb.groundColor.setHex(onMars ? 0x6a3020 : 0x3a332c)
+      globe.visible = !onMars; phobos.visible = onMars; storm = 0
+    }
+    // The ship used in the launch sequence.
+    const ship = new T.Group(); ship.visible = false; scene.add(ship)
+    const hull = rocket(); hull.position.y = -.75; ship.add(hull)
+    const flames = [0xfff2c8, 0xffa040, 0xff5a1f].map((c, i) => { const f = sprite(tex, c, .7 + i * .45, .95 - i * .2); f.position.y = -.85 - i * .34; ship.add(f); return f })
+    function fly(o) {
+      ship.visible = !!o
+      if (!o) return
+      ship.position.set(o.x, o.y, o.z); ship.rotation.z = o.tilt || 0; ship.scale.setScalar(o.size || 1.2)
+      flames.forEach((f, i) => { f.visible = !!o.burn; f.scale.setScalar((.7 + i * .45) * (.85 + Math.random() * .35)) })
+    }
+    // Leave the ground behind: only stars, ship, Moon and Mars. k runs 0 to 1 across the trip.
+    function space(k) {
+      inSpace = k !== null
+      world.visible = !inSpace; moonBall.visible = marsBall.visible = inSpace
+      if (inSpace) {
+        const tall = window.innerWidth < window.innerHeight, w = tall ? 4 : 9
+        scene.background = black; globe.visible = false; phobos.visible = false
+        moonBall.position.set(-w * .7 - k * 2, -3 - k * 2, -6); moonBall.scale.setScalar(4.2 - k * 3); moonBall.rotation.y = k
+        marsBall.position.set(w * .75 - k * w * .4, 5 - k * 2, -10); marsBall.scale.setScalar(1 + k * k * 5); marsBall.rotation.y = -k
+      }
+    }
+
+    const grid = new T.Group(); world.add(grid)
     const lineGeo = hexShape(1.0, .955)
     const tiles = new Map()
     const iceMat = new T.MeshStandardMaterial({ color: 0x9fdcff, emissive: 0x1b6fa8, emissiveIntensity: .7, roughness: .15, metalness: .3, flatShading: true })
     const oreMat = new T.MeshStandardMaterial({ color: 0xc8793a, emissive: 0x3d1800, roughness: .4, metalness: .8, flatShading: true })
     const crystal = new T.OctahedronGeometry(1, 0), lump = new T.DodecahedronGeometry(1, 0)
     function setup(state) {
+      theme(S.lv(state).planet)
       grid.clear(); tiles.clear(); crew.clear(); for (const c of [links, fx, podGroup, rockGroup]) c.clear(); meteorMap.clear(); podMap.clear(); parts.length = 0
       for (const t of state.tiles) {
         const { x, z } = hexPos(t.q, t.r)
@@ -260,7 +348,7 @@
       }
     }
     const links = new T.Group(), fx = new T.Group(), podGroup = new T.Group(), rockGroup = new T.Group(), crew = new T.Group()
-    scene.add(links, fx, podGroup, rockGroup, crew)
+    world.add(links, fx, podGroup, rockGroup, crew)
     const meteorMap = new Map(), podMap = new Map(), parts = []
     function relink() {
       links.clear()
@@ -369,6 +457,7 @@
       const k = Math.tan(camera.fov * Math.PI / 360) * 160, fx = tall ? .8 : .86, fy = tall ? .245 : .16
       globe.position.set(k * camera.aspect * (2 * fx - 1), k * (1 + 2 * off - 2 * fy), -160); globe.scale.setScalar(tall ? 4.8 : 6)
       earthHome = { p: globe.position.clone(), s: globe.scale.x }
+      phobos.position.copy(globe.position).multiplyScalar(.99)
       place()
     }
     // Cinematic camera for the lead-in; big is how large and central the Earth hangs (0 to 1).
@@ -440,6 +529,8 @@
             v.b.position.y = y; v.b.visible = y < 30
             if (y > .15 && y < 30) for (let n = 0; n < 2; n++) { const f = sprite(tex, n ? 0xffd9a0 : 0x8ab8ff, .5 + Math.random() * .5, .8); f.position.set(v.x + (Math.random() - .5) * .25, y + .1, v.z + (Math.random() - .5) * .25); fx.add(f); parts.push({ s: f, v: new T.Vector3((Math.random() - .5) * (y < 2 ? 4 : .4), -3.5, (Math.random() - .5) * (y < 2 ? 4 : .4)), life: .45, age: 0, g: 0 }) }
           }
+          const rk = v.b.userData.rocket
+          if (rk) rk.visible = !state.launched && !state.liftoff
           const sp = v.b.userData.spin
           if (sp && t.hp >= 1 && t.on) { if (sp.userData.aim) { if (!state.meteors.length) sp.rotation.set(0, time * .7, 0) } else sp.rotation[sp.userData.axis || 'y'] += dt * 3 }
           if (t.hp < 1 && Math.random() < dt * 7) { const s = sprite(tex, Math.random() < .5 ? 0xff6a20 : 0x554a44, .5, .8); s.position.set(v.x + Math.random() - .5, .6, v.z + Math.random() - .5); fx.add(s); parts.push({ s, v: new T.Vector3(0, .9, 0), life: 1, age: 0, g: 0 }) }
@@ -461,13 +552,22 @@
         p.s.material.opacity = 1 - p.age / p.life
       }
       // Light follows the lunar day: low warm sun at dawn and dusk, earthshine at night.
-      const phase = state.t % S.SOL, up = phase < S.DAY ? phase / S.DAY : 0
-      const target = phase < S.DAY ? Math.min(1, phase / 6 + .15, (S.DAY - phase) / 8) : 0
+      const DAY = S.dayLen(state), phase = state.t % S.solLen(state), up = phase < DAY ? phase / DAY : 0
+      const target = phase < DAY ? Math.min(1, phase / 6 + .15, (DAY - phase) / 8) : 0
       dayK += (Math.max(0, target) - dayK) * Math.min(1, dt * 1.5)
       const el = .28 + Math.sin(up * Math.PI) * .7, az = -1.25 + up * 2.5
       sun.position.set(Math.sin(az) * Math.cos(el) * 40, Math.sin(el) * 40, Math.cos(az) * Math.cos(el) * 22 + 6)
       sun.intensity = 3.3 * dayK; sun.color.setRGB(1, .72 + .24 * Math.sin(up * Math.PI), .5 + .42 * Math.sin(up * Math.PI))
       shine.intensity = .25 + (1 - dayK) * .75; amb.intensity = .2 + dayK * .25
+      storm += ((state.storm > 0 ? 1 : 0) - storm) * Math.min(1, dt * .8)
+      if (onMars && !inSpace) {
+        sun.intensity *= .9 - storm * .65; sun.color.multiply(new T.Color(1, .86, .74)); amb.intensity += dayK * .2
+        scene.backgroundIntensity = .12 + dayK * .88 - storm * .3 * dayK
+        scene.fog.density = .006 + storm * .034; scene.fog.color.setRGB(.5, .2, .09).multiplyScalar(.15 + dayK * .85)
+      } else { scene.backgroundIntensity = 1; scene.fog.density = 0 }
+      sky.visible = !onMars || inSpace || dayK < .35
+      dust.material.opacity = storm * .75; dust.visible = storm > .02
+      if (dust.visible) { for (let i = 0; i < motes.length; i += 3) { motes[i] += dt * (7 + (i % 11)); if (motes[i] > 22) motes[i] -= 44 } dustGeo.attributes.position.needsUpdate = true }
       M.win.emissiveIntensity = .5 + (1 - dayK) * 2.6; M.cyan.emissiveIntensity = .9 + (1 - dayK) * 1.6
       M.red.emissiveIntensity = Math.sin(time * 5) > 0 ? 3 : .4
       bloom.strength = .32 + (1 - dayK) * .4; bloom.threshold = .92 - (1 - dayK) * .25
@@ -483,12 +583,12 @@
       const l = new T.DirectionalLight(0xfff1dd, 3); l.position.set(-3, 5, 4)
       s.add(l, new T.HemisphereLight(0xbcd0ff, 0x554838, 1.3))
       renderer.setPixelRatio(1); renderer.setSize(160, 160, false); renderer.setClearColor(0, 0)
-      for (const type of types) { const m = model(type); s.add(m); renderer.render(s, c); out[type] = el.toDataURL(); s.remove(m) }
+      for (const type of types) { const m = model(type); if (type === 'pad' || type === 'turbine') m.scale.setScalar(.72); s.add(m); renderer.render(s, c); out[type] = el.toDataURL(); s.remove(m) }
       resize()
       return out
     }
     resize()
-    return { setup, frame, event, resize, pickTile, pickMeteor, pin, reveal, shot, pan, zoom, thumbs, screen, view, place, hexPos, meteorPos }
+    return { setup, frame, event, resize, pickTile, pickMeteor, pin, reveal, shot, fly, space, pan, zoom, thumbs, screen, view, place, hexPos, meteorPos }
   }
   window.SCENE = { make }
 })()

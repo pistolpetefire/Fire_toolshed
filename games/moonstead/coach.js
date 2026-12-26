@@ -32,53 +32,74 @@
 
   // Best next move right now. urgent: 2 act now, 1 worth fixing, 0 growth.
   function advise(s) {
-    const r = S.rates(s), n = k => S.count(s, k)
+    const r = S.rates(s), n = k => S.count(s, k), L = S.lv(s), mars = L.planet === 'mars'
+    const has = k => L.kit.includes(k)
     const move = (urgent, type, text, focus) => {
-      const d = S.B[type], tile = spot(s, type)
+      const d = S.def(s, type), tile = spot(s, type)
       if (!tile) return { urgent, text: `${text} No room: scrap something first.`, focus }
       const short = Math.ceil(d.cost - s.res.metal)
       return { urgent, build: type, tile, focus, text: short > 0 ? `${text} Save ${short} more metal for ${d.name.toLowerCase()}.` : text }
     }
+    // The kind of power to add: wind for Mars nights and storms, solar otherwise.
+    const source = () => has('turbine') && (!S.isDay(s) || s.storm > 0 || n('turbine') <= n('solar') + 1) ? 'turbine' : 'solar'
+    const power = (urgent, why) => move(urgent, source(), `${why} Add a ${S.B[source()].name.toLowerCase()}.`, 'power')
     const hurt = s.tiles.find(t => t.b && t.hp < 1)
     if (s.meteors.length) return { urgent: 2, text: 'Meteors falling. Tap them.' }
-    if (hurt) return { urgent: 2, tile: hurt, text: s.res.metal >= 10 ? `Repair the ${S.B[hurt.b].name.toLowerCase()}: tap it, then Repair.` : 'A module is damaged. You need 10 metal to repair it.' }
+    if (hurt) return { urgent: 2, tile: hurt, text: s.res.metal >= 10 ? `Repair the ${S.def(s, hurt.b).name.toLowerCase()}: tap it, then Repair.` : 'A module is damaged. You need 10 metal to repair it.' }
+    if (S.ready(s)) return { urgent: 1, text: 'The rocket is fueled. Tap Launch.' }
     const lasts = k => r.net[k] < 0 ? s.res[k] / -r.net[k] : Infinity
     // Without any metal income, a mine is what unlocks every other fix.
     if (!n('mine') && s.res.metal < 90 && s.res.metal >= S.B.mine.cost && Math.min(lasts('o2'), lasts('water'), lasts('food')) > 60) return move(1, 'mine', 'Start a mine so you keep earning metal.', 'metal')
-    if (!n('solar')) return move(1, 'solar', 'Build solar for power.', 'power')
-    if (r.short && r.power < 0 && S.isDay(s)) return move(2, 'solar', 'Not enough power. Add solar.', 'power')
-    for (const [k, type, fix, name] of [['o2', 'oxygen', 'Add an oxygen plant.', 'Air'], ['water', 'drill', 'Drill more ice.', 'Water'], ['food', 'farm', 'Add a greenhouse.', 'Food']]) {
+    if (!n('solar') && !n('turbine')) return move(1, has('turbine') ? 'turbine' : 'solar', 'Build power first.', 'power')
+    if (r.short && r.power < 0) {
+      if (S.isDay(s) || has('turbine')) return power(2, 'Not enough power.')
+      if (s.peak >= S.B.reactor.unlock) return move(2, 'reactor', 'Not enough power at night.', 'power')
+    }
+    for (const [k, type, fix, name] of [['o2', 'oxygen', `Add an ${mars ? 'air maker' : 'oxygen plant'}.`, 'Air'], ['water', 'drill', 'Drill more ice.', 'Water'], ['food', 'farm', 'Add a greenhouse.', 'Food']]) {
       const left = lasts(k)
       const none = !n(type)
       if (none || left < 90 || (r.net[k] < 0 && s.res[k] < 60)) {
         const urgent = left < 45 ? 2 : 1
-        if (k === 'o2' && !n('drill') && s.res.water < 30) return move(urgent, 'drill', 'Air needs water. Drill the ice.', 'water')
+        if (k === 'o2' && !mars && !n('drill') && s.res.water < 30) return move(urgent, 'drill', 'Air needs water. Drill the ice.', 'water')
         // Plants that are standing idle need power or water, not another copy.
         if (!none && s.tiles.some(t => t.b === type && t.on === false)) {
-          return s.res.water < 1 && k !== 'water' ? move(urgent, 'drill', 'Out of water. Drill more ice.', 'water') : move(urgent, S.isDay(s) ? 'solar' : 'battery', `${name} plants have no power.`, 'power')
+          if (s.res.water < 1 && k !== 'water') return move(urgent, 'drill', 'Out of water. Drill more ice.', 'water')
+          return S.isDay(s) || has('turbine') ? power(urgent, `${name} plants have no power.`) : move(urgent, 'battery', `${name} plants have no power.`, 'power')
         }
         return move(urgent, type, `${name} is running short. ${fix}`, k)
       }
     }
-    // Will the stored power see the base through a night?
+    // Will the stored power see the base through a night, or a storm?
     let demand = 0, steady = 0
-    for (const t of s.tiles) { if (!t.b || t.hp < 1) continue; const p = S.B[t.b].power; if (p < 0) demand -= p; else if (t.b !== 'solar') steady += p }
-    const need = Math.max(0, demand - steady) * S.NIGHT
-    if (need > r.store) return move(1, 'battery', 'Not enough storage for the night. Add a battery.', 'power')
-    if (need > 0 && S.isDay(s) && s.res.power + Math.max(0, r.power) * (S.DAY - s.t % S.SOL) < need) return move(1, 'solar', 'You will run dry tonight. Add solar.', 'power')
+    for (const t of s.tiles) { if (!t.b || t.hp < 1) continue; const p = S.def(s, t.b).power; if (p < 0) demand -= p; else if (t.b !== 'solar') steady += p }
+    const gap = Math.max(0, demand - steady), night = gap * L.night
+    if (night > r.store) return n('battery') >= 5 && s.peak >= S.B.reactor.unlock ? move(1, 'reactor', 'Nights need a bigger source.', 'power') : move(1, 'battery', 'Not enough storage for the night. Add a battery.', 'power')
+    if (night > 0 && S.isDay(s) && s.res.power + Math.max(0, r.power) * (L.day - s.t % S.solLen(s)) < night) return power(1, 'You will run dry tonight.')
     if (!n('mine')) return move(1, 'mine', 'Start a mine for steady metal.', 'metal')
-    if (!n('turret') && S.sol(s) >= 2) return move(0, 'turret', 'Guard the base with a laser turret.')
+    // Then whatever the current goal asks for.
+    const g = L.goals[s.goal]
+    if (g && g.build && g.build !== 'habitat' && !(S.B[g.build].unlock > s.peak)) return move(0, g.build, `Goal: ${g.text.toLowerCase()}.`)
+    if (L.rocket && n('pad') && n('fuel') < 2) return move(0, 'fuel', 'A second fuel plant fills the tanks faster.')
+    if (has('turret') && !n('turret') && !mars && S.sol(s) >= 2) return move(0, 'turret', 'Guard the base with a laser turret.')
     if (s.peak >= S.B.reactor.unlock && !n('reactor')) return move(0, 'reactor', 'A reactor gives power day and night.', 'power')
-    if (s.pop >= r.beds && s.pop < 24) return move(0, 'habitat', 'All beds are full. Add a habitat.')
+    if (s.pop >= r.beds && s.pop < L.target) return move(0, 'habitat', 'All beds are full. Add a habitat.')
     if (s.pop < r.beds) {
       const low = [['o2', 30, 'air'], ['food', 25, 'food'], ['water', 15, 'water']].find(([k, v]) => s.res[k] <= v)
-      return { urgent: 0, text: low ? `New crew wait until ${low[2]} is above ${low[1]}.` : 'All good. New crew are on the way.', focus: low && low[0] }
+      if (low) return { urgent: 0, text: `New crew wait until ${low[2]} is above ${low[1]}.`, focus: low[0] }
+      return { urgent: 0, text: 'All good. New crew are on the way.' }
     }
+    if (L.rocket && !s.launched) return { urgent: 0, text: `Filling the tanks: ${Math.floor(s.res.fuel)} of 300 fuel.`, focus: 'fuel' }
     return { urgent: 0, text: 'All good. Keep tapping crates and meteors.' }
   }
 
   // How much the adviser speaks up on its own: everything, then warnings only, then nothing.
-  const level = s => s.peak >= 16 || S.sol(s) >= 5 ? 'off' : s.peak >= 10 || S.sol(s) >= 3 ? 'warn' : 'all'
+  // Level 1 and the first Mars landing talk the most.
+  const level = s => {
+    const n = s.level || 1
+    if (s.peak >= 16 || S.sol(s) >= 5) return 'off'
+    if (n === 1) return s.peak >= 10 || S.sol(s) >= 3 ? 'warn' : 'all'
+    return n === 4 && S.sol(s) < 2 ? 'all' : 'warn'
+  }
 
   root.COACH = { STEPS, spot, advise, level }
 })(typeof window === 'undefined' ? globalThis : window)
