@@ -1,6 +1,6 @@
 /* Moonstead: touch input, HUD, sound, saving and the main loop. */
 (function () {
-  const S = window.SIM, $ = id => document.getElementById(id)
+  const S = window.SIM, C = window.COACH, $ = id => document.getElementById(id)
   const load = k => { try { return JSON.parse(localStorage.getItem('moonstead-' + k)) } catch (e) { return null } }
   const save = (k, v) => { try { localStorage.setItem('moonstead-' + k, JSON.stringify(v)) } catch (e) { /* private browsing */ } }
   const icon = d => `<svg viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
@@ -17,6 +17,7 @@
 
   let view, state, running = false, speed = 1, picking = { type: null, tile: null }, time = 0, last = 0, saveT = 0, hudT = 0
   let muted = !!load('mute'), ctx
+  let lesson = null, hint = null, hintUntil = 0, told = '', film = null
 
   /* sound: short synth cues, started by the first tap */
   function tone(f, dur, type = 'sine', vol = .12, slide = 1, delay = 0) {
@@ -46,6 +47,8 @@
   function dock(thumbs) {
     $('dock').innerHTML = S.ORDER.map(k => `<button data-k="${k}"><img alt="" src="${thumbs[k]}"><em>${S.B[k].name}</em><strong></strong></button>`).join('')
     for (const b of $('dock').children) b.onclick = () => {
+      const want = state.train != null && C.STEPS[state.train].build
+      if (state.train != null && b.dataset.k !== want) { SFX.no(); toast(want ? `This lesson: ${S.B[want].name.toLowerCase()}` : 'No building in this lesson', 'bad'); return }
       picking = { type: picking.type === b.dataset.k ? null : b.dataset.k, tile: null }; tone(600, .07, 'triangle'); card(); hud()
     }
   }
@@ -54,7 +57,8 @@
   function card() {
     const el = $('card'), t = picking.tile, type = picking.type
     let html = ''
-    if (type) {
+    if (state.train != null) html = ''
+    else if (type) {
       const d = S.B[type], why = d.unlock && state.peak < d.unlock ? `Unlocks at ${d.unlock} crew` : state.res.metal < d.cost ? `Need ${Math.ceil(d.cost - state.res.metal)} more metal` : 'Tap a lit tile'
       html = `<div class="txt"><b>${d.name}</b><span>${d.desc}</span><span class="warn">${why}</span></div><button data-a="cancel">Cancel</button>`
     } else if (t && t.b) {
@@ -81,25 +85,97 @@
       el.children[1].textContent = Math.floor(v)
       el.children[2].textContent = (net >= .05 ? '+' : '') + (Math.abs(net) < .05 ? '0' : net.toFixed(1))
       el.style.setProperty('--f', Math.min(1, v / cap))
+      el.classList.toggle('focus', !!hint && hint.focus === k)
       el.classList.toggle('low', k === 'power' ? v < 15 && net < 0 : k !== 'metal' && v < 30 && net < 0)
     }
     const phase = state.t % S.SOL, day = phase < S.DAY, left = Math.ceil(day ? S.DAY - phase : S.SOL - phase)
     $('clock').classList.toggle('night', !day)
     $('arc').style.strokeDashoffset = 113.1 * (day ? phase / S.DAY : (phase - S.DAY) / S.NIGHT)
     if ($('skyicon').dataset.d !== String(day)) { $('skyicon').dataset.d = String(day); $('skyicon').innerHTML = day ? SUN : MOON }
-    $('sol').textContent = `Sol ${S.sol(state)} · ${day ? 'night in ' : 'sunrise in '}${left}s`
-    $('crew').textContent = `Crew ${state.pop} of ${r.beds} beds`
+    $('sol').textContent = state.train != null ? 'Training' : `${day ? 'Night' : 'Sunrise'} in ${left}s`
+    // Edge markers for meteors stay below whatever the top bar is showing (landscape phones keep the right side clear).
+    view.view.top = window.innerHeight < 500 ? 40 : $('hud').getBoundingClientRect().bottom + 26
+    $('crew').textContent = `${state.train != null ? 'Clock stopped' : 'Sol ' + S.sol(state)} · Crew ${state.pop} of ${r.beds} beds`
     const g = S.GOALS[state.goal]
     $('goal').children[0].textContent = g ? g[0] : 'Moonstead stands. Keep it growing.'
     $('goal').children[1].textContent = g ? '+' + g[2] + ' metal' : ''
     for (const b of $('dock').children) {
       const d = S.B[b.dataset.k], locked = d.unlock && state.peak < d.unlock
       b.classList.toggle('sel', picking.type === b.dataset.k)
+      b.classList.toggle('hint', !!hint && hint.build === b.dataset.k && picking.type !== b.dataset.k)
       b.classList.toggle('locked', !!locked)
       b.classList.toggle('poor', !locked && state.res.metal < d.cost)
       b.lastChild.textContent = locked ? d.unlock + ' crew' : d.cost
     }
     card()
+  }
+
+  /* coaching: the training mission first, then tips that fade as the colony grows */
+  function show(title, text, next, skip) {
+    $('coach').hidden = !text
+    if (!text) return
+    $('ctitle').textContent = title; $('ctext').textContent = text
+    $('cnext').hidden = !next; $('cnext').textContent = next || ''
+    $('cskip').hidden = !skip; $('cskip').textContent = skip || ''
+  }
+  function scrollDock(k) {
+    const d = $('dock'), b = d.querySelector(`[data-k="${k}"]`)
+    if (b) d.scrollTo({ left: b.offsetLeft - d.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' })
+  }
+  function enter(i) {
+    state.train = i
+    const st = C.STEPS[i]
+    lesson = { entered: false, zapped: state.zapped }
+    picking = { type: null, tile: null }; hint = { focus: st.focus, build: st.build }
+    const day = Math.floor(state.t / S.SOL) * S.SOL
+    state.t = st.night ? day + S.DAY + 6 : state.t % S.SOL >= S.DAY ? day + S.SOL + 8 : day + 8
+    if (st.build) { hint.tile = C.spot(state, st.build); scrollDock(st.build) }
+    if (st.crate) {
+      const t = C.spot(state, 'solar'), p = { q: t.q, r: t.r, kind: 'metal', amount: 30, born: state.t }
+      state.pods = [p]; hint.tile = t
+    }
+    if (hint.tile) view.reveal(hint.tile); else { view.view.x = view.view.z = 0; view.place() }
+    if (st.night) { SFX.night(); state.res.power = Math.max(state.res.power, 60) }
+    lesson.entered = true
+    show(`${i + 1} of ${C.STEPS.length}: ${st.title}`, st.text, st.next, 'Skip training')
+    hud()
+  }
+  function teach() {
+    const st = C.STEPS[state.train]
+    if (st.meteor && !state.meteors.length && state.zapped <= lesson.zapped) state.meteors.push({ q: 0, r: 2, left: 11, fall: 26, dx: 1 })
+    if (st.done && st.done(state, lesson)) {
+      if (st.build === 'habitat') { state.pop += 2; state.events.push({ type: 'arrive', n: 2 }) }
+      SFX.collect(); advance()
+    }
+  }
+  function advance() { if (state.train + 1 < C.STEPS.length) enter(state.train + 1); else graduate() }
+  function graduate() {
+    save('trained', true)
+    if (load('run')) {
+      // A replay: the saved colony is still there.
+      state = load('run'); Object.assign(state, { events: [], meteors: [], pods: [] }); view.setup(state)
+      toast('Training done. Back to your colony.', 'good')
+    } else {
+      Object.assign(state, { train: null, ease: true, t: 0, meteorAt: S.SOL * 1.1, podAt: 16, arrive: 24, choke: 0, starve: 0 })
+      Object.assign(state.res, { power: 80, water: 70, o2: 110, food: 90, metal: 110 })
+      state.meteors = []; state.pods = []
+      toast('You have the controls. Tips fade as you grow.', 'good')
+    }
+    lesson = null; hint = null; told = ''; cardKey = ''; show('', ''); $('hud').classList.remove('training'); hud()
+  }
+  function train() {
+    state = S.create(11); state.train = 0; view.setup(state); play(); enter(0)
+  }
+  // Refreshes the next-move tip. It speaks up on its own early on, or when the player taps Hint.
+  function tips() {
+    if (state.train != null) return
+    const a = C.advise(state), level = C.level(state), asked = time < hintUntil
+    const speak = asked || (!state.tipsOff && (level === 'all' || (level === 'warn' && a.urgent > 0) || a.urgent === 2))
+    if (level !== 'all' && told !== level && told) toast(level === 'warn' ? 'Tips now only when something needs you.' : 'You know the ropes. Tap Hint any time.', 'good')
+    told = level
+    hint = speak ? { ...a, tile: asked ? a.tile : null } : null
+    show(a.urgent === 2 ? 'Act now' : 'Next move', speak ? a.text : '', '', asked ? 'Close' : state.tipsOff ? '' : 'Tips off')
+    $('goal').hidden = speak && window.innerHeight < 500
   }
 
   function drain() {
@@ -113,7 +189,7 @@
       if (e.type === 'destroyed') toast('A module was destroyed', 'bad')
       if (e.type === 'arrive') toast(`${e.n} new crew landed`, 'good')
       if (e.type === 'leave') toast(`Crew member evacuated: out of ${e.why}`, 'bad')
-      if (e.type === 'goal') toast(`${e.text}: done. +${e.reward} metal`, 'good')
+      if (e.type === 'goal' && state.train == null) toast(`${e.text}: done. +${e.reward} metal`, 'good')
       if (e.type === 'collect') toast(`+${e.pod.amount} ${e.pod.kind === 'o2' ? 'oxygen' : e.pod.kind}`, 'good')
       if (e.type === 'won') end('Moonstead is home', `24 people live here now. It took ${S.sol(state)} sols.`, 'Keep building', true)
       if (e.type === 'over') end('The base went quiet', `The crew evacuated after running out of ${e.why}, on sol ${S.sol(state)}.`, 'Try again', false)
@@ -121,6 +197,7 @@
   }
 
   function record() {
+    if (state.train != null) return
     const b = load('best') || { pop: 0, sols: 0, win: 0 }
     b.pop = Math.max(b.pop, state.peak); b.sols = Math.max(b.sols, S.sol(state)); if (state.won) b.win = b.win ? Math.min(b.win, S.sol(state)) : S.sol(state)
     save('best', b)
@@ -132,19 +209,22 @@
     record(); running = false; mode = won ? 'won' : 'over'
     save('run', won ? state : null)
     $('stitle').textContent = title; $('stext').textContent = text; $('how').hidden = true
-    $('go').textContent = button; $('again').hidden = !won; $('best').textContent = bestText(); $('screen').hidden = false
+    $('go').textContent = button; $('again').hidden = !won; $('train').hidden = false; $('watch').hidden = false; $('go').className = 'primary'; show('', ''); hint = null; $('best').textContent = bestText(); $('screen').hidden = false
   }
   function pause() {
     if (!running) return
-    running = false; mode = 'paused'; save('run', state); record()
-    $('stitle').textContent = 'Paused'; $('stext').textContent = `Sol ${S.sol(state)}, ${state.pop} crew.`; $('how').hidden = false
-    $('go').textContent = 'Resume'; $('again').hidden = false; $('best').textContent = bestText(); $('screen').hidden = false
+    running = false; mode = 'paused'; if (state.train == null) save('run', state); record()
+    $('stitle').textContent = 'Paused'; $('stext').textContent = state.train != null ? `Training, lesson ${state.train + 1} of ${C.STEPS.length}.` : `Sol ${S.sol(state)}, ${state.pop} crew.`; $('how').hidden = false
+    $('go').textContent = 'Resume'; $('again').hidden = state.train != null; $('train').hidden = state.train != null; $('watch').hidden = true; $('go').className = 'primary'; $('best').textContent = bestText(); $('screen').hidden = false
   }
-  function fresh() { state = S.create(); view.setup(state); save('run', null) }
+  function fresh() { state = S.create(); state.ease = true; view.setup(state); save('run', null); told = '' }
   function play() {
     picking = { type: null, tile: null }; cardKey = ''; $('card').hidden = true
+    delete $('go').dataset.train; $('train').textContent = 'Training'
     $('screen').hidden = true; $('hud').hidden = false; $('bottom').hidden = false
-    running = true; mode = 'play'; view.view.x = view.view.z = 0; view.place(); hud()
+    running = true; mode = 'play'; view.view.x = view.view.z = 0; view.place()
+    $('hud').classList.toggle('training', state.train != null); if (state.train == null) { hint = null; show('', ''); tips() }
+    hud()
   }
   const unlockAudio = () => { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A() } if (ctx && ctx.state !== 'running') ctx.resume() }
 
@@ -157,9 +237,10 @@
     if (!t) { picking.tile = null; card(); return }
     const pod = state.pods.find(p => p.q === t.q && p.r === t.r)
     if (pod) { state.pods.splice(state.pods.indexOf(pod), 1); S.collect(state, pod); drain(); hud(); return }
+    if (state.train != null && !picking.type) return
     if (picking.type) {
       const why = S.build(state, picking.type, t)
-      if (!why) { if (state.res.metal < S.B[picking.type].cost) picking.type = null }
+      if (!why) { hintUntil = 0; if (state.train != null || state.res.metal < S.B[picking.type].cost) picking.type = null }
       else if (t.b) picking = { type: null, tile: t }
       else { SFX.no(); toast(why, 'bad') }
     } else { picking.tile = picking.tile === t ? null : t; tone(500, .06, 'triangle') }
@@ -190,20 +271,76 @@
   $('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('speed').textContent = speed + '×' }
   const sound = () => { $('snd').textContent = muted ? 'Sound off' : 'Sound on' }
   $('snd').onclick = () => { muted = !muted; save('mute', muted); unlockAudio(); sound() }
-  $('go').onclick = () => { unlockAudio(); if (mode === 'over') fresh(); play() }
-  $('again').onclick = () => { unlockAudio(); fresh(); play() }
+  $('go').onclick = () => {
+    unlockAudio()
+    if (mode === 'title' && $('go').dataset.train) return load('seen') ? train() : watch(train)
+    if (mode === 'over') fresh()
+    const step = state.train
+    play(); if (step != null) show(`${step + 1} of ${C.STEPS.length}: ${C.STEPS[step].title}`, C.STEPS[step].text, C.STEPS[step].next, 'Skip training')
+  }
+  $('train').onclick = () => { unlockAudio(); if (mode === 'title' && $('go').dataset.train) { const start = () => { fresh(); play() }; return load('seen') ? start() : watch(start) } train() }
+  $('cnext').onclick = () => { if (state.train != null) { if (C.STEPS[state.train].night) SFX.day(); advance(); drain() } }
+  $('cskip').onclick = () => {
+    if (state.train != null) return graduate()
+    if ($('cskip').textContent === 'Tips off') { state.tipsOff = true; toast('Tips off. Hint still works.') }
+    hintUntil = 0; hint = null; show('', ''); hud()
+  }
+  $('hint').onclick = () => {
+    hintUntil = time + 12; picking = { type: null, tile: null }; tips()
+    if (hint) { if (hint.tile) view.reveal(hint.tile); if (hint.build) scrollDock(hint.build) }
+    tone(700, .08, 'triangle'); hud()
+  }
+  $('again').onclick = () => { unlockAudio(); $('train').textContent = 'Training'; fresh(); play() }
   sound()
 
   const pins = $('pins')
+  /* the lead-in: plays once before a new player's first base, and again on request */
+  let drone = null
+  function hum(on) {
+    if (drone) { const t = ctx.currentTime; drone.gain.gain.setTargetAtTime(.0001, t, .4); drone.osc.forEach(o => o.stop(t + 2)); drone = null }
+    if (!on || muted || !ctx) return
+    const gain = ctx.createGain(), low = ctx.createBiquadFilter()
+    low.type = 'lowpass'; low.frequency.value = 420
+    gain.gain.setValueAtTime(.0001, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(.09, ctx.currentTime + 3)
+    low.connect(gain).connect(ctx.destination)
+    drone = { gain, osc: [55, 82.4, 110.3, 164.8].map((f, i) => { const o = ctx.createOscillator(); o.type = i < 2 ? 'sawtooth' : 'triangle'; o.frequency.value = f; o.detune.value = i * 3; o.connect(low); o.start(); return o }) }
+  }
+  let afterFilm = null, heard = -1
+  function watch(then) {
+    afterFilm = then; running = false; heard = -1
+    film = window.INTRO.create(view)
+    $('screen').hidden = true; $('hud').hidden = true; $('bottom').hidden = true; $('cine').hidden = false; $('veil').style.opacity = 1
+    hum(true)
+  }
+  function endFilm() {
+    if (!film) return
+    film.end(); film = null; hum(false); $('cine').hidden = true; save('seen', true)
+    view.setup(state); view.resize(); afterFilm()
+  }
+  function roll(dt) {
+    const f = film.step(dt)
+    if (f.shot !== heard) { heard = f.shot; if (f.shot === 3) SFX.shower(); if (f.shot === 4) SFX.goal() }
+    $('caption').textContent = f.text; $('caption').style.opacity = f.alpha; $('veil').style.opacity = f.dark
+    view.frame(f.state, dt, time, { type: null, tile: null })
+    if (f.done) endFilm()
+  }
+  $('cineskip').onclick = endFilm
+  const title = () => { $('screen').hidden = false }
+  $('watch').onclick = () => { unlockAudio(); watch(title) }
+
   function loop(now) {
     requestAnimationFrame(loop)
-    const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; time += dt
+    const real = (now - last) / 1000 || .016, dt = Math.min(.05, real); last = now; time += dt
+    // The lead-in keeps to real time on slower devices.
+    if (film) { pins.textContent = ''; return roll(Math.min(.12, real)) }
     if (running) {
-      for (let i = 0; i < speed && running; i++) { S.step(state, dt); drain() }
-      hudT -= dt; if (hudT <= 0) { hudT = .2; hud() }
-      saveT -= dt; if (saveT <= 0) { saveT = 4; if (running) save('run', state) }
+      for (let i = 0; i < (state.train != null ? 1 : speed) && running; i++) { S.step(state, dt); drain() }
+      if (state.train != null) teach()
+      hudT -= dt; if (hudT <= 0) { hudT = .2; tips(); hud() }
+      saveT -= dt; if (saveT <= 0) { saveT = 4; if (running && state.train == null) save('run', state) }
     }
-    view.frame(state, running ? dt * speed : dt * .5, time, picking)
+    picking.hint = hint && hint.tile
+    view.frame(state, running ? dt * (state.train != null ? 1 : speed) : dt * .5, time, picking)
     const off = running ? state.meteors.map(m => view.pin(m)).filter(p => p.off) : []
     while (pins.children.length > off.length) pins.lastChild.remove()
     while (pins.children.length < off.length) pins.append(document.createElement('i'))
@@ -216,9 +353,12 @@
     const old = load('run')
     state = old && old.tiles && !old.over ? Object.assign(old, { events: [], meteors: [], pods: [] }) : S.create()
     view.setup(state)
-    $('go').disabled = false; $('go').textContent = old && old.tiles && !old.over ? 'Continue' : 'Start colony'
+    const saved = !!(old && old.tiles && !old.over), rookie = !saved && !load('trained') && !load('best')
+    $('go').disabled = false; $('go').textContent = saved ? 'Continue' : rookie ? 'Start training' : 'Start colony'
+    if (rookie) { $('go').dataset.train = '1'; $('train').textContent = 'Skip training' }
+    if (!saved) state.ease = true
     $('again').hidden = !(old && old.tiles && !old.over); $('best').textContent = bestText()
     requestAnimationFrame(loop)
-    window.MOONSTEAD = { get state() { return state }, view, hud }
+    window.MOONSTEAD = { get state() { return state }, view, hud, get film() { return film } }
   }, 30)
 })()

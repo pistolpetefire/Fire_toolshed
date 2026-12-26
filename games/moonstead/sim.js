@@ -128,8 +128,8 @@
 
   function step(s, dt) {
     if (s.over) return
-    const wasDay = isDay(s)
-    s.t += dt
+    const wasDay = isDay(s), drill = s.train != null, soft = s.ease && sol(s) <= 2
+    if (!drill) s.t += dt
     if (wasDay && !isDay(s)) s.events.push({ type: 'night' })
     if (!wasDay && isDay(s)) s.events.push({ type: 'day' })
     const r = rates(s)
@@ -138,18 +138,20 @@
 
     // Crew: arrivals when supplied and housed, losses when something runs out.
     const fed = s.res.o2 > 30 && s.res.food > 25 && s.res.water > 15
-    if (s.pop < r.beds && fed) { s.arrive -= dt; if (s.arrive <= 0) { const n = Math.min(2, r.beds - s.pop); s.pop += n; s.arrive = 24; s.events.push({ type: 'arrive', n }) } }
+    if (!drill && s.pop < r.beds && fed) { s.arrive -= dt; if (s.arrive <= 0) { const n = Math.min(2, r.beds - s.pop); s.pop += n; s.arrive = 24; s.events.push({ type: 'arrive', n }) } }
     s.peak = Math.max(s.peak, s.pop)
     s.choke = s.res.o2 <= 0 ? s.choke + dt : 0
     s.starve = (s.res.food <= 0 || s.res.water <= 0) ? s.starve + dt : 0
-    if (s.choke > 8 || s.starve > 20) {
-      const why = s.choke > 8 ? 'oxygen' : s.res.food <= 0 ? 'food' : 'water'
+    if (drill) { s.choke = s.starve = 0; for (const k of ['power', 'water', 'o2', 'food']) s.res[k] = Math.max(s.res[k], 25); s.res.metal = Math.max(s.res.metal, 180) }
+    const air = soft ? 20 : 8
+    if (s.choke > air || s.starve > (soft ? 45 : 20)) {
+      const why = s.choke > air ? 'oxygen' : s.res.food <= 0 ? 'food' : 'water'
       s.pop--; s.choke = 0; s.starve = 0; s.events.push({ type: 'leave', why })
       if (s.pop <= 0) { s.over = why; s.events.push({ type: 'over', why }) }
     }
 
     // Supply pods.
-    s.podAt -= dt
+    if (!drill) s.podAt -= dt
     if (s.podAt <= 0) {
       s.podAt = 26 + rand(s) * 20
       const free = s.tiles.filter(t => !t.b && dist(t, { q: 0, r: 0 }) <= 3 && !s.pods.some(p => p.q === t.q && p.r === t.r))
@@ -163,13 +165,13 @@
     }
 
     // Meteor showers, growing slowly.
-    if (s.t >= s.meteorAt) {
+    if (!drill && s.t >= s.meteorAt) {
       s.meteorAt = s.t + 48 + rand(s) * 30
-      const n = Math.min(8, 1 + sol(s))
+      const n = soft ? 1 + (sol(s) > 1 ? 1 : 0) : Math.min(8, 1 + sol(s))
       const targets = s.tiles.filter(t => t.b && t.b !== 'lander')
       for (let i = 0; i < n; i++) {
         const t = targets.length && rand(s) < .6 ? targets[rand(s) * targets.length | 0] : s.tiles[rand(s) * s.tiles.length | 0]
-        const fall = 6 + i * .9
+        const fall = (soft ? 10 : 6) + i * .9
         s.meteors.push({ q: t.q, r: t.r, left: fall, fall, dx: rand(s) * 8 - 4, id: s.seed })
       }
       s.events.push({ type: 'shower', n })

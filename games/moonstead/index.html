@@ -17,11 +17,18 @@
   <div id="row">
     <div id="clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="t"/><circle cx="22" cy="22" r="18" id="arc"/></svg><span id="skyicon"></span></div>
     <div id="who"><b id="sol"></b><span id="crew"></span></div>
+    <button id="hint">Hint</button>
     <button id="speed" aria-label="Game speed">1×</button>
     <button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M6 4v12M14 4v12"/></svg></button>
   </div>
   <div id="goal"><span></span><b></b></div>
+  <div id="coach" hidden><div class="ct"><b id="ctitle"></b><span id="ctext" role="status"></span></div><div class="cb"><button id="cnext"></button><button id="cskip"></button></div></div>
 </header>
+<div id="cine" hidden>
+  <div id="veil"></div>
+  <p id="caption" aria-live="polite"></p>
+  <button id="cineskip">Skip</button>
+</div>
 <div id="pins" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="bottom" hidden>
@@ -33,6 +40,7 @@
     <h1 id="stitle">Moonstead</h1>
     <p id="stext">Six months on the Moon was the old plan. Now you stay. Build a base that can breathe through the night, and grow it to 24 people.</p>
     <ul id="how">
+      <li><b>New here?</b> Training walks you through your first base.</li>
       <li><b>Build</b> by picking a module, then tapping a lit tile.</li>
       <li><b>Tap meteors</b> before they land. Tap supply crates.</li>
       <li><b>Drag</b> to look around. <b>Pinch</b> to zoom.</li>
@@ -40,6 +48,8 @@
     <div class="actions">
       <button id="go" class="primary" disabled>Loading</button>
       <button id="again" hidden>New colony</button>
+      <button id="train">Training</button>
+      <button id="watch">Watch intro</button>
       <button id="snd">Sound on</button>
     </div>
     <p id="best"></p>
@@ -48,7 +58,9 @@
 <script src="../../shared/print-clean.js"></script>
 <script src="three.min.js"></script>
 <script src="sim.js"></script>
+<script src="coach.js"></script>
 <script src="scene.js"></script>
+<script src="intro.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

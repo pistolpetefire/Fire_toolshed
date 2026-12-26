@@ -340,10 +340,11 @@
     }
 
     /* camera: drag to pan, pinch to zoom */
-    const view = { x: 0, z: 0, d: 17, shake: 0 }
-    let W = 1, H = 1, composer, bloom
+    const view = { x: 0, z: 0, d: 17, shake: 0, top: 190 }
+    let W = 1, H = 1, composer, bloom, cine = null, earthHome = null
     const PITCH = .66
     function place() {
+      if (cine) { camera.position.set(cine[0], cine[1], cine[2]); camera.lookAt(cine[3], cine[4], cine[5]); return }
       view.d = Math.max(9, Math.min(36, view.d)); view.x = Math.max(-8, Math.min(8, view.x)); view.z = Math.max(-7, Math.min(7, view.z))
       const s = view.shake * (Math.random() - .5)
       camera.position.set(view.x + s, view.d * Math.sin(PITCH) + s, view.z + view.d * Math.cos(PITCH))
@@ -367,6 +368,13 @@
       camera.setViewOffset(W, H, 0, -H * off, W, H)
       const k = Math.tan(camera.fov * Math.PI / 360) * 160, fx = tall ? .8 : .86, fy = tall ? .245 : .16
       globe.position.set(k * camera.aspect * (2 * fx - 1), k * (1 + 2 * off - 2 * fy), -160); globe.scale.setScalar(tall ? 4.8 : 6)
+      earthHome = { p: globe.position.clone(), s: globe.scale.x }
+      place()
+    }
+    // Cinematic camera for the lead-in; big is how large and central the Earth hangs (0 to 1).
+    function shot(c, big = 0) {
+      cine = c
+      globe.position.copy(earthHome.p).lerp(new T.Vector3(0, 9, -160), big); globe.scale.setScalar(earthHome.s * (1 + big * 2.6))
       place()
     }
     const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.05)
@@ -380,7 +388,7 @@
     function screen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H } }
     // Where a meteor shows on screen; ones outside the view are pinned to the edge so they can still be hit.
     function pin(m) {
-      const s = screen(meteorPos(m)), top = H < 500 ? 70 : 190, bot = H < 500 ? 110 : 170
+      const s = screen(meteorPos(m)), top = Math.min(view.top, H * .45), bot = H < 500 ? 110 : 170
       const x = Math.max(28, Math.min(W - 28, s.x)), y = Math.max(top, Math.min(H - bot, s.y))
       return { x, y, off: Math.abs(x - s.x) > 1 || s.y > H - bot || s.y < 0 }
     }
@@ -388,6 +396,11 @@
       let best = null, bd = 56
       for (const m of state.meteors) { const s = pin(m), d = Math.hypot(s.x - px, s.y - py); if (d < bd) { bd = d; best = m } }
       return best
+    }
+    // Slide the camera so a suggested tile is comfortably on screen.
+    function reveal(t) {
+      const p = hexPos(t.q, t.r), s = screen(new T.Vector3(p.x, 0, p.z))
+      if (s.x < W * .12 || s.x > W * .88 || s.y < H * .36 || s.y > H * .72) { view.x = p.x * .8; view.z = p.z * .8; place(); camera.updateMatrixWorld() }
     }
     function pan(dx, dy) { const k = 2 * view.d * Math.tan(camera.fov * Math.PI / 360) / H; view.x -= dx * k; view.z -= dy * k / Math.sin(PITCH); place() }
     function zoom(f) { view.d /= f; place() }
@@ -422,12 +435,19 @@
           v.grow = Math.min(1, (v.grow ?? 1) + dt * 2.6)
           const g = v.grow, e = g < 1 ? 1 + 2.7 * Math.pow(g - 1, 3) + 1.7 * Math.pow(g - 1, 2) : 1
           v.b.scale.setScalar(Math.max(.01, e))
+          if (t.b === 'lander') {
+            const y = state.landerY || 0
+            v.b.position.y = y; v.b.visible = y < 30
+            if (y > .15 && y < 30) for (let n = 0; n < 2; n++) { const f = sprite(tex, n ? 0xffd9a0 : 0x8ab8ff, .5 + Math.random() * .5, .8); f.position.set(v.x + (Math.random() - .5) * .25, y + .1, v.z + (Math.random() - .5) * .25); fx.add(f); parts.push({ s: f, v: new T.Vector3((Math.random() - .5) * (y < 2 ? 4 : .4), -3.5, (Math.random() - .5) * (y < 2 ? 4 : .4)), life: .45, age: 0, g: 0 }) }
+          }
           const sp = v.b.userData.spin
           if (sp && t.hp >= 1 && t.on) { if (sp.userData.aim) { if (!state.meteors.length) sp.rotation.set(0, time * .7, 0) } else sp.rotation[sp.userData.axis || 'y'] += dt * 3 }
           if (t.hp < 1 && Math.random() < dt * 7) { const s = sprite(tex, Math.random() < .5 ? 0xff6a20 : 0x554a44, .5, .8); s.position.set(v.x + Math.random() - .5, .6, v.z + Math.random() - .5); fx.add(s); parts.push({ s, v: new T.Vector3(0, .9, 0), life: 1, age: 0, g: 0 }) }
         }
         let op = 0
         if (picking.type) { const ok = !S.canBuild(state, picking.type, t) || (/metal/.test(S.canBuild(state, picking.type, t))); if (ok) { op = (.09 + .08 * dayK) + .05 * Math.sin(time * 4); v.fill.material.color.set(0x35c98a) } }
+        if (picking.hint === t && !t.b) { op = .3 + .28 * Math.sin(time * 6); v.fill.material.color.set(0xffb347) }
+        else if (picking.hint === t) { op = .35 + .25 * Math.sin(time * 6); v.fill.material.color.set(0xffb347) }
         if (picking.tile === t) { op = .4; v.fill.material.color.set(0x6cc8ff) }
         v.fill.material.opacity = op
         v.line.material.opacity = picking.type ? .24 : .07
@@ -452,7 +472,7 @@
       M.red.emissiveIntensity = Math.sin(time * 5) > 0 ? 3 : .4
       bloom.strength = .32 + (1 - dayK) * .4; bloom.threshold = .92 - (1 - dayK) * .25
       globe.userData.globe.rotation.y += dt * .025
-      if (view.shake > 0) { view.shake = Math.max(0, view.shake - dt * 1.4); place() }
+      if (view.shake > 0) { view.shake = Math.max(0, view.shake - dt * 1.4); if (!cine) place() }
       composer.render()
     }
 
@@ -468,7 +488,7 @@
       return out
     }
     resize()
-    return { setup, frame, event, resize, pickTile, pickMeteor, pin, pan, zoom, thumbs, screen, view, place, hexPos, meteorPos }
+    return { setup, frame, event, resize, pickTile, pickMeteor, pin, reveal, shot, pan, zoom, thumbs, screen, view, place, hexPos, meteorPos }
   }
   window.SCENE = { make }
 })()
