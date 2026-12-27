@@ -921,7 +921,7 @@
     {
       "id": "standpipe-calc",
       "name": "Standpipe Calculator",
-      "description": "Class I/II/III flows, residual at top, base demand. NFPA 14-2019.",
+      "description": "Class I/II/III flows, residual at top, base demand. NFPA 14-2019 (FFPC 8th) or 2024 (FFPC 9th).",
       "url": "./standpipe-calc/",
       "task": "Calculate",
       "disciplines": [
