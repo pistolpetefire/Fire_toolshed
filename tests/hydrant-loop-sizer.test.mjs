@@ -362,7 +362,7 @@ const stateUrl = (o, extra = '') => `/hydrant-loop-sizer/?state=${encodeURICompo
 test('page: shows version, SEA numbers, supply-limited result, the DI nominal-to-ID table with the DN note, and the schematic', async () => {
   const html = await page('/hydrant-loop-sizer/?example=sea')
   const t = text(html)
-  assert.match(html, /id="appVersion">Version 1\.1\.0</)
+  assert.match(html, /id="appVersion">Version 1\.1\.1</)
   assert.match(html, /id="mQr">3,520 gpm</)
   assert.match(t, /DOES NOT PASS\. No size passes: the water supply cannot deliver 5,000 gpm at 20\.0 psi \(available 3,520 gpm\)/)
   assert.match(t, /Hydrant-only supply/i)
@@ -668,7 +668,8 @@ test('engine v1.1.0: pump curve is the entered straight line; limits, suction, b
   assert.ok(m.criteria.some((c) => c.cite === 'NFPA 20 s6.2'))
   assert.ok(m.criteria.some((c) => c.cite === 'NFPA 1 Chapter 18'))
   const y2019 = E.evaluatePump({ ...PUMP, nfpa24: '2019' })
-  assert.ok(y2019.criteria.some((c) => /2019/.test(c.cite) && c.flag === 'U'))
+  // NFPA 24-2019 s11.1 read on NFPA LiNK 12/27/2026: same Hazen-Williams formula and section number as 2022.
+  assert.ok(y2019.criteria.some((c) => c.cite === 'NFPA 24 (2019) s11.1' && c.flag === 'P'))
   assert.ok(!/s18\.4\.5\.3\.2|inferred number/.test(JSON.stringify(y2019.criteria)))
 })
 
@@ -700,7 +701,7 @@ test('engine v1.1.0: riser demands use the ring solver; one segment out on an ev
 test('page v1.1.0: pump example shows actual inside diameters, PASS on normal operation, FAIL on the loop break, and keeps the shared logo list', async () => {
   const html = await page('/hydrant-loop-sizer/?example=pump')
   const t = text(html)
-  assert.match(html, /id="appVersion">Version 1\.1\.0</)
+  assert.match(html, /id="appVersion">Version 1\.1\.1</)
   assert.match(html, /id="pumpAvailable">111\.7 psi</)
   assert.match(html, /id="pumpReqNormal">111\.1</)
   assert.match(html, /id="pumpNormalResult">PASS</)
@@ -719,4 +720,17 @@ test('page v1.1.0: pump example shows actual inside diameters, PASS on normal op
   assert.doesNotMatch(html, /class="panel mode-pump hidden"/)
   const help = html.slice(html.indexOf('id="helpModal"'), html.indexOf('id="printReport"'))
   assert.match(help, /backflow/i); assert.match(help, /2019 or 2022/); assert.match(help, /Fire pump and tank/)
+})
+
+test('engine: Florida criteria cite NFPA 1 by edition and tie NFPA 24 to the FFPC edition (NFPA LiNK 12/27/2026)', () => {
+  const base = { basis: 'fl', ps: 80, pr: 60, qf: 1500, nHyd: 2, qHyd: 750, loopLen: 1000, sources: 1, placement: 'far', material: 'di', maxVel: 10, breakMode: 'none', minResidual: 20 }
+  const c9 = E.criteriaFor({ ...base, edition: '9' })
+  const c8 = E.criteriaFor({ ...base, edition: '8' })
+  const ff9 = c9.find((r) => r.item === 'Required fire flow'), ff8 = c8.find((r) => r.item === 'Required fire flow')
+  assert.match(ff9.value, /Table 18\.4\.4\.2\.1/); assert.equal(ff9.cite, 'NFPA 1 (2024) s18.4.4.3.1 to 18.4.4.3.4'); assert.equal(ff9.flag, 'P')
+  assert.match(ff8.value, /Table 18\.4\.5\.2\.1/); assert.equal(ff8.cite, 'NFPA 1 (2021) s18.4.5.3.1 to 18.4.5.3.4'); assert.equal(ff8.flag, 'P')
+  assert.equal(c9.find((r) => /Hydrant credit/.test(r.item)).flag, 'P')
+  assert.ok(c9.some((r) => r.cite === 'NFPA 24 (2022) s13.1'))
+  assert.ok(c8.some((r) => r.cite === 'NFPA 24 (2019) s13.1'))
+  assert.match(c8.find((r) => r.item === 'NFPA 24 edition').value, /NFPA 24-2019/)
 })

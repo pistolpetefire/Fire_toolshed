@@ -16,7 +16,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var VERSION = "1.1.0";
+  var VERSION = "1.1.1";
   var PSI_PER_FT = 0.433; // spec 4.1
   var HW_EXP = 1.85;
   var CURVE_EXP = 1.85; // supply curve exponent (spec 4.1)
@@ -126,7 +126,8 @@
   }
 
   // ---------- code tables ----------
-  // IFC 2024 Table B105.1(2) (Arizona UpCodes viewer, flag S; NFPA 1 Table 18.4.5.2.1 carries the same numbers, flag S/U). Upper bounds of each
+  // IFC 2024 Table B105.1(2) (Arizona UpCodes viewer, flag S). Matches NFPA 1-2024 Table 18.4.4.2.1 and NFPA 1-2021 Table 18.4.5.2.1
+  // row by row (read on NFPA LiNK 12/27/2026, flag P). Upper bounds of each
   // fire-flow calculation area band (sq ft), per construction group. Last row of a column "Greater" -> Infinity; "-" -> null (column capped above).
   var INF = Infinity;
   var GROUPS = [
@@ -517,10 +518,13 @@
     if (b === "fl") {
       var e9 = inp.edition === "9";
       R("Fire flow definition", "Flow available at 20 psi residual", "NFPA 1 s3.3.124", "S");
-      R("Required fire flow", "Table 18.4.5.2.1 by area and construction type, sprinkler reduction 75% (s18.4.5.3)", "NFPA 1 " + (e9 ? "(2024)" : "(2021)") + " s18.4.5", e9 ? "U" : "S");
-      R("Hydrant credit (optional count)", "1,500 / 1,000 / 750 gpm by distance band", "NFPA 1 Table 18.5.4.3", "U");
+      R("Required fire flow", e9 ? "Table 18.4.4.2.1 by area and construction type; sprinklered throughout 75% reduction, not less than 1,000 gpm (600 gpm with quick-response), not more than 2,000 gpm for 2 hours"
+                                 : "Table 18.4.5.2.1 by area and construction type; sprinklered throughout 75% reduction, not less than 1,000 gpm (600 gpm with quick-response), not more than 2,000 gpm for 2 hours",
+        e9 ? "NFPA 1 (2024) s18.4.4.3.1 to 18.4.4.3.4" : "NFPA 1 (2021) s18.4.5.3.1 to 18.4.5.3.4", "P");
+      R("Hydrant credit (optional count)", "1,500 / 1,000 / 750 gpm within 250 / 500 / 1,000 ft of the building, at 20 psi", "NFPA 1 " + (e9 ? "(2024)" : "(2021)") + " s18.5.4.3, Table 18.5.4.3", "P");
       R("Residual pressure", "20 psi at fire flow", "NFPA 1 s3.3.124", "S");
-      R("Florida edition", e9 ? "9th Edition (NFPA 1-2024 FL, from Dec 31, 2026)" : "8th Edition (NFPA 1-2021 FL, through Dec 30, 2026)", "FAC 69A-60", "S");
+      R("Florida edition", e9 ? "9th Edition (NFPA 1-2024 FL; building permit issued on or after Dec 31, 2026)" : "8th Edition (NFPA 1-2021 FL; building permit issued before Dec 31, 2026)", "FAC 69A-60; F.S. 633.208(4)", "S");
+      R("NFPA 24 edition", e9 ? "NFPA 24-2022 (referenced by NFPA 1-2024 Chapter 2)" : "NFPA 24-2019 (referenced by NFPA 1-2021 Chapter 2)", "NFPA 1 " + (e9 ? "(2024)" : "(2021)") + " Chapter 2", "P");
     } else if (b === "ifc") {
       R("Fire flow definition", "Flow measured at 20 psi residual", "IFC B102.1", "S");
       R("Required fire flow", "Table B105.1(2); sprinkler reduction Table B105.2", "IFC " + inp.edition + " Appendix B", "S");
@@ -536,10 +540,11 @@
       R("Minimum pipe size", "6 in. where mains provide fire flow", "UFC 3-230-01 s5-3.3", "P");
       R("Pressure class", "Above maximum working pressure plus surge; recommended max working 100 psi", "UFC 3-230-01 s5-3.2", "P");
     }
-    R("Main supplying hydrants", "Not smaller than 6 in.", "NFPA 24 s13.1", b === "dod" ? "P" : "P");
-    R("Hydrant connection (arm)", "Not less than 6 in. nominal", "NFPA 24 s7.1.1.1", "P");
-    R("Friction loss", "Hazen-Williams with the actual internal diameter", "NFPA 24 s11.1, A.11.1", "P");
-    R("Pipe pressure rating", "Not less than 150 psi", "NFPA 24 s10.1.2", "P");
+    var n24 = b === "fl" ? (inp.edition === "9" ? "NFPA 24 (2022)" : "NFPA 24 (2019)") : "NFPA 24";
+    R("Main supplying hydrants", "Not smaller than 6 in.", n24 + " s13.1", "P");
+    R("Hydrant connection (arm)", "Not less than 6 in. nominal", n24 + " s7.1.1.1", "P");
+    R("Friction loss", "Hazen-Williams with the actual internal diameter", n24 + " s11.1, A.11.1", "P");
+    R("Pipe pressure rating", "Not less than 150 psi", n24 + " s10.1.2", "P");
     R("Available flow at the residual", "Q_R = Q_F ((Ps - Pmin) / (Ps - Pr))^0.54", "NFPA 291", "S");
     R("Velocity limit used", fmtU(u, "vel", inp.maxVel) + (b === "dod" ? " (UFC service lateral limit)" : " (UFC value used as the default; NFPA 24 states no limit)"), b === "dod" ? "UFC 3-600-01 s9-3.1.2" : "AHJ", b === "dod" ? "P" : "U");
     R("Single-break rule used", inp.breakMode === "50" ? "50% of fire flow with one segment out" : inp.breakMode === "100" ? "100% of fire flow with one segment out" : "Not checked", b === "dod" ? "UFC 3-600-01 s9-3 (Service Mains and Laterals)" : "AHJ", b === "dod" ? "P" : "U");
@@ -552,8 +557,7 @@
     I("Hazen-Williams C = " + mat.c + " and the internal diameters of " + mat.short + " are manufacturer-dependent: confirm with NFPA 13 Table 27.2.4.7 or the pipe maker.");
     I("Pipe pressure rating of " + fmtU(u, "press", mat.rating) + " (" + mat.class + ") is from the manufacturer class: confirm.");
     if (inp.basis === "fl") {
-      I("Confirm the Florida edition in force for the permit application date (8th Ed. through Dec 30, 2026; 9th Ed. from Dec 31, 2026) and the Florida changes to NFPA 1 Chapter 18.");
-      I("The NFPA 24 edition referenced by the adopted FFPC (2019 or 2022) and its section numbers: confirm on NFPA LiNK.");
+      I("Florida edition: the 9th Edition applies to buildings whose building permit is issued on or after Dec 31, 2026 (F.S. 633.208(4)); many fire departments go by the permit application date. Confirm which date this AHJ uses.");
       I("Local amendments to hydrant spacing and fire flow (county or city): confirm with the AHJ.");
       I("Break criterion: NFPA 1 does not state one for private mains; the " + (inp.breakMode === "50" ? "50%" : inp.breakMode === "100" ? "100%" : "no-break") + " setting is a design choice to confirm with the AHJ.");
     } else if (inp.basis === "ifc") {
@@ -871,8 +875,8 @@
   function pumpCriteria(inp, mat, res, u) {
     var rows = [];
     function R(item, value, cite, flag) { rows.push({ item: item, value: value, cite: cite, flag: flag }); }
-    var ed = inp.nfpa24 === "2019" ? "NFPA 24 (2019); confirm the section number for that edition on NFPA LiNK" : "NFPA 24 (2022) s11.1";
-    R("Friction loss", "Hazen-Williams with the actual internal diameter. The formula used for the 2019 and 2022 editions is the same: p = 4.52 Q^1.85 / (C^1.85 d^4.87).", ed, inp.nfpa24 === "2019" ? "U" : "P");
+    var ed = inp.nfpa24 === "2019" ? "NFPA 24 (2019) s11.1" : "NFPA 24 (2022) s11.1";
+    R("Friction loss", "Hazen-Williams with the actual internal diameter. The formula used for the 2019 and 2022 editions is the same: p = 4.52 Q^1.85 / (C^1.85 d^4.87).", ed, "P");
     R("Inside diameters", mat.short + ", C = " + mat.c + ". Supply " + inp.supplySize + " in. ID " + mat.ids[inp.supplySize].toFixed(2) + " in. Loop " + inp.loopSize + " in. ID " + mat.ids[inp.loopSize].toFixed(2) + " in. Lead-in IDs are in the riser table.", "NFPA 24 s11.1", "P");
     R("Pump curve", "Straight line from churn (0 gpm, " + fmtU(u, "press", inp.churnP) + ") to rated (" + fmtU(u, "flow", inp.ratedQ) + " at " + fmtU(u, "press", inp.ratedP) + "), then to 150% flow (" + fmtU(u, "flow", 1.5 * inp.ratedQ) + " at " + fmtU(u, "press", inp.p150) + "). Not extended past 150%.", "NFPA 20 s6.2", "P");
     R("Churn and 150% limits", "Churn not over 140% of rated pressure; pressure at 150% flow not under 65% of rated pressure. Entered churn is " + (100 * inp.churnP / inp.ratedP).toFixed(1) + "% and the 150% point is " + (100 * inp.p150 / inp.ratedP).toFixed(1) + "% of rated pressure.", "NFPA 20 s6.2", "P");

@@ -1,6 +1,6 @@
 # Hydrant Loop Sizer
 
-Sizes a private hydrant loop from one hydrant flow test, or checks a fire pump and tank that feeds the same loop. Version 1.1.0. Static site, no build. This app has no service worker; cache-busting is the `?v=1.1.0` tags on its stylesheet and scripts.
+Sizes a private hydrant loop from one hydrant flow test, or checks a fire pump and tank that feeds the same loop. Version 1.1.1. Static site, no build. This app has no service worker; cache-busting is the `?v=1.1.1` tags on its stylesheet and scripts.
 
 ## What it does
 - NFPA 291 available flow at 20 psi: Q_R = Q_F x ((Ps - Pmin) / (Ps - Pr))^0.54. The supply curve used inside the loop is P(Q) = Ps - (Ps - Pr)(Q/Qf)^1.85.
@@ -36,3 +36,7 @@ Test: `node --test tests/hydrant-loop-sizer.test.mjs`
 - **1.0.2.** Report logo list gains a built-in option "AI&P + Benham (a Haskell Company)" (AI&P Alberti Ozzo & Partners + Benham). The PNG is embedded in the shared module `shared/report-logo.js` (source `shared/logos/aip-benham.png`, source key `aip`), so it shows in the Report logo preview and in the printout header, and the printed header names it. The default is still Benham, the storage key is unchanged (`fireToolshed.reportLogo.v1`) and a saved choice is kept.
 - **1.0.1.** (1) A hydrant that sits exactly on a connection (for example 1 hydrant, 2 connections, even placement) is fed by that connection directly. The model no longer inserts a zero-length pipe carrying the full flow, so that case no longer reads 12.95 ft/s on the main and the smallest passing main is 6 in. (2) When demand equals the available flow at the minimum residual (within 0.5%), the summary says demand is at the supply limit and any friction loss drops the hydrants below the minimum residual, instead of "supply cannot deliver". (3) Loop schematic relaid out: hydrant labels inside the circles, a legend below the drawing with each arm's size, length, flow and residual, segment labels placed inside the ring without overlap, connection labels outside the stems; checked for 1 to 16 hydrants, US and metric, 1 or 2 connections, far and even placement (tests/diagram-layout.mjs). (4) The printout labels an arm size left at the default 6 in. and a missing arm length "assumed, confirm". (5) Test-drop warning threshold is shown on screen and in the printout, with a note that Flow Test Report uses 25%; default stays 10% (this tool's spec) and the value is user-adjustable. Blank means 10%. Python hand calc and Verification tab gained hydrant-on-connection cases (221 checks).
 - **1.0.0.** First release.
+
+## 1.1.1
+
+Florida criteria now cite the code sections read on NFPA LiNK (12/27/2026): required fire flow NFPA 1-2024 18.4.4.3.1 to 18.4.4.3.4 (Table 18.4.4.2.1) for the 9th Edition and NFPA 1-2021 18.4.5.3.1 to 18.4.5.3.4 (Table 18.4.5.2.1) for the 8th, and the hydrant credit Table 18.5.4.3 in both. The NFPA 24 edition follows the FFPC edition (8th = NFPA 24-2019, 9th = NFPA 24-2022, per NFPA 1 Chapter 2); 13.1, 7.1.1.1, 10.1.2 and 11.1 carry the same numbers in both. The edition note now says the 9th Edition applies by building permit issue date (F.S. 633.208(4)).
