@@ -166,20 +166,12 @@
   };
 
 
-  /** NFPA 101 occupancy classifications (simplified travel limits by chapter practice). */
-  var NFPA_OCC_GROUPS = [
-    { id: "assembly", label: "Assembly", travel: { yes: 250, no: 200 }, common: { yes: 75, no: 20 }, deadEnd: { yes: 20, no: 20 } },
-    { id: "educational", label: "Educational", travel: { yes: 250, no: 150 }, common: { yes: 75, no: 75 }, deadEnd: { yes: 50, no: 20 } },
-    { id: "day_care", label: "Day-Care", travel: { yes: 250, no: 150 }, common: { yes: 75, no: 75 }, deadEnd: { yes: 20, no: 20 } },
-    { id: "health_care", label: "Health Care", travel: { yes: 200, no: 150 }, common: { yes: 100, no: 75 }, deadEnd: { yes: 30, no: 20 } },
-    { id: "ambulatory", label: "Ambulatory Health Care", travel: { yes: 200, no: 150 }, common: { yes: 100, no: 75 }, deadEnd: { yes: 30, no: 20 } },
-    { id: "detention", label: "Detention & Correctional", travel: { yes: 200, no: 150 }, common: { yes: 50, no: 50 }, deadEnd: { yes: 20, no: 20 } },
-    { id: "residential", label: "Residential", travel: { yes: 250, no: 200 }, common: { yes: 125, no: 75 }, deadEnd: { yes: 50, no: 20 } },
-    { id: "mercantile", label: "Mercantile", travel: { yes: 250, no: 200 }, common: { yes: 100, no: 75 }, deadEnd: { yes: 50, no: 20 } },
-    { id: "business", label: "Business", travel: { yes: 300, no: 200 }, common: { yes: 100, no: 75 }, deadEnd: { yes: 50, no: 20 } },
-    { id: "industrial", label: "Industrial", travel: { yes: 400, no: 300 }, common: { yes: 100, no: 50 }, deadEnd: { yes: 50, no: 20 } },
-    { id: "storage", label: "Storage", travel: { yes: 400, no: 300 }, common: { yes: 100, no: 50 }, deadEnd: { yes: 50, no: 20 } },
-  ];
+  /** NFPA 101 occupancy limits and 7.7.2 discharge share live in nfpa-limits.js (window.NfpaLimits). */
+  var NFPA_OCC_GROUPS = window.NfpaLimits.GROUPS;
+  var nfpaGroupLimits = window.NfpaLimits.limits;
+  var nfpaChapterCite = window.NfpaLimits.chapterCite;
+
+
 
   var CODE_PATHS = {
     ibc: {
@@ -205,7 +197,7 @@
       title: "NFPA 101 Life Safety Code",
       loadTable: "NFPA 101 Table 7.3.1.2 (same in 2021 and 2024)",
       capacityRef: "NFPA 101 §7.3.3",
-      travelRef: "NFPA 101 occupancy chapters (simplified travel limits)",
+      travelRef: "NFPA 101 occupancy chapters x.2.5 and x.2.6 (Table A.7.6 values, same in 2021 and 2024)",
       loadUses: NFPA_LOAD_USES,
       occGroups: NFPA_OCC_GROUPS,
       defaultOcc: "business",
@@ -298,6 +290,11 @@
       ufc: false,
       nfpaCapCat: "auto",
       singleTenant30: false,
+      commonSmall50: false,
+      dischStairs: "",
+      dischInside: "",
+      dischVestibule: false,
+      dischSprk: false,
       nfpaBuilding: "new",
       projectName: "",
       buildingArea: "",
@@ -705,15 +702,33 @@
     var margin = cap - load;
     var group = occGroup(state.occupancyGroup);
     var spKey = state.sprinklered === "yes" ? "yes" : "no";
-    var travelLim = group.travel[spKey];
+    var isNfpa = !!(p && p.id === "nfpa101");
+    var lims = isNfpa && group.ch ? nfpaGroupLimits(group, existingBuilding()) : group;
+    var travelLim = lims.travel[spKey];
     var incApplied = !!(group.inc10172 && state.inc10172 && spKey === "yes");
     if (incApplied) travelLim = 400;
     var allow = {
       travel: travelLim,
-      common: group.common[spKey],
-      deadEnd: group.deadEnd[spKey],
+      common: lims.common[spKey],
+      deadEnd: lims.deadEnd[spKey],
       deadEndSource: "",
     };
+    if (isNfpa && group.ch && group.id !== "business") {
+      allow.travelSource = nfpaChapterCite(group, existingBuilding());
+      if (group.small50) {
+        if (state.commonSmall50) {
+          allow.common = 75;
+          allow.commonSource = "NFPA 101 " + (existingBuilding() ? "13" : "12") + ".2.5.2 (2021 and 2024): 75 ft where the common path serves not more than 50 occupants";
+        } else {
+          allow.commonSource = "NFPA 101 " + (existingBuilding() ? "13" : "12") + ".2.5.2 (2021 and 2024): 20 ft where the common path serves more than 50 occupants (75 ft only for 50 or fewer)";
+        }
+      }
+      if (group.residential) allow.commonSource = "Corridor common path, from the unit or suite door to an exit; travel within a dwelling unit is not counted (30.2.5.2.3). Table A.7.6 note g.";
+      if (group.detention) allow.deadEndSource = existingBuilding() ? "Existing detention (Chapter 23): no dead-end limit in Table A.7.6" : "New detention: 20 ft is the Use Condition V limit; Use Conditions II, III and IV allow 50 ft (Table A.7.6)";
+      if (group.id === "health_care" && !existingBuilding()) allow.deadEndSource = "New health care must be sprinklered throughout (Chapter 18); dead end 30 ft";
+      if (group.id === "industrial") allow.travelSource += ". In a one-story building, 400 ft is permitted only with a performance-based analysis (Table 40.2.6.1 note)";
+      if (group.parking) allow.travelSource += ". See 42.8.2.6.2 for open parking structures";
+    }
     if (p && p.id === "ibc" && window.EgressRules && window.EgressRules.deadEndIbc) {
       var de = window.EgressRules.deadEndIbc({
         group: group.id, tableValue: allow.deadEnd,
@@ -742,13 +757,17 @@
       !Number.isFinite(travel) || travel <= 0 ? null : allow.travel == null ? false : travel <= allow.travel;
     var commonOk =
       !Number.isFinite(common) || common <= 0 ? null : allow.common == null ? false : common <= allow.common;
-    var deadOk = !Number.isFinite(dead) || dead <= 0 ? null : dead <= allow.deadEnd;
+    var deadOk = !Number.isFinite(dead) || dead <= 0 ? null : allow.deadEnd == null ? false : dead <= allow.deadEnd;
 
     var capStatus = "incomplete";
     if (load > 0 && cap > 0) capStatus = margin >= 0 ? "pass" : "fail";
     else if (load > 0 || cap > 0) capStatus = "partial";
 
     var exits = exitModel(p, load, factors);
+    var discharge = p && p.id === "nfpa101" && window.NfpaLimits
+      ? window.NfpaLimits.dischargeCheck({ edition: nfpaEdition(), vestibules: state.dischVestibule, dischargeSprinklered: state.dischSprk,
+          detention: group.id === "detention", requiredStairs: state.dischStairs, insideStairs: state.dischInside })
+      : null;
 
     return {
       path: p,
@@ -757,6 +776,7 @@
       cap: cap,
       margin: margin,
       group: group,
+      discharge: discharge,
       allow: allow,
       incApplied: incApplied,
       travel: travel,
@@ -895,6 +915,13 @@
       "<p class=\"hint\">Source: " + escapeHtml(ed.file) + " (Toolshed code library). Only the Florida wording is shown; check the NFPA 101 base text and the full amendment file for the edition adopted on the project.</p>";
   }
 
+  function dischargeHtml(d) {
+    if (!d) return "";
+    if (d.ok === null) return "Up to " + Math.round(d.share * 100) + "% of the required exit stairs may discharge through the level of discharge. " + escapeHtml(d.cite) + ". Enter the stair counts to check.";
+    return "<strong>" + (d.ok ? "PASS" : "FAIL") + "</strong>: " + d.inside + " of " + d.required + " required exit stairs discharge through the level of discharge; " +
+      d.allowed + " allowed (" + Math.round(d.share * 100) + "%). " + escapeHtml(d.cite) + ".";
+  }
+
   function render() {
     if (!state.codePath) {
       showPathPick(true);
@@ -928,11 +955,13 @@
     if ($("ufcField")) $("ufcField").hidden = !isN;
     if ($("capCatField")) $("capCatField").hidden = !isN;
     if ($("tenantField")) $("tenantField").hidden = !(isN && state.occupancyGroup === "business");
-    if ($("buildingField")) $("buildingField").hidden = !(isN && state.occupancyGroup === "business");
+    if ($("buildingField")) $("buildingField").hidden = !isN;
+    if ($("dischargeField")) $("dischargeField").hidden = !isN;
+    if ($("small50Field")) $("small50Field").hidden = !(isN && state.occupancyGroup === "assembly");
     if ($("editionSub") && isN) {
       var sugg = window.FloridaEdits ? window.FloridaEdits.suggestEdition(new Date()) : "2021";
-      $("editionSub").textContent = (state.nfpaEdition ? "Chosen by you." : "Suggested from today's date (" + sugg + "). Change it to match the permit.") +
-        " The NFPA 101 load factors and travel limits below are the app's simplified set, not yet checked against the " + nfpaEdition() + " text.";
+      $("editionSub").textContent = (state.nfpaEdition ? "Chosen by you." : "Suggested from today's date (" + sugg + "). Change it to match the building permit.") +
+        " The FFPC applies the new edition to buildings whose building permit is issued on or after its effective date (F.S. 633.208(4)); many fire departments use the permit application date to match the Florida Building Code.";
     }
     var fl = floridaModel(m);
     var ufcWarn = "";
@@ -989,6 +1018,10 @@
         "Total egress capacity = " + m.cap + " persons · " + m.factors.label;
     }
 
+    if ($("dischargeResult")) {
+      $("dischargeResult").innerHTML = m.discharge ? dischargeHtml(m.discharge) : "—";
+      $("dischargeResult").className = "callout " + (m.discharge && m.discharge.ok === false ? "warn" : "info");
+    }
     if ($("allowBox")) {
       $("allowBox").innerHTML =
         (m.allow.travel == null
@@ -998,14 +1031,16 @@
         (m.allow.common == null
           ? " · Common path: <strong>Not permitted without sprinklers</strong>"
           : " · Common path ≤ <strong>" + lim(m.allow.common) + "</strong>") +
-        " · Dead-end ≤ <strong>" +
-        m.allow.deadEnd +
-        " ft</strong><br><span class='sub' style='margin:0'>" +
+        (m.allow.deadEnd == null
+          ? " · Dead-end: <strong>Not permitted without sprinklers</strong>"
+          : " · Dead-end ≤ <strong>" + lim(m.allow.deadEnd) + "</strong>") +
+        "<br><span class='sub' style='margin:0'>" +
         escapeHtml(m.group.label) +
         (state.sprinklered === "yes" ? " · sprinklered" : " · nonsprinklered") +
         " · " +
         (p ? escapeHtml(p.travelRef) : "") +
         "</span>" +
+        (m.allow.travelSource ? "<br><span class='sub' id='travelSource' style='margin:0'>Basis: " + escapeHtml(m.allow.travelSource) + "</span>" : "") +
         (m.allow.commonSource ? "<br><span class='sub' id='commonSource' style='margin:0'>Common path: " + escapeHtml(m.allow.commonSource) + "</span>" : "") +
         (m.allow.deadEndSource
           ? "<br><span class='sub' id='deadEndSource' style='margin:0'>Dead end: " + escapeHtml(m.allow.deadEndSource) + "</span>"
@@ -1036,15 +1071,15 @@
             : "Common path EXCEEDS limit (" + m.common + " > " + m.allow.common + " ft)"
         );
       if (m.deadOk === true)
-        bits.push("Dead-end OK (" + m.dead + " ≤ " + m.allow.deadEnd + " ft)");
+        bits.push("Dead-end OK (" + m.dead + " ≤ " + lim(m.allow.deadEnd) + ")");
       if (m.deadOk === false)
         bits.push(
-          "Dead-end EXCEEDS limit (" + m.dead + " > " + m.allow.deadEnd + " ft)"
+          (m.allow.deadEnd == null ? "Dead-end: not permitted without sprinklers" : "Dead-end EXCEEDS limit (" + m.dead + " > " + m.allow.deadEnd + " ft)")
         );
       if (!bits.length) {
         tr.className = "callout info";
         tr.textContent =
-          "Optional: enter measured/design distances to compare against simplified limits for this code path.";
+          "Optional: enter measured/design distances to compare against the limits for this code path.";
       } else {
         var anyFail =
           m.travelOk === false || m.commonOk === false || m.deadOk === false;
@@ -1182,6 +1217,11 @@
     if ($("ufcOn")) state.ufc = !!$("ufcOn").checked;
     if ($("nfpaCapCat") && $("nfpaCapCat").value) state.nfpaCapCat = $("nfpaCapCat").value;
     if ($("singleTenant30")) state.singleTenant30 = !!$("singleTenant30").checked;
+    if ($("commonSmall50")) state.commonSmall50 = !!$("commonSmall50").checked;
+    if ($("dischStairs")) state.dischStairs = $("dischStairs").value;
+    if ($("dischInside")) state.dischInside = $("dischInside").value;
+    if ($("dischVestibule")) state.dischVestibule = !!$("dischVestibule").checked;
+    if ($("dischSprk")) state.dischSprk = !!$("dischSprk").checked;
     if ($("nfpaBuilding") && $("nfpaBuilding").value) state.nfpaBuilding = $("nfpaBuilding").value;
   }
 
@@ -1200,6 +1240,11 @@
     if ($("ufcOn")) $("ufcOn").checked = !!state.ufc;
     if ($("nfpaCapCat")) $("nfpaCapCat").value = state.nfpaCapCat || "auto";
     if ($("singleTenant30")) $("singleTenant30").checked = !!state.singleTenant30;
+    if ($("commonSmall50")) $("commonSmall50").checked = !!state.commonSmall50;
+    if ($("dischStairs")) $("dischStairs").value = state.dischStairs || "";
+    if ($("dischInside")) $("dischInside").value = state.dischInside || "";
+    if ($("dischVestibule")) $("dischVestibule").checked = !!state.dischVestibule;
+    if ($("dischSprk")) $("dischSprk").checked = !!state.dischSprk;
     if ($("nfpaBuilding")) $("nfpaBuilding").value = state.nfpaBuilding === "existing" ? "existing" : "new";
     if ($("i2Condition")) $("i2Condition").value = state.i2Condition || "";
     if ($("i2NonPatient")) $("i2NonPatient").checked = !!state.i2NonPatient;
@@ -1305,15 +1350,16 @@
       egRows +
       "</tbody></table>" +
       (m.exits && m.exits.applies ? "<h2>Number of exits &amp; distribution</h2><p>" + exitCheckHtml(m) + "</p>" : "") +
-      "<h2>" + (p && p.id === "nfpa101" ? "Travel limits (NFPA 101 simplified screening, not checked against the edition text)" : "Travel limits (IBC 2024 screening)") + "</h2>" +
+      (m.discharge && m.discharge.ok !== null ? "<h2>Exit discharge (NFPA 101 7.7.2)</h2><p>" + dischargeHtml(m.discharge) + "</p>" : "") +
+      "<h2>" + (p && p.id === "nfpa101" ? "Travel limits (NFPA 101-" + nfpaEdition() + ", " + (existingBuilding() ? "existing" : "new") + " building)" : "Travel limits (IBC 2024 screening)") + "</h2>" +
       "<p>Allowable — Travel " +
       (m.allow.travel == null ? "not permitted without sprinklers" : m.allow.travel + " ft") +
       (m.incApplied ? " (IBC 1017.2.2)" : "") +
       " · Common path " +
       (m.allow.common == null ? "not permitted without sprinklers" : lim(m.allow.common)) +
       " · Dead-end " +
-      m.allow.deadEnd +
-      " ft" +
+      (m.allow.deadEnd == null ? "not permitted without sprinklers" : lim(m.allow.deadEnd)) +
+      (m.allow.travelSource ? "<br>Basis: " + escapeHtml(m.allow.travelSource) : "") +
       (m.allow.commonSource ? "<br>Common path basis: " + escapeHtml(m.allow.commonSource) : "") + (m.allow.deadEndSource ? "<br>Dead-end basis: " + escapeHtml(m.allow.deadEndSource) : "") +
       "<br>Entered — Travel " +
       (Number.isFinite(m.travel) ? m.travel + " ft" : "—") +
@@ -1420,7 +1466,7 @@
       });
     $("btnChangePath") && $("btnChangePath").addEventListener("click", changePath);
 
-    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual", "nfpaEdition", "floridaOn", "ufcOn", "nfpaCapCat", "singleTenant30", "nfpaBuilding"].forEach(
+    ["projectName", "buildingArea", "sprinklered", "voiceAlarm", "occupancyGroup", "inc10172", "i2Condition", "i2NonPatient", "i3Condition", "travelActual", "commonPathActual", "deadEndActual", "nfpaEdition", "floridaOn", "ufcOn", "nfpaCapCat", "singleTenant30", "nfpaBuilding", "commonSmall50", "dischStairs", "dischInside", "dischVestibule", "dischSprk"].forEach(
       function (id) {
         var el = $(id);
         if (!el) return;

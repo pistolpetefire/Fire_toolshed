@@ -16,7 +16,7 @@
       <div>
         <p class="eyebrow">Fire Toolshed · Life safety</p>
         <h1>Occupant Load &amp; Egress Capacity</h1>
-        <p class="version" id="appVersion">Version 1.15.0</p>
+        <p class="version" id="appVersion">Version 1.16.0</p>
         <p class="lead" id="headerLead">
           Choose a code path, then calculate <strong>occupant load</strong>, <strong>egress capacity</strong>, and travel-distance checks.
         </p>
@@ -121,12 +121,16 @@
               <span class="sub">NFPA 101 has no sprinkler reduction for All others: stairs 0.3, level components and ramps 0.2.</span>
             </div>
             <div class="field" id="buildingField" hidden>
-              <label for="nfpaBuilding">New or existing building (business use)</label>
+              <label for="nfpaBuilding">New or existing building</label>
               <select id="nfpaBuilding">
-                <option value="new">New building (Chapter 38)</option>
-                <option value="existing">Existing building (Chapter 39, 2021 and 2024)</option>
+                <option value="new">New building</option>
+                <option value="existing">Existing building (2021 and 2024)</option>
               </select>
-              <span class="sub">Existing business changes the dead end (50 ft), the common path for a single tenant space of 30 or fewer (no limit), the exit count (2 per story) and the emergency lighting triggers.</span>
+              <span class="sub">Picks the new or existing occupancy chapter limits (Table A.7.6). For business use it also changes the single tenant common path, the exit count (2 per story) and the emergency lighting triggers.</span>
+            </div>
+            <div class="field" id="small50Field" hidden>
+              <label for="commonSmall50"><input id="commonSmall50" type="checkbox" /> The common path serves 50 or fewer occupants (NFPA 101 12.2.5.2 / 13.2.5.2)</label>
+              <span class="sub">Assembly common path is 20 ft when it serves more than 50 occupants and 75 ft when it serves 50 or fewer, sprinklered or not.</span>
             </div>
             <div class="field" id="tenantField" hidden>
               <label for="singleTenant30"><input id="singleTenant30" type="checkbox" /> Single tenant space with 30 persons or fewer (NFPA 101 38.2.5.2.2 new, 39.2.5.2.2 existing)</label>
@@ -240,6 +244,22 @@
           <p class="hint" id="egressTotalHint"></p>
           <h3 class="subhead">Number of exits &amp; distribution</h3>
           <div id="exitCheck" class="callout info">—</div>
+          <div id="dischargeField" hidden>
+            <h3 class="subhead">Exit discharge through the building (NFPA 101 7.7.2)</h3>
+            <div class="field-grid two">
+              <div class="field">
+                <label for="dischStairs">Required exit stairs serving a floor</label>
+                <input id="dischStairs" type="number" min="0" step="1" placeholder="count" />
+              </div>
+              <div class="field">
+                <label for="dischInside">Of those, stairs discharging through the level of discharge</label>
+                <input id="dischInside" type="number" min="0" step="1" placeholder="count" />
+              </div>
+            </div>
+            <label for="dischVestibule"><input id="dischVestibule" type="checkbox" /> Those stairs discharge through vestibules or foyers meeting 7.7.2(3)(b)</label><br />
+            <label for="dischSprk"><input id="dischSprk" type="checkbox" /> The level of discharge is sprinklered throughout (Section 9.7)</label>
+            <div id="dischargeResult" class="callout info" style="margin-top:0.5rem">—</div>
+          </div>
           <p class="hint">IBC 2024 Table 1006.3.3 (per story) and 1005.5. Each listed door, stair or ramp (× qty) counts as one exit; corridors and zero-width rows are not counted. Single exits (1006.3.4) are not evaluated.</p>
         </section>
 
@@ -310,7 +330,8 @@
   <script src="../shared/report-logo.js"></script>
   <script type="module" src="../shared/atrium-egress-bridge.mjs"></script>
   <script src="./assets/egress-rules.js?v=1.7.0"></script>
-  <script src="./assets/florida-edits.js?v=1.12.0"></script>
-  <script src="./assets/app.js?v=1.12.0"></script>
+  <script src="./assets/florida-edits.js?v=1.16.0"></script>
+  <script src="./assets/nfpa-limits.js?v=1.16.0"></script>
+  <script src="./assets/app.js?v=1.16.0"></script>
 <aside class="noprint" style="padding:12px 20px;text-align:center;font:14px system-ui"><a href="../peer-review/" target="_blank" rel="noopener">Use this result in a Peer Review Case ↗</a></aside></body>
 </html>

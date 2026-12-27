@@ -307,6 +307,131 @@ window.FT_VERIFY_CASES = {
    ]
   },
   {
+   "id": "nfpa-mercantile-existing",
+   "title": "NFPA 101 mercantile, existing building, sprinklered",
+   "source": "NFPA 101 Table A.7.6, Chapter 37",
+   "steps": [
+    {
+     "click": "#pickNfpa",
+     "wait": 400
+    },
+    {
+     "set": "#sprinklered",
+     "value": "yes"
+    },
+    {
+     "set": "#occupancyGroup",
+     "value": "mercantile",
+     "wait": 200
+    },
+    {
+     "set": "#nfpaBuilding",
+     "value": "existing"
+    }
+   ],
+   "reads": [
+    {
+     "sel": "#allowBox",
+     "label": "Travel (existing mercantile, sprinklered)",
+     "unit": "ft",
+     "ref": 250
+    },
+    {
+     "sel": "#allowBox",
+     "index": 1,
+     "label": "Common path",
+     "unit": "ft",
+     "ref": 100
+    },
+    {
+     "sel": "#allowBox",
+     "index": 2,
+     "label": "Dead end",
+     "unit": "ft",
+     "ref": 50
+    }
+   ]
+  },
+  {
+   "id": "nfpa-residential-new-nonspr",
+   "title": "NFPA 101 hotel, dormitory or apartment, new building, not sprinklered",
+   "source": "NFPA 101 Table A.7.6, Chapters 28 and 30",
+   "steps": [
+    {
+     "click": "#pickNfpa",
+     "wait": 400
+    },
+    {
+     "set": "#sprinklered",
+     "value": "no"
+    },
+    {
+     "set": "#occupancyGroup",
+     "value": "residential",
+     "wait": 200
+    },
+    {
+     "set": "#nfpaBuilding",
+     "value": "new"
+    }
+   ],
+   "reads": [
+    {
+     "sel": "#allowBox",
+     "label": "Travel (new residential, not sprinklered)",
+     "unit": "ft",
+     "ref": 175
+    },
+    {
+     "sel": "#allowBox",
+     "index": 1,
+     "label": "Corridor common path",
+     "unit": "ft",
+     "ref": 35
+    },
+    {
+     "sel": "#allowBox",
+     "index": 2,
+     "label": "Dead end",
+     "unit": "ft",
+     "ref": 35
+    }
+   ]
+  },
+  {
+   "id": "nfpa-assembly-small",
+   "title": "NFPA 101 assembly, common path serving 50 or fewer",
+   "source": "NFPA 101 12.2.5.2",
+   "steps": [
+    {
+     "click": "#pickNfpa",
+     "wait": 400
+    },
+    {
+     "set": "#occupancyGroup",
+     "value": "assembly",
+     "wait": 200
+    },
+    {
+     "set": "#nfpaBuilding",
+     "value": "new"
+    },
+    {
+     "set": "#commonSmall50",
+     "value": true
+    }
+   ],
+   "reads": [
+    {
+     "sel": "#allowBox",
+     "index": 1,
+     "label": "Common path (50 or fewer)",
+     "unit": "ft",
+     "ref": 75
+    }
+   ]
+  },
+  {
    "id": "ibc-travel-s1",
    "title": "IBC travel limit, S-1, sprinklered",
    "source": "IBC Table 1017.2",

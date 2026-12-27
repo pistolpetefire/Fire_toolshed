@@ -39,12 +39,12 @@ test('egress: 1005.5 loss of one exit keeps >= 50% of required capacity', () => 
   console.log(`  1521 OL, 4x390: ${four.remaining} remain (${four.pct.toFixed(1)}%) PASS; 600 OL, 500+180: ${two.remaining} remain (${two.pct.toFixed(1)}%) FAIL; 500 OL, 250+250: 50.0% PASS`)
 })
 
-test('egress: in-app Verification tab passes (64 checks incl. 1020.5 dead-end exceptions) and the page shows the exit check', async () => {
+test('egress: in-app Verification tab passes (71 checks incl. 1020.5 dead-end exceptions and NFPA 101 Table A.7.6) and the page shows the exit check', async () => {
   const s = await serve()
   try {
     const st = text(verifyStatus(await dumpDom(`${s.base}/occupant-egress/?ftverifyrun=1`, 60000))).trim()
     console.log('  ' + st)
-    assert.match(st, /^64 of 64 checks pass/)
+    assert.match(st, /^71 of 71 checks pass/)
     const page = await dumpDom(`${s.base}/occupant-egress/`, 8000)
     assert.match(page, /id="exitCheck"/)
     assert.match(page, /Version 1\.15\.0/)
