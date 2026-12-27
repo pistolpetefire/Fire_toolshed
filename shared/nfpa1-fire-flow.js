@@ -1,16 +1,17 @@
 /**
- * NFPA 1 required fire flow (sprinkler reduction, floors, cap, duration, greater-of).
+ * NFPA 1 required fire flow (sprinkler reduction, floors, cap, duration, greater-of),
+ * one- and two-family dwellings, and the unsprinklered open parking structure reduction.
  * Browser: window.Nfpa1FireFlow. Node: module.exports.
  *
- * Area bands are the toolshed copy already in hydrant-loop-sizer/assets/hls-engine.js
- * (that file: IFC 2024 Table B105.1(2), Arizona UpCodes, flag S; it also states
- * NFPA 1 Table 18.4.5.2.1 carries the same numbers, flag S/U). This file does not
- * re-type the table from NFPA LiNK and does not invent bands.
- *
- * Citations stay at section level. Owner basis for the sprinkler rules is NFPA 1-2021
- * (LiNK): the reduction, the 1,000 gpm minimum, the 600 gpm quick-response minimum,
- * the 2,000 gpm / 2 hour cap, and the greater-of supply rule. The 2024 edition
- * renumbers those rules to §18.4.4; subsection numbers under 18.4.4 are not stated here.
+ * Read on NFPA LiNK 12/27/2026, both editions (same rules, renumbered 18.4.5 -> 18.4.4 in 2024):
+ *  - FF_ROWS match NFPA 1-2024 Table 18.4.4.2.1 and NFPA 1-2021 Table 18.4.5.2.1 row by row (26 rows; scripted compare).
+ *  - One- and two-family up to 5,000 sq ft: 1,000 gpm for 1 h (x.1.1), 75% sprinkler reduction (x.1.2),
+ *    separation reduction 25% / 40% per Table x.1.4, not below 500 gpm (x.1.5).
+ *  - One- and two-family over 5,000 sq ft: table flow (x.2.1), sprinklered 75% and 1 h (x.2.2), separation (x.2.3),
+ *    sprinklered cap 2,000 gpm for 1 h (x.2.4), not below 500 gpm for 1 h (x.2.5).
+ *  - Other buildings: table (x.3.1), 75% with 1,000 gpm minimum (x.3.2), 600 gpm with quick-response (x.3.3),
+ *    2,000 gpm for 2 h cap (x.3.4), unsprinklered open parking structure 75% when Type I or II with a Class I standpipe,
+ *    not below 1,000 gpm (x.3.5); greater of fire flow and sprinkler demand (18.4.4.4 / 18.4.5.4).
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -47,7 +48,15 @@
     aircraft: { gpm: 1000, hours: 2, note: "Aircraft parking/refueling: 1,000 gpm / 2 hr." },
   };
 
-  var TABLE_NOTE = "Area bands are the toolshed copy used by the Hydrant Loop Sizer (IFC 2024 Table B105.1(2) in that file; that file states NFPA 1 Table 18.4.5.2.1 carries the same numbers). Not re-read from NFPA LiNK here. A typed table flow and duration replaces the lookup. AHJ may modify.";
+  var TABLE_NOTE = "Area bands match NFPA 1-2024 Table 18.4.4.2.1 and NFPA 1-2021 Table 18.4.5.2.1 (checked row by row on NFPA LiNK). A typed table flow and duration replaces the lookup. AHJ may modify.";
+
+  // Section numbers by edition (2021 = 18.4.5.x, 2024 = 18.4.4.x).
+  function secs(edition) {
+    var p = edition === "2024" ? "18.4.4" : "18.4.5";
+    return { base: p, table: "Table " + p + ".2.1", f1: p + ".1", f1min: p + ".1.1", f1red: p + ".1.2", f1sep: p + ".1.4", sepTable: "Table " + p + ".1.4", f1floor: p + ".1.5",
+      f2: p + ".2", f2tbl: p + ".2.1", f2red: p + ".2.2", f2sep: p + ".2.3", f2cap: p + ".2.4", f2floor: p + ".2.5",
+      other: p + ".3.1", red: p + ".3.2", qr: p + ".3.3", cap: p + ".3.4", park: p + ".3.5", greater: (edition === "2024" ? "18.4.4.4" : "18.4.5.4") };
+  }
 
   function normalizeBasis(basis) {
     var s = String(basis || "nfpa1").toLowerCase();
@@ -109,10 +118,9 @@
   }
 
   function sectionCite(edition, topic) {
-    if (edition === "2024") {
-      return "NFPA 1-2024 §18.4.4 (" + topic + "; 2024 renumbering of the 2021 rules). AHJ may modify.";
-    }
-    return "NFPA 1-2021 §18.4.5.3 and §18.4.5.4 (" + topic + "). AHJ may modify.";
+    var n = secs(edition);
+    return "NFPA 1-" + edition + " §" + n.red + " (75% reduction, 1,000 gpm minimum), §" + n.qr + " (600 gpm with quick-response sprinklers throughout), §" + n.cap +
+      " (2,000 gpm for 2 hours) and §" + n.greater + " (greater of fire flow and sprinkler demand)" + (topic ? "; " + topic : "") + ". AHJ may modify.";
   }
 
   /**
@@ -146,6 +154,66 @@
       volumeGoverns: volumeGoverns,
       added: false,
     };
+  }
+
+  /**
+   * NFPA 1 one- and two-family dwellings (§18.4.4.1 / 18.4.4.2 in 2024, §18.4.5.1 / 18.4.5.2 in 2021).
+   * input.separationReduction: 0, 25 or 40 (percent, from Table x.1.4). Reductions are applied one after the other
+   * (each on the flow left by the one before), which is never less than adding the percentages.
+   */
+  function oneTwoFamily(input, edition, notes) {
+    var n = secs(edition);
+    var area = Number(input.area);
+    var kind = sprinklerKind(input);
+    var spr = kind !== "none";
+    var sep = Number(input.separationReduction);
+    if (!(sep === 25 || sep === 40)) sep = 0;
+    var tableGpm, tableHours, groupKey = normalizeGroup(input.group), big = area > 5000, cites = [];
+    if (!(area > 0)) return fail("Enter the fire flow area of the dwelling.");
+    if (!big) {
+      tableGpm = 1000; tableHours = 1;
+      cites.push("§" + n.f1min + " (1,000 gpm for 1 hour up to 5,000 sq ft)");
+      notes.push("One- and two-family dwelling, fire flow area 5,000 sq ft or less: 1,000 gpm for 1 hour (§" + n.f1min + ").");
+    } else {
+      var tg = Number(input.tableGpm), th = Number(input.tableHours);
+      if (tg > 0) { tableGpm = tg; tableHours = th > 0 ? th : null; notes.push("Table flow " + tg + " gpm is user-entered, not a lookup."); }
+      else {
+        var looked = tableFlow(groupKey, area);
+        if (!looked) return fail("Enter the construction type, or a table flow and duration.");
+        tableGpm = looked.gpm; tableHours = looked.hours; groupKey = looked.group;
+        notes.push("Table flow " + tableGpm.toLocaleString() + " gpm for " + tableHours + " h (" + n.table + ").");
+      }
+      cites.push("§" + n.f2tbl + " (" + n.table + ")");
+    }
+    var gpm = tableGpm, hours = tableHours, reducedGpm = null, capBinds = false;
+    if (spr) {
+      gpm = 0.25 * gpm;
+      reducedGpm = gpm;
+      if (big) { hours = 1; cites.push("§" + n.f2red + " (75% reduction, 1 hour)"); }
+      else cites.push("§" + n.f1red + " (75% reduction)");
+      notes.push("Approved automatic sprinkler system: 75% reduction" + (big ? " and duration 1 hour." : "."));
+    }
+    if (sep) {
+      gpm = gpm * (1 - sep / 100);
+      cites.push("§" + (big ? n.f2sep : n.f1sep) + " and " + n.sepTable + " (" + sep + "% for building separation)");
+      notes.push("Building separation reduction " + sep + "% (" + n.sepTable + ": 25% for more than 30 to 50 ft between buildings on a lot or more than 15 to 25 ft to a lot line or easement; 40% beyond 50 ft or 25 ft).");
+      if (spr) notes.push("The sprinkler and separation reductions are applied one after the other.");
+    }
+    if (big && spr && gpm > 2000) { gpm = 2000; hours = 1; capBinds = true; cites.push("§" + n.f2cap + " (2,000 gpm for 1 hour when sprinklered)"); notes.push("Sprinklered maximum 2,000 gpm for 1 hour."); }
+    var floorGpm = (spr || sep) ? 500 : null;
+    if (floorGpm && gpm < 500) { gpm = 500; notes.push("The reductions cannot take the flow below 500 gpm" + (big ? " for 1 hour" : "") + " (§" + (big ? n.f2floor : n.f1floor) + ")."); }
+    if (floorGpm) cites.push("§" + (big ? n.f2floor : n.f1floor) + " (not less than 500 gpm)");
+    if (big && floorGpm && gpm === 500) hours = 1;
+    if (!(hours > 0)) return fail("Enter the table duration (hours) with a user-entered table flow.");
+    if (input.quickResponse) notes.push("The 600 gpm quick-response minimum is for other buildings, not one- and two-family dwellings.");
+    gpm = Math.round(gpm);
+    notes.push("AHJ may modify.");
+    var gallons = Math.round(gpm * hours * 60);
+    var supply = greaterOfSupply(gpm, Math.round(hours * 60), input.sprinklerDemandGpm, input.sprinklerDemandMin);
+    return { ok: true, basis: "nfpa1", edition: edition, group: groupKey, groupLabel: groupLabel(groupKey), area: area, rule: "nfpa1-one-two-family",
+      gpm: gpm, hours: hours, residualPsi: 20, gallons: gallons, tableGpm: tableGpm, tableHours: tableHours, tableSource: big && !(Number(input.tableGpm) > 0) ? "lookup" : (big ? "user-entry" : "fixed"),
+      sprinklered: spr, quickResponse: false, reducedGpm: reducedGpm, floorGpm: floorGpm, capBinds: capBinds, durationCapped: false, ahjMayModify: true,
+      method: "NFPA 1 one- and two-family dwelling fire flow", cite: "NFPA 1-" + edition + " " + cites.join(", ") + ". AHJ may modify.", notes: notes, supply: supply };
   }
 
   function fail(message) {
@@ -195,6 +263,8 @@
     }
 
     var kind = sprinklerKind(input);
+    var dwelling = basis === "nfpa1" && String(input.dwelling || "") === "oneTwoFamily";
+    if (dwelling) return oneTwoFamily(input, edition, notes);
     var qr = isQuick(input) && kind !== "none" && kind !== "13d";
     var tableGpm = Number(input.tableGpm);
     var tableHours = Number(input.tableHours);
@@ -244,7 +314,7 @@
       method = basis === "ufc"
         ? "UFC 3-600-01 using the NFPA 1 sprinkler reduction"
         : "NFPA 1 sprinklered fire flow";
-      cite = sectionCite(edition, "75% reduction, 1,000 gpm minimum, 600 gpm with quick-response sprinklers throughout, 2,000 gpm for 2 hours, greater of fire flow and sprinkler demand");
+      cite = sectionCite(edition, "");
       notes.push("Sprinklered throughout: Q = min(max(25% of table flow, " + floorGpm.toLocaleString() + " gpm), 2,000 gpm).");
       notes.push(qr
         ? "Quick-response sprinklers throughout: minimum 600 gpm."
@@ -281,9 +351,28 @@
       if (!(hours > 0)) return fail("Enter the table duration (hours) with a user-entered table flow.");
       method = basis === "ufc" ? "UFC 3-600-01 unsprinklered fire flow" : basis === "ifc" ? "IBC / IFC Appendix B table fire flow" : "NFPA 1 unsprinklered table fire flow";
       cite = basis === "nfpa1"
-        ? (edition === "2024" ? "NFPA 1-2024 §18.4.4 unsprinklered table fire flow. AHJ may modify." : "NFPA 1-2021 §18.4.5 unsprinklered table fire flow. AHJ may modify.")
+        ? "NFPA 1-" + edition + " §" + secs(edition).other + " (" + secs(edition).table + ", not sprinklered). AHJ may modify."
         : basis === "ufc" ? "UFC 3-600-01 unsprinklered facility fire flow. DFPE may modify." : "IFC Appendix B table fire flow. Confirm the adopted edition.";
       if (basis === "nfpa1") notes.push("Not sprinklered throughout: no 75% reduction. AHJ may modify.");
+    }
+
+    if (basis === "nfpa1" && !nfpaSprinklered && kind === "none" && input.openParking) {
+      var pk = secs(edition).park;
+      if (input.typeIorII === true && input.classIStandpipe === true) {
+        reducedGpm = 0.25 * tableGpm;
+        floorGpm = 1000;
+        gpm = Math.round(Math.max(reducedGpm, 1000));
+        rule = "nfpa1-open-parking";
+        ahj = true;
+        method = "NFPA 1 open parking structure reduction";
+        cite = "NFPA 1-" + edition + " §" + pk + " (open parking structure not sprinklered throughout: 75% reduction where it complies with the building code, is Type I or II and has a Class I standpipe; not less than 1,000 gpm). AHJ may modify.";
+        notes.push("Open parking structure, Type I or II, Class I standpipe (manual dry allowed): 25% of the table flow, not less than 1,000 gpm (§" + pk + "). The structure must also comply with the building code.");
+      } else {
+        notes.push("Open parking structure: the 75% reduction in §" + pk + " needs Type I or II construction and a Class I standpipe; not applied.");
+      }
+    }
+    if (input.openParking && edition === "2024" && basis === "nfpa1") {
+      notes.push("Florida, FFPC 9th Edition: new parking structures must be sprinklered (NFPA 101 42.8.3.5.1) and have a Class I standpipe (42.8.3.5.2), except small residential garages and carports (42.8.3.5.3).");
     }
 
     if (qr && !nfpaSprinklered) {
@@ -298,9 +387,8 @@
       notes.push("Storage volume is the greater of the two volumes (" + Math.round(supply.supplyGal).toLocaleString() + " gal), not the sum (" + Math.round(supply.sumGal).toLocaleString() + " gal).");
       if (basis === "nfpa1" || nfpaSprinklered) {
         ahj = true;
-        if (cite.indexOf("18.4.5.4") < 0 && cite.indexOf("18.4.4") < 0) {
-          cite = sectionCite(edition, "greater of fire flow and sprinkler demand, not the sum");
-        }
+        var gsec = secs(edition).greater;
+        if (cite.indexOf(gsec) < 0) cite = cite.replace(/\. AHJ may modify\.$/, "") + "; NFPA 1-" + edition + " §" + gsec + " (greater of fire flow and sprinkler demand, not the sum). AHJ may modify.";
       }
     }
 
@@ -389,5 +477,6 @@
     requiredFireFlow: requiredFireFlow,
     capturePayload: capturePayload,
     sectionCite: sectionCite,
+    secs: secs,
   };
 });

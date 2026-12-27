@@ -24,18 +24,19 @@ test('NFPA 1: Type II(000), 205,000 ft², sprinklered → 2,000 gpm at 20 psi fo
   assert.equal(out.residualPsi, 20)
   assert.equal(out.gallons, 240000)
   assert.equal(out.ahjMayModify, true)
-  assert.match(out.cite, /NFPA 1-2021 §18\.4\.5\.3/)
+  // NFPA 1-2021 18.4.5.3.2 (75%, 1,000 gpm), 18.4.5.3.3 (600 QR), 18.4.5.3.4 (2,000 gpm / 2 h), 18.4.5.4 (greater-of), read on NFPA LiNK
+  assert.match(out.cite, /NFPA 1-2021 §18\.4\.5\.3\.2/)
+  assert.match(out.cite, /§18\.4\.5\.3\.4 \(2,000 gpm for 2 hours\)/)
   assert.match(out.cite, /§18\.4\.5\.4/)
   assert.match(out.notes.join(' '), /AHJ may modify/)
-  assert.doesNotMatch(out.cite, /18\.4\.5\.3\.\d/)
   const y2024 = FF.requiredFireFlow({
     basis: 'florida', edition: '2024', group: 'IIB', area: 205000, sprinkler: '13',
   })
   assert.equal(y2024.gpm, 2000)
   assert.equal(y2024.hours, 2)
   assert.equal(y2024.gallons, 240000)
-  assert.match(y2024.cite, /NFPA 1-2024 §18\.4\.4/)
-  assert.doesNotMatch(y2024.cite, /18\.4\.4\.\d/)
+  assert.match(y2024.cite, /NFPA 1-2024 §18\.4\.4\.3\.2/)
+  assert.match(y2024.cite, /§18\.4\.4\.4 \(greater of/)
   assert.equal(y2024.supply.supplyGpm, 2000)
   assert.equal(y2024.supply.supplyGal, 240000)
   assert.equal(y2024.supply.added, false)
@@ -155,12 +156,12 @@ test('IFC keeps its own reduction and does not take the NFPA 1 2,000 gpm cap; UF
   console.log('  IFC user-entered 12,000 gpm stays 3,000 gpm; UFC family housing stays 500 gpm / 1.5 h')
 })
 
-test('page: v1.2.0, shared logo list, Help, and the Type II(000) result on screen', { timeout: 180000 }, async () => {
+test('page: v1.3.0, shared logo list, Help, and the Type II(000) result on screen', { timeout: 180000 }, async () => {
   const html = readFileSync(join(ROOT, 'fire-flow/index.html'), 'utf8')
   const js = readFileSync(join(ROOT, 'fire-flow/app.js'), 'utf8')
-  assert.match(js, /APP_VERSION = "1\.2\.1"/)
-  assert.match(html, /app\.js\?v=1\.2\.1/)
-  assert.match(html, /nfpa1-fire-flow\.js\?v=1\.2\.1/)
+  assert.match(js, /APP_VERSION = "1\.3\.0"/)
+  assert.match(html, /app\.js\?v=1\.3\.0/)
+  assert.match(html, /nfpa1-fire-flow\.js\?v=1\.3\.0/)
   assert.doesNotMatch(html, /<option value="aip"/)
   assert.match(readFileSync(join(ROOT, 'fire-flow/README.md'), 'utf8'), /AHJ may modify/)
   const s = await serve()
@@ -169,7 +170,7 @@ test('page: v1.2.0, shared logo list, Help, and the Type II(000) result on scree
       const p = await b.page(`${s.base}/fire-flow/`, 4000)
       const opts = JSON.parse(await p.eval(`JSON.stringify([...document.querySelectorAll('#reportLogoSource option')].map(o => o.value))`))
       assert.deepEqual(opts, ['benham', 'meadhunt', 'aip', 'haskell', 'upload'])
-      assert.match(await p.eval(`document.getElementById('appVersion').textContent`), /1\.2\.1/)
+      assert.match(await p.eval(`document.getElementById('appVersion').textContent`), /1\.3\.0/)
       await p.eval(`document.getElementById('btnHelp').click()`)
       const help = await p.eval(`document.getElementById('helpModal').innerText`)
       assert.match(help, /1,000 gpm/)
@@ -239,4 +240,38 @@ test('capture v1.2.1: the page builds the handoff from capturePayload and the sa
   assert.match(js, /payload\.fireFlowGpm/)
   assert.match(js, /payload\.residualPsi/)
   assert.doesNotMatch(js, /flowGpm: Math\.round\(gpm\)/)
+})
+
+// v1.3.0: NFPA 1 one- and two-family dwellings and the unsprinklered open parking reduction.
+// Expected values from NFPA 1-2024 18.4.4.1, 18.4.4.2, 18.4.4.3.5 and NFPA 1-2021 18.4.5.1, 18.4.5.2, 18.4.5.3.5 (NFPA LiNK, 12/27/2026).
+test('NFPA 1 one- and two-family up to 5,000 sq ft: 1,000 gpm for 1 h; sprinklered 75% off but not below 500 gpm', () => {
+  const base = { basis: 'nfpa1', dwelling: 'oneTwoFamily', area: 3000, group: 'VB' }
+  for (const edition of ['2021', '2024']) {
+    const a = FF.requiredFireFlow({ ...base, edition })
+    assert.equal(a.gpm, 1000); assert.equal(a.hours, 1)
+    const s = FF.requiredFireFlow({ ...base, edition, sprinkler: '13d' })
+    assert.equal(s.gpm, 500) // 25% of 1,000 = 250, floor 500
+    const sep = FF.requiredFireFlow({ ...base, edition, separationReduction: 40 })
+    assert.equal(sep.gpm, 600)
+  }
+  assert.match(FF.requiredFireFlow({ ...base, edition: '2024', sprinkler: '13d' }).cite, /§18\.4\.4\.1\.2.*§18\.4\.4\.1\.5/)
+  assert.match(FF.requiredFireFlow({ ...base, edition: '2021', separationReduction: 25 }).cite, /Table 18\.4\.5\.1\.4/)
+})
+test('NFPA 1 one- and two-family over 5,000 sq ft: table flow; sprinklered 75% and 1 h, cap 2,000 gpm / 1 h, floor 500', () => {
+  const big = FF.requiredFireFlow({ basis: 'nfpa1', edition: '2024', dwelling: 'oneTwoFamily', area: 9000, group: 'VB' })
+  assert.equal(big.gpm, 2500); assert.equal(big.hours, 2) // Table 18.4.4.2.1, V(000), 7,700 < 9,000 <= 9,400 sq ft
+  const s = FF.requiredFireFlow({ basis: 'nfpa1', edition: '2024', dwelling: 'oneTwoFamily', area: 9000, group: 'VB', sprinkler: '13d' })
+  assert.equal(s.gpm, 625); assert.equal(s.hours, 1)
+  const cap = FF.requiredFireFlow({ basis: 'nfpa1', edition: '2021', dwelling: 'oneTwoFamily', area: 9000, sprinkler: '13', tableGpm: 12000, tableHours: 4 })
+  assert.equal(cap.gpm, 2000); assert.equal(cap.hours, 1); assert.equal(cap.capBinds, true)
+})
+test('NFPA 1 unsprinklered open parking structure, Type I or II with a Class I standpipe: 75% off, not below 1,000 gpm', () => {
+  const o = { basis: 'nfpa1', edition: '2024', group: 'I', area: 100000, openParking: true }
+  const full = FF.requiredFireFlow(o)
+  assert.equal(full.gpm, 3500) // Table 18.4.4.2.1, Type I column: 97,700 < 100,000 <= 112,700 sq ft is the 3,500 gpm row
+  const r = FF.requiredFireFlow({ ...o, typeIorII: true, classIStandpipe: true })
+  assert.equal(r.gpm, 1000); assert.match(r.cite, /§18\.4\.4\.3\.5/)
+  const r21 = FF.requiredFireFlow({ ...o, edition: '2021', area: 200000, typeIorII: true, classIStandpipe: true })
+  assert.match(r21.cite, /§18\.4\.5\.3\.5/)
+  assert.equal(FF.requiredFireFlow({ ...o, typeIorII: true, classIStandpipe: false }).gpm, full.gpm)
 })

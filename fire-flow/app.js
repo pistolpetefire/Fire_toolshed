@@ -1,11 +1,11 @@
 /**
- * Fire Flow Calculator v1.2.1
+ * Fire Flow Calculator v1.3.0
  * NFPA 1 sprinkler reduction lives in shared/nfpa1-fire-flow.js.
  */
 (function () {
   "use strict";
 
-  var APP_VERSION = "1.2.1";
+  var APP_VERSION = "1.3.0";
 
   function calcHydrants(flow) {
     if (flow <= 1000) return 1;
@@ -44,6 +44,11 @@
       tableHours: Number(document.getElementById("tableHours").value) || 0,
       sprinklerDemandGpm: Number(document.getElementById("sprDemandGpm").value) || 0,
       sprinklerDemandMin: Number(document.getElementById("sprDemandMin").value) || 0,
+      dwelling: document.getElementById("dwelling").value,
+      separationReduction: Number(document.getElementById("separation").value) || 0,
+      openParking: document.getElementById("openParking").checked,
+      typeIorII: document.getElementById("typeIorII").checked,
+      classIStandpipe: document.getElementById("classIStandpipe").checked,
     };
   }
 

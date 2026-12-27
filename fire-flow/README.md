@@ -10,8 +10,8 @@ Required fire flow is reported at **20 psi** residual.
 
 Edition labels:
 
-- **2021:** §18.4.5.3 (reduction, minimums, and the 2,000 gpm / 2 hour cap) and §18.4.5.4 (greater of fire flow and sprinkler demand).
-- **2024:** §18.4.4. The brief says the 2021 rules move to 18.4.4.x. This app does not invent the 2024 subsection numbers.
+- **2021:** §18.4.5.3.2 to 18.4.5.3.4 (reduction, minimums, and the 2,000 gpm / 2 hour cap) and §18.4.5.4 (greater of fire flow and sprinkler demand).
+- **2024:** §18.4.4.3.2 to 18.4.4.3.4 and §18.4.4.4 (read on NFPA LiNK; same rules renumbered). One- and two-family dwellings: 2021 §18.4.5.1 and 18.4.5.2, 2024 §18.4.4.1 and 18.4.4.2. Unsprinklered open parking structures: 2021 §18.4.5.3.5, 2024 §18.4.4.3.5.
 
 When the building is sprinklered throughout on the NFPA 1 or UFC standard-building path:
 
@@ -26,7 +26,7 @@ IFC Appendix B keeps its own reduction (25% with a 1,000 gpm floor, 1,500 gpm fo
 
 ## Table values
 
-The area lookup is the band table already in `hydrant-loop-sizer/assets/hls-engine.js` (that file cites IFC 2024 Table B105.1(2) and states that NFPA 1 Table 18.4.5.2.1 carries the same numbers). It was copied here so this calculator and the tank sizer share one lookup. It was not re-typed from NFPA LiNK.
+The area lookup is the band table already in `hydrant-loop-sizer/assets/hls-engine.js` (that file cites IFC 2024 Table B105.1(2) and states that NFPA 1 Table 18.4.5.2.1 carries the same numbers). It was copied here so this calculator and the tank sizer share one lookup. On 12/27/2026 all 26 rows were compared with NFPA 1-2024 Table 18.4.4.2.1 and NFPA 1-2021 Table 18.4.5.2.1 on NFPA LiNK and match.
 
 The previous fire-flow table was a short stand-in. For Type II (000) at 205,000 ft² both the stand-in and the band table are 8,000 gpm for 4 hours. For Type V (000) at 50,000 ft² the stand-in was 5,000 gpm for 2 hours and the band table is 6,000 gpm for 4 hours. This version uses the band table.
 

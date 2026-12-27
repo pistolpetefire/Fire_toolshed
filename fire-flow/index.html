@@ -6,7 +6,7 @@
   <meta name="description" content="Required fire flow at 20 psi. NFPA 1 sprinkler reduction, floors, 2,000 gpm / 2 hour cap, and the greater of fire flow and sprinkler demand.">
   <title>Fire Flow Calculator · Fire Toolshed</title>
   <link rel="stylesheet" href="../shared/water-path-shell.css">
-  <link rel="stylesheet" href="./style.css?v=1.2.1">
+  <link rel="stylesheet" href="./style.css?v=1.3.0">
 </head>
 <body>
   <div id="waterPathShell" class="no-print"></div>
@@ -14,7 +14,7 @@
   <header>
     <p class="eyebrow">Fire Toolshed · Water supply</p>
     <h1>Fire Flow Calculator</h1>
-    <p class="version" id="appVersion">v1.2.1</p>
+    <p class="version" id="appVersion">v1.3.0</p>
     <p class="lead">Required fire flow (gpm at 20 psi residual) and duration. Sprinklered buildings on the NFPA 1 basis use 25% of the table flow, not below 1,000 gpm (600 gpm with quick-response sprinklers throughout), and not above 2,000 gpm for 2 hours. The supply is the greater of that fire flow and the sprinkler demand, not the sum. <strong>AHJ may modify.</strong></p>
   </header>
 
@@ -29,12 +29,12 @@
         </select>
       </div>
       <div>
-        <label for="edition">NFPA 1 edition (labels)</label>
+        <label for="edition">NFPA 1 edition</label>
         <select id="edition">
-          <option value="2021" selected>2021 — §18.4.5.3 and §18.4.5.4</option>
-          <option value="2024">2024 — §18.4.4 (renumbered)</option>
+          <option value="2021" selected>2021 (FFPC 8th Edition), §18.4.5</option>
+          <option value="2024">2024 (FFPC 9th Edition), §18.4.4</option>
         </select>
-        <small>The edition changes the section label. The reduction, floors, cap, and greater-of rule are the same. 2024 subsection numbers are not stated.</small>
+        <small>The FFPC applies the new edition to buildings whose building permit is issued on or after 12/31/2026 (F.S. 633.208(4)); many fire departments use the permit application date. The two editions have the same rules, renumbered.</small>
       </div>
       <div>
         <label for="constType">Construction type</label>
@@ -49,7 +49,23 @@
       <div>
         <label for="area">Fire-flow calculation area (ft²)</label>
         <input id="area" type="number" value="25000" min="0" step="100">
-        <small>Lookup uses the toolshed area bands (the same bands as the Hydrant Loop Sizer). It is not a fresh reading of the code table.</small>
+        <small>Lookup uses NFPA 1 Table 18.4.4.2.1 (2024) / Table 18.4.5.2.1 (2021), checked row by row on NFPA LiNK.</small>
+      </div>
+      <div>
+        <label for="dwelling">Building (NFPA 1 basis)</label>
+        <select id="dwelling">
+          <option value="">Other building</option>
+          <option value="oneTwoFamily">One- or two-family dwelling</option>
+        </select>
+        <small>One- and two-family: 1,000 gpm for 1 hour up to 5,000 sq ft, the table above that, with their own reductions and a 500 gpm minimum.</small>
+      </div>
+      <div>
+        <label for="separation">Building separation (one- and two-family)</label>
+        <select id="separation">
+          <option value="0">No reduction</option>
+          <option value="25">25%: over 30 to 50 ft between buildings, or over 15 to 25 ft to a lot line or easement</option>
+          <option value="40">40%: over 50 ft between buildings, or over 25 ft to a lot line or easement</option>
+        </select>
       </div>
       <div>
         <label for="sprinkler">Sprinkler system</label>
@@ -82,7 +98,10 @@
       </div>
     </div>
     <div class="check">
-      <label><input id="qr" type="checkbox"> Quick-response sprinklers throughout (NFPA 1 minimum 600 gpm instead of 1,000 gpm)</label>
+      <label><input id="qr" type="checkbox"> Quick-response sprinklers throughout (NFPA 1 minimum 600 gpm instead of 1,000 gpm)</label><br>
+      <label><input id="openParking" type="checkbox"> Open parking structure</label>
+      <label><input id="typeIorII" type="checkbox"> Type I or Type II construction</label>
+      <label><input id="classIStandpipe" type="checkbox"> Class I standpipe (manual dry allowed)</label>
     </div>
     <div class="grid" style="margin-top:1rem">
       <div>
@@ -138,7 +157,8 @@
       <h3>Code basis and edition</h3>
       <ul>
         <li><strong>NFPA 1 / Florida FFPC:</strong> Sprinklered throughout: 25% of the table flow, not less than 1,000 gpm, not more than 2,000 gpm, duration not more than 2 hours. Quick-response sprinklers throughout lower the minimum to 600 gpm.</li>
-        <li><strong>Edition:</strong> 2021 labels the rules NFPA 1 §18.4.5.3 (reduction, floors, cap) and §18.4.5.4 (greater of fire flow and sprinkler demand). 2024 labels the same rules §18.4.4. The math does not change. This tool does not invent 2024 subsection numbers.</li>
+        <li><strong>Edition:</strong> 2021 numbers the rules NFPA 1 §18.4.5 (one- and two-family 18.4.5.1 and 18.4.5.2, other buildings 18.4.5.3, greater-of 18.4.5.4). 2024 numbers the same rules §18.4.4 (18.4.4.1 to 18.4.4.4). The math does not change.</li>
+        <li><strong>Open parking structure not sprinklered:</strong> 75% reduction, not below 1,000 gpm, when it complies with the building code, is Type I or II and has a Class I standpipe (2024 §18.4.4.3.5, 2021 §18.4.5.3.5). Under the FFPC 9th Edition new parking structures must be sprinklered anyway (NFPA 101 42.8.3.5.1).</li>
         <li><strong>IBC / IFC Appendix B:</strong> Keeps this calculator's IFC reduction (25% with a 1,000 gpm floor, 1,500 gpm for NFPA 13R, 50% and 500 gpm for NFPA 13D). The NFPA 1 2,000 gpm / 2 hour cap is not applied on the IFC basis. Duration follows the reduced flow.</li>
         <li><strong>UFC 3-600-01:</strong> A standard sprinklered building uses the NFPA 1 reduction. The listed family-housing, vehicle, and aircraft values are fixed and are not reduced again. DFPE may modify.</li>
       </ul>
@@ -165,7 +185,7 @@
 <script src="../shared.js"></script>
 <script src="../shared/water-path-shell.js?v=8"></script>
 <script src="../shared/report-logo.js?v=1.2.0"></script>
-<script src="../shared/nfpa1-fire-flow.js?v=1.2.1"></script>
-<script src="./app.js?v=1.2.1"></script>
+<script src="../shared/nfpa1-fire-flow.js?v=1.3.0"></script>
+<script src="./app.js?v=1.3.0"></script>
 </body>
 </html>
