@@ -11,7 +11,7 @@
   <header>
     <p class="eyebrow">Fire Toolshed</p>
     <h1>Standpipe Calculator</h1>
-    <p class="version">v1.0.11 · NFPA 14-2019 Compliant</p>
+    <p class="version">v1.1.0 · NFPA 14-2019 and 2024</p>
     <div class="actions no-print">
       <button type="button" onclick="ToolshedShared.toggleGuide('guide')">Help / Guide</button>
       <label>Report logo <select id="logoSelect"></select></label>
@@ -20,20 +20,25 @@
   </header>
   <div id="guide" class="guide hidden">
     <h2>User Guide</h2>
-    <p><strong>This calculator complies with NFPA 14-2019.</strong> It determines the pressure required at the base so the hydraulically most remote outlet meets the residual and flow requirements of the standard. Friction uses the Hazen-Williams formula.</p>
+    <p>Pick the NFPA 14 edition your project falls under: <strong>NFPA 14-2019</strong> for the FFPC 8th Edition, <strong>NFPA 14-2024</strong> for the FFPC 9th Edition (permits issued on or after 12/31/2026, F.S. 633.208(4); many fire departments use the permit application date). The two editions have the same flow and pressure rules; 2024 moved them to Chapter 10. The calculator finds the pressure needed at the base so the hydraulically most remote outlet gets the residual pressure at the required flow. Friction uses the Hazen-Williams formula.</p>
     <ul>
-      <li><strong>Class</strong> — Select I, II, or III. Class I and III require 100 psi residual at the most remote 2½ in. outlet. Class II requires 65 psi at the most remote 1½ in. outlet (NFPA 14-2019 7.8).</li>
-      <li><strong>Number of standpipes</strong> — Total standpipes in the system. Flow is 500 gpm for the first + 250 gpm for each additional, capped at 1,000 gpm (sprinklered) or 1,250 gpm (unsprinklered). Class II is fixed at 100 gpm (7.10).</li>
-      <li><strong>Building sprinklered?</strong> — Yes if the building is sprinklered throughout per NFPA 13. This sets the system flow cap (1,000 gpm vs 1,250 gpm) per NFPA 14 7.10.1.</li>
-      <li><strong>Height to top outlet (ft)</strong> — Vertical distance from the base (pump or FDC) to the most remote outlet. Used for elevation loss at 0.433 psi per foot.</li>
-      <li><strong>Pipe diameter (in)</strong> — Internal diameter of the riser or main being calculated. NFPA 14 minimum is 4 in. for Class I/III standpipes and 6 in. for combined systems.</li>
-      <li><strong>Pipe length (ft)</strong> — Length of the pipe segment (riser or main) from the base to the top outlet. Convert fittings to equivalent length and add if desired.</li>
-      <li><strong>C-factor</strong> — Hazen-Williams roughness coefficient. Use 120 for wet steel (most common), 100 for dry systems, or 140 for cement-lined or smooth pipe.</li>
+      <li><strong>Class</strong>: Class I and III need 100 psi residual at the most remote 2-1/2 in. outlet; Class II needs 65 psi at the most remote 1-1/2 in. outlet (2019 7.8.1, 2024 10.2.6.1).</li>
+      <li><strong>Number of standpipes</strong>: 500 gpm for the most remote standpipe and 250 gpm for each additional one, up to 1,000 gpm sprinklered or 1,250 gpm not sprinklered (2019 7.10.1.1, 2024 10.6.1.1). Class II is 100 gpm.</li>
+      <li><strong>Horizontal standpipe with 3 or more connections on a floor</strong>: the most demanding horizontal standpipe needs 750 gpm (2019 7.10.1.1.2, 2024 10.6.1.1.3).</li>
+      <li><strong>Floor area over 80,000 sq ft per floor</strong>: in a building not sprinklered throughout, the second standpipe adds 500 gpm and the third 250 gpm (2019 7.10.1.1.3.1, 2024 10.6.1.1.4.1).</li>
+      <li><strong>Building sprinklered?</strong>: Yes if sprinklered throughout per NFPA 13. This sets the flow cap.</li>
+      <li><strong>Height to top outlet (ft)</strong>: vertical distance from the base (pump or FDC) to the most remote outlet, at 0.433 psi per foot.</li>
+      <li><strong>Pipe diameter (in)</strong>: internal diameter of the riser or main. Standpipes are at least 4 in. (2019 7.6.1, 2024 10.3.1.1); in a combined system in a partially sprinklered building, at least 6 in. (2019 7.6.2, 2024 10.3.1.2).</li>
+      <li><strong>Pipe length (ft)</strong>: length from the base to the top outlet. Add fitting equivalent lengths if you want them counted.</li>
+      <li><strong>C-factor</strong>: Hazen-Williams roughness. 120 for wet steel, 100 for dry, 140 for cement-lined.</li>
     </ul>
-    <p><strong>Result:</strong> Pressure required at base = residual at top (7.8) + elevation + friction loss (Hazen-Williams). Provide at least this pressure at the base so the top outlet has the required residual. All steps are referenced in the on-screen results and the printed report.</p>
+    <p><strong>Result:</strong> pressure at base = residual at the top outlet + elevation + friction loss. The result covers flow and pressure only; system type, outlet locations, FDC and water supply are checked separately.</p>
   </div>
   <section class="card">
     <div class="grid">
+      <div><label for="edition">NFPA 14 edition</label>
+        <select id="edition"><option value="2019">NFPA 14-2019 (FFPC 8th Edition)</option><option value="2024">NFPA 14-2024 (FFPC 9th Edition)</option></select>
+      </div>
       <div><label>Class</label>
         <select id="cls"><option value="I">Class I</option><option value="II">Class II</option><option value="III">Class III</option></select>
       </div>
@@ -41,6 +46,9 @@
       <div><label>Building sprinklered?</label>
         <select id="sprink"><option value="yes">Yes</option><option value="no">No</option></select>
       </div>
+      <div><label><input id="horiz3" type="checkbox"> Horizontal standpipe with 3 or more hose connections on a floor</label></div>
+      <div><label><input id="over80k" type="checkbox"> Floor area over 80,000 sq ft per floor</label></div>
+      <div><label><input id="flGarage" type="checkbox"> Florida parking structure</label></div>
       <div><label>Height to top outlet (ft)</label><input id="height" type="number" value="60"></div>
       <div><label>Pipe diameter (in)</label><input id="diam" type="number" value="4" step="0.1" min="2"></div>
       <div><label>Pipe length (ft)</label><input id="length" type="number" value="100" min="0"></div>
@@ -53,7 +61,9 @@
   </section>
 </div>
 <script src="../shared.js?v=1.0.11"></script>
-<script src="./app.js?v=1.0.11"></script>
+<script src="./standpipe-rules.js?v=1.1.0"></script>
+<script src="./app.js?v=1.1.0"></script>
+<script>document.getElementById("edition").value = StandpipeRules.suggestEdition(new Date().toISOString().slice(0, 10));</script>
 <script>ToolshedShared.mountLogoSelect("logoSelect");</script>
 </body>
 </html>
