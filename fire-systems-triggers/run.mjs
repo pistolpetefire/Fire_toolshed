@@ -7,5 +7,5 @@ let input;
 try { input = a === '--example' || !a ? EXAMPLE_INPUT : JSON.parse(readFileSync(a, 'utf8')); } catch (e) { console.error('Cannot read input:', e.message); process.exit(3); }
 const out = evaluate(input);
 console.log(JSON.stringify(out, null, 2));
-const st = [out.summary.sprinkler.status, out.summary.alarm.status];
+const st = Object.values(out.summary).map(s => s.status);
 process.exit(out.errors.length ? 3 : st.includes('REQUIRED') ? 1 : st.includes('UNRESOLVED') ? 2 : 0);
