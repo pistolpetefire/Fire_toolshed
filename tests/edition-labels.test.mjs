@@ -11,7 +11,7 @@ const LABELS = [
   ['dry-sprinkler-delivery', 'NFPA 13-2025'],
   ['sprinkler-system-estimator', 'NFPA 13-2022'],
   ['fa-power-extenders', 'NFPA 72-2022'],
-  ['fire-tank-sizer', 'NFPA 22-2023'],
+  ['fire-tank-sizer', 'NFPA 22-2018 (FFPC 8th Edition)'], // default NFPA 1-2021 pick; 2024 shows NFPA 22-2023
   ['flow-test-report', 'NFPA 291-2022 (recommended practice, not code-referenced)'],
   ['flow-test-request', 'NFPA 291-2022 (recommended practice, not code-referenced)'],
 ]
@@ -29,7 +29,7 @@ test('editions: each tool shows its code edition on screen (#codeEdition after s
     }
     // printouts that have a static header also carry the edition
     assert.match(readFileSync(join(ROOT, 'sprinkler-system-estimator/index.html'), 'utf8'), /print-header[\s\S]*Code basis: NFPA 13-2022/)
-    assert.match(readFileSync(join(ROOT, 'fire-tank-sizer/index.html'), 'utf8'), /Code basis: NFPA 22-2023 · Not a sealed NFPA 22 design/)
+    assert.match(readFileSync(join(ROOT, 'fire-tank-sizer/index.html'), 'utf8'), /Code basis: <span id="printNfpa22">NFPA 22-2023<\/span> · Not a sealed NFPA 22 design/)
   } finally { await s.close() }
 })
 
@@ -74,7 +74,7 @@ test('editions: printouts carry the edition (Tank NFPA 22-2023 with no verify la
   const s = await serve()
   try {
     const tank = readFileSync(join(ROOT, 'fire-tank-sizer/index.html'), 'utf8')
-    assert.match(tank, /Code basis: NFPA 22-2023 · Not a sealed/)
+    assert.match(tank, /Code basis: <span id="printNfpa22">NFPA 22-2023<\/span> · Not a sealed/)
     assert.doesNotMatch(tank, /NFPA 22-2023 \(edition to verify\)/)
     const rep = readFileSync(join(ROOT, 'flow-test-report/index.html'), 'utf8')
     assert.ok(rep.includes(`<p class="print-edition" id="printCodeEdition">Code basis: NFPA 291</p>`), 'flow report print line')
@@ -85,7 +85,7 @@ test('editions: printouts carry the edition (Tank NFPA 22-2023 with no verify la
     assert.ok(text(body).includes(`Code basis: ${RP}`), 'flow request print package')
     const reqJs = readFileSync(join(ROOT, 'flow-test-request/assets/app.js'), 'utf8')
     assert.ok(reqJs.includes(`"Code basis: ${RP}\\n\\n"`), 'flow request plain-text package')
-    console.log('  tank print: NFPA 22-2023; flow report print + saved report + request package: ' + RP)
+    console.log('  tank print: NFPA 22-2018 (default) or 2023; flow report print + saved report + request package: ' + RP)
   } finally { await s.close() }
 })
 
@@ -106,7 +106,7 @@ async function printedText(url) {
 for (const [app, want, not] of [
   ['flow-test-report', 'Code basis: NFPA 291', /291-2022/],
   ['flow-test-request', RP, null],
-  ['fire-tank-sizer', 'Code basis: NFPA 22-2023', /edition to verify/i],
+  ['fire-tank-sizer', 'Code basis: NFPA 22-2018', /edition to verify/i], // default NFPA 1-2021 pick (FFPC 8th)
 ]) {
   test(`editions: printed PDF of ${app} shows "${want}"`, async () => {
     const s = await serve()

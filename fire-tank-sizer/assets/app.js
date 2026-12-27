@@ -7,7 +7,10 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.4.1-prelim";
+  const APP_VERSION = "1.4.2-prelim";
+  // NFPA 22 edition by FFPC edition: 8th Edition (NFPA 1-2021) references NFPA 22-2018; 9th Edition (NFPA 1-2024) references NFPA 22-2023.
+  // This page computes no NFPA 22 values, so the edition is a label for the report.
+  function nfpa22For(nfpa1) { return String(nfpa1) === "2024" ? "NFPA 22-2023" : "NFPA 22-2018"; }
   const STORAGE_KEY = "fireTankSizer.v1";
   const SPRINKLER_HANDOFF_KEY = "fireToolshed.sprinklerHandoff.v1";
   const FIREFLOW_HANDOFF_KEY = "fireToolshed.fireFlowHandoff.v1";
@@ -755,6 +758,8 @@
     );
     set("printNotes", state.notes || "—");
     set("printVersion", APP_VERSION);
+    set("printNfpa22", nfpa22For(state.nfpaEdition));
+    set("nfpa22Label", nfpa22For(state.nfpaEdition) + (String(state.nfpaEdition) === "2024" ? " (FFPC 9th Edition)" : " (FFPC 8th Edition)"));
     updateReportLogoPrint();
     updateNfpaPreview();
 
