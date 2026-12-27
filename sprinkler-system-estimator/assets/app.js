@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.11.0-prelim";
+  const APP_VERSION = "1.12.0-prelim";
   const STORAGE_KEY = "sprinklerSystemEstimator.v1";
   /** Shared handoff payload for Fire Pump Sizer (and future tank sizer) */
   const HANDOFF_KEY = "fireToolshed.sprinklerHandoff.v1";
@@ -99,12 +99,19 @@
     { id: "light", name: "Light hazard — wet · 0.10/1,500 · K5.6", sys: "wet", density: 0.1, area: 1500, hose: 100, remotePsi: 7, kFactor: 5.6, coverage: 225, note: "NFPA 13 light hazard density-area (wet) planning values; confirm edition & occupancy." },
     { id: "oh1", name: "Ordinary hazard Group 1 — wet · 0.15/1,500 · K5.6", sys: "wet", density: 0.15, area: 1500, hose: 250, remotePsi: 7, kFactor: 5.6, coverage: 130, note: "OH-1 wet density-area planning; confirm with adopted NFPA 13." },
     { id: "oh2", name: "Ordinary hazard Group 2 — wet · 0.20/1,500 · K8.0", sys: "wet", density: 0.2, area: 1500, hose: 250, remotePsi: 7, kFactor: 8.0, coverage: 130, note: "OH-2 wet density-area planning; confirm with adopted NFPA 13." },
+    // Parking garages change hazard group between editions (read on NFPA LiNK 2026-12-27):
+    // NFPA 13-2019 A.4.3.3(1) lists "Automobile parking and showrooms" as Ordinary Hazard Group 1 (FFPC 8th Edition);
+    // NFPA 13-2022 A.4.3.3.2(2) lists "Automobile parking garages" as Ordinary Hazard Group 2 (FFPC 9th Edition).
+    { id: "garage-2022", name: "Parking garage, NFPA 13-2022 (FFPC 9th) — OH-2 wet · 0.20/1,500 · K8.0", sys: "wet", density: 0.2, area: 1500, hose: 250, remotePsi: 7, kFactor: 8.0, coverage: 130, note: "NFPA 13-2022 A.4.3.3.2(2) lists automobile parking garages as Ordinary Hazard Group 2 (FFPC 9th Edition). OH-2 density-area planning values." },
+    { id: "garage-2019", name: "Parking garage, NFPA 13-2019 (FFPC 8th) — OH-1 wet · 0.15/1,500 · K5.6", sys: "wet", density: 0.15, area: 1500, hose: 250, remotePsi: 7, kFactor: 5.6, coverage: 130, note: "NFPA 13-2019 A.4.3.3(1) lists automobile parking and showrooms as Ordinary Hazard Group 1 (FFPC 8th Edition). OH-1 density-area planning values." },
     { id: "eh1", name: "Extra hazard Group 1 — wet · 0.30/2,500 · K11.2", sys: "wet", density: 0.3, area: 2500, hose: 500, remotePsi: 7, kFactor: 11.2, coverage: 100, note: "EH-1 wet planning values; often superseded by storage/special design." },
     { id: "eh2", name: "Extra hazard Group 2 — wet · 0.40/2,500 · K11.2", sys: "wet", density: 0.4, area: 2500, hose: 500, remotePsi: 7, kFactor: 11.2, coverage: 100, note: "EH-2 wet planning values; verify special occupancy criteria." },
     // Dry (+30% design area per typical NFPA 13 dry/double-interlock rule)
     { id: "light-dry", name: "Light hazard — dry · 0.10/1,950 · K5.6", sys: "dry", density: 0.1, area: 1950, hose: 100, remotePsi: 7, kFactor: 5.6, coverage: 225, note: "NFPA 13 light hazard dry pipe (design area +30% vs wet 1,500 → 1,950 sf). Confirm edition; QR area reductions may not apply." },
     { id: "oh1-dry", name: "Ordinary hazard Group 1 — dry · 0.15/1,950 · K5.6", sys: "dry", density: 0.15, area: 1950, hose: 250, remotePsi: 7, kFactor: 5.6, coverage: 130, note: "OH-1 dry pipe planning: density unchanged, design area +30% (1,500 → 1,950 sf). Confirm adopted NFPA 13." },
     { id: "oh2-dry", name: "Ordinary hazard Group 2 — dry · 0.20/1,950 · K8.0", sys: "dry", density: 0.2, area: 1950, hose: 250, remotePsi: 7, kFactor: 8.0, coverage: 130, note: "OH-2 dry pipe planning: density unchanged, design area +30% (1,500 → 1,950 sf). Confirm adopted NFPA 13." },
+    { id: "garage-2022-dry", name: "Parking garage, NFPA 13-2022 (FFPC 9th) — OH-2 dry · 0.20/1,950 · K8.0", sys: "dry", density: 0.2, area: 1950, hose: 250, remotePsi: 7, kFactor: 8.0, coverage: 130, note: "NFPA 13-2022 A.4.3.3.2(2): automobile parking garages are Ordinary Hazard Group 2. Dry pipe: density unchanged, design area +30% (1,500 → 1,950 sf)." },
+    { id: "garage-2019-dry", name: "Parking garage, NFPA 13-2019 (FFPC 8th) — OH-1 dry · 0.15/1,950 · K5.6", sys: "dry", density: 0.15, area: 1950, hose: 250, remotePsi: 7, kFactor: 5.6, coverage: 130, note: "NFPA 13-2019 A.4.3.3(1): automobile parking is Ordinary Hazard Group 1. Dry pipe: density unchanged, design area +30% (1,500 → 1,950 sf)." },
     { id: "eh1-dry", name: "Extra hazard Group 1 — dry · 0.30/3,250 · K11.2", sys: "dry", density: 0.3, area: 3250, hose: 500, remotePsi: 7, kFactor: 11.2, coverage: 100, note: "EH-1 dry pipe planning: density unchanged, design area +30% (2,500 → 3,250 sf)." },
     { id: "eh2-dry", name: "Extra hazard Group 2 — dry · 0.40/3,250 · K11.2", sys: "dry", density: 0.4, area: 3250, hose: 500, remotePsi: 7, kFactor: 11.2, coverage: 100, note: "EH-2 dry pipe planning: density unchanged, design area +30% (2,500 → 3,250 sf)." },
     // ESFR / high-demand storage — 40 ft ceiling planning (wet only).
@@ -416,13 +423,13 @@
         basis: "NFPA 13 typical light-hazard water-supply duration: 30 minutes (confirm adopted edition table).",
       };
     }
-    if (id === "oh1" || id === "oh1-dry") {
+    if (id === "oh1" || id === "oh1-dry" || id === "garage-2019" || id === "garage-2019-dry") {
       return {
         min: 60,
         basis: "NFPA 13 ordinary hazard Group 1: 60 minutes (ordinary range often 60–90 min — confirm edition).",
       };
     }
-    if (id === "oh2" || id === "oh2-dry") {
+    if (id === "oh2" || id === "oh2-dry" || id === "garage-2022" || id === "garage-2022-dry") {
       return {
         min: 90,
         basis: "NFPA 13 ordinary hazard Group 2 planning: 90 minutes (ordinary range often 60–90 min — confirm edition).",

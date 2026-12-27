@@ -271,3 +271,19 @@ test('storage page: past fixes stay in place, and the sample comparison shows on
     })
   } finally { await s.close() }
 })
+
+test('estimator v1.12.0: parking garage presets follow the Florida edition (2019 OH-1, 2022 OH-2), wet and dry', () => {
+  const src = readFileSync(join(ROOT, 'sprinkler-system-estimator/assets/app.js'), 'utf8')
+  assert.match(src, /APP_VERSION = "1\.12\.0-prelim"/)
+  // NFPA 13-2019 A.4.3.3(1): automobile parking = OH-1; NFPA 13-2022 A.4.3.3.2(2): automobile parking garages = OH-2
+  assert.match(src, /id: "garage-2022", name: "Parking garage, NFPA 13-2022 \(FFPC 9th\) — OH-2 wet · 0\.20\/1,500 · K8\.0", sys: "wet", density: 0\.2, area: 1500/)
+  assert.match(src, /id: "garage-2019", name: "Parking garage, NFPA 13-2019 \(FFPC 8th\) — OH-1 wet · 0\.15\/1,500 · K5\.6", sys: "wet", density: 0\.15, area: 1500/)
+  assert.match(src, /id: "garage-2022-dry",[^\n]*density: 0\.2, area: 1950/)
+  assert.match(src, /id: "garage-2019-dry",[^\n]*density: 0\.15, area: 1950/)
+  assert.match(src, /A\.4\.3\.3\.2\(2\)/); assert.match(src, /A\.4\.3\.3\(1\)/)
+  assert.match(src, /id === "garage-2019" \|\| id === "garage-2019-dry"/) // 60 min planning with OH-1
+  assert.match(src, /id === "garage-2022" \|\| id === "garage-2022-dry"/) // 90 min planning with OH-2
+  const html = readFileSync(join(ROOT, 'sprinkler-system-estimator/index.html'), 'utf8')
+  assert.match(html, /assets\/app\.js\?v=1\.12\.0/)
+  assert.match(html, /NFPA 13-2019 for the 8th Edition/)
+})
