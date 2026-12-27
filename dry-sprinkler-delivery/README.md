@@ -44,4 +44,5 @@ node validation/run-tests.mjs
 
 ## Changelog
 
+- **1.6.0-prelim.** NFPA 13-2019 option for the FFPC 8th Edition. Read on NFPA LiNK: §8.2.3, Table 8.2.3.6.1 and the 500 / 750 gal exemptions match 2022, and the 2019 equivalent length chart (Table 27.2.3.1.1) has the same cells as the 2022 Table 28.2.3.1.1. Results do not change with the edition; citations do.
 - **1.5.1-prelim.** Report logo list gains a built-in option **AI&P + Benham (a Haskell Company)** (AI&P Alberti Ozzo & Partners + Benham). It is added once in the shared `shared/report-logo.js` (source key `aip`, image `shared/logos/aip-benham.png`), so it shows in this tool's Report logo list and preview and in the printout header. The default logo (Benham) and a saved choice (`fireToolshed.reportLogo.v1`) are unchanged. No layout changes.

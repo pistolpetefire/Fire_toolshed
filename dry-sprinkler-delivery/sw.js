@@ -1,11 +1,11 @@
 /* Dry Sprinkler Water Delivery — offline cache (network-first for shell) */
-const CACHE = "dry-sprinkler-delivery-v1.5.1";
+const CACHE = "dry-sprinkler-delivery-v1.6.0";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/styles.css?v=1.5.0",
-  "./assets/app.js?v=1.5.0",
+  "./assets/app.js?v=1.6.0",
   "./icons/icon.svg",
   "../shared/report-logo.js",
 ];

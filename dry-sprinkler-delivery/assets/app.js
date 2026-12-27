@@ -8,16 +8,20 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.5.1-prelim";
+  const APP_VERSION = "1.6.0-prelim";
 
   /**
    * NFPA 13 edition references (v1.5.0). The delivery-time table values, the 500 / 750 gal exemptions and the
    * Table 28.2.3.1.1 equivalent lengths used here are the same in both editions; only the section numbers differ.
    * 2022 = edition referenced by the Florida 9th Edition codes.
+   * 2019 = edition referenced by the Florida 8th Edition codes (v1.6.0). Read on NFPA LiNK 2026-12-27: §8.2.3.1.1 (15 s
+   * dwelling units), 8.2.3.2 (60 s), 8.2.3.3 / 8.2.3.4 (500 / 750 gal), Table 8.2.3.6.1 (1 / 60, 2 / 50, 2 / 50, 4 / 45,
+   * 4 / 45, 4 / 40) and Table 27.2.3.1.1 equivalent lengths, the same cells as the 2022 Table 28.2.3.1.1.
    */
   const NFPA13_EDITIONS = {
     "2025": { label: "NFPA 13-2025", sec: "§8.2.4", table: "Table 8.2.4.3.2", el: "Table 28.2.3.1.1" },
     "2022": { label: "NFPA 13-2022", sec: "§8.2.3", table: "Table 8.2.3.6.1", el: "Table 28.2.3.1.1" },
+    "2019": { label: "NFPA 13-2019", sec: "§8.2.3", table: "Table 8.2.3.6.1", el: "Table 27.2.3.1.1" },
   };
   function edRef() {
     return NFPA13_EDITIONS[state && state.nfpa13Edition] || NFPA13_EDITIONS["2025"];
@@ -1899,6 +1903,7 @@
     document.querySelectorAll("[data-nfpa13-label]").forEach((el) => { el.textContent = e.label; });
     document.querySelectorAll("[data-nfpa13-sec]").forEach((el) => { el.textContent = e.sec; });
     document.querySelectorAll("[data-nfpa13-table]").forEach((el) => { el.textContent = e.table; });
+    document.querySelectorAll("[data-nfpa13-el]").forEach((el) => { el.textContent = e.el; });
   }
 
   // ─── Print / report ──────────────────────────────────────────────────────

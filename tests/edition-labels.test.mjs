@@ -38,9 +38,10 @@ test('editions: Dry Sprinkler offers NFPA 13-2022 alongside 2025; IBC/IFC Hazard
   try {
     const dry = await dumpDom(`${s.base}/dry-sprinkler-delivery/`, 8000)
     const sel = (dry.match(/<select[^>]*id="nfpa13Edition"[\s\S]*?<\/select>/) || [''])[0]
-    assert.match(sel, /value="2025"/); assert.match(sel, /value="2022"/)
+    assert.match(sel, /value="2025"/); assert.match(sel, /value="2022"/); assert.match(sel, /value="2019">NFPA 13-2019 \(§8\.2\.3, Table 8\.2\.3\.6\.1\) — Florida 8th Edition reference/)
     const app = readFileSync(join(ROOT, 'dry-sprinkler-delivery/assets/app.js'), 'utf8')
     assert.match(app, /"2022": \{ label: "NFPA 13-2022", sec: "§8\.2\.3"/); assert.match(app, /Table 8\.2\.3\.6\.1/)
+    assert.match(app, /"2019": \{ label: "NFPA 13-2019", sec: "§8\.2\.3", table: "Table 8\.2\.3\.6\.1", el: "Table 27\.2\.3\.1\.1" \}/)
     const hz = await dumpDom(`${s.base}/ibc-ifc-hazard/`, 8000)
     const hsel = (hz.match(/<select[^>]*id="edition"[\s\S]*?<\/select>/) || [''])[0]
     assert.match(hsel, /<option value="2024" selected/, 'HTML default option is 2024')
