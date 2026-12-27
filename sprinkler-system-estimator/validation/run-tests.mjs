@@ -31,7 +31,7 @@ function warn(msg) {
 const verJs = (APP_JS.match(/APP_VERSION\s*=\s*"([^"]+)"/) || [])[1];
 const verHtml = (HTML.match(/id="appVersion"[^>]*>([^<]+)/) || [])[1];
 ok("APP_VERSION present", !!verJs, verJs);
-ok("Version is 1.11.0-prelim", verJs === "1.11.0-prelim", verJs);
+ok("Version is 1.12.0-prelim", verJs === "1.12.0-prelim", verJs);
 if (verHtml && verJs && !String(verHtml).includes(verJs)) {
   warn(`HTML static version "${verHtml}" differs from JS APP_VERSION "${verJs}" (ok if JS overwrites at runtime)`);
 }
@@ -432,7 +432,7 @@ ok("Estimator verify tab stays removed", !HTML.includes("verify-tab.js"));
 try {
   const live = await fetch("http://127.0.0.1:4180/sprinkler-system-estimator/assets/app.js");
   const txt = await live.text();
-  ok("Live JS 1.11.0-prelim", /1\.11\.0-prelim/.test(txt));
+  ok("Live JS 1.12.0-prelim", /1\.12\.0-prelim/.test(txt));
   ok("Live no af-sundown-dry", !txt.includes("af-sundown-dry"));
   ok("Live no storage-dry", !txt.includes("ds8-9-storage-dry"));
   ok("Live has handoff", txt.includes("fireToolshed.sprinklerHandoff.v1"));

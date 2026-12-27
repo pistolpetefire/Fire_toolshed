@@ -117,7 +117,7 @@ aLow = interp(CURVE_LOW, 500) + 55
 assert aOk >= 225.6 and bOk >= 94.6 and aLow < 225.6
 txt = lambda c: '\n'.join(f'{f}, {p}' for f, p in c)
 BEYOND = ('Assumption: past rated flow the pump curve is taken as a straight line from the rated point to 150% flow at 65% rated pressure '
-          '(NFPA 20-2022 minimum). Use the certified curve to confirm.')
+          '(NFPA 20-2022 6.2.1 minimum). Use the certified curve to confirm.')
 DUTY = ('Duty ≤ Rated Pressure: REVIEW — required net 170.6 psi > 168 psi (rated 160 + 5% tolerance): pump runs left of rated; '
         'confirm the certified curve covers the demand')
 assert round(160 * 1.05, 1) == 168 and 170.6 > 168

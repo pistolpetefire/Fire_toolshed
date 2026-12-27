@@ -687,7 +687,7 @@ window.FT_VERIFY_CASES = {
     {
      "sel": "#beyondRatedNote",
      "label": "Past-rated assumption labeled (B is past rated)",
-     "refText": "Assumption: past rated flow the pump curve is taken as a straight line from the rated point to 150% flow at 65% rated pressure (NFPA 20-2022 minimum). Use the certified curve to confirm."
+     "refText": "Assumption: past rated flow the pump curve is taken as a straight line from the rated point to 150% flow at 65% rated pressure (NFPA 20-2022 6.2.1 minimum). Use the certified curve to confirm."
     },
     {
      "sel": "#demandPointsBody tr:nth-child(2) td:nth-child(5)",
