@@ -2,6 +2,7 @@
 // Expected values typed from NFPA 101 Table A.7.6 as read on NFPA LiNK, 12/27/2026, not from app output.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const L = createRequire(import.meta.url)('./assets/nfpa-limits.js');
 const g = (id) => L.GROUPS.find((x) => x.id === id);
@@ -57,3 +58,10 @@ test('7.7.2(1): 50% both editions; 2024 allows 75% with vestibules and a sprinkl
   assert.equal(L.dischargeCheck({ edition: '2024', requiredStairs: 3, insideStairs: 2 }).allowed, 1);
   assert.equal(L.dischargeCheck({ edition: '2024' }).ok, null);
 });
+
+test('IBC path names both Florida Building Code editions (FBC 8th on IBC 2021, FBC 9th on IBC 2024)', () => {
+  const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8')
+  const app = fs.readFileSync(new URL('./assets/app.js', import.meta.url), 'utf8')
+  assert.match(html, /serve both the FBC 9th Edition \(IBC 2024 base\) and the 8th Edition \(IBC 2021 base\)/)
+  assert.match(app, /1020\.5 dead ends \(same values in FBC 8th and 9th Editions\)/)
+})

@@ -180,7 +180,7 @@
       title: "International Building Code (IBC)",
       loadTable: "IBC Table 1004.5",
       capacityRef: "IBC §1005.3",
-      travelRef: "IBC 2024 Table 1017.2 travel · Table 1006.2.1 common path · 1020.5 dead ends",
+      travelRef: "IBC 2024 Table 1017.2 travel · Table 1006.2.1 common path · 1020.5 dead ends (same values in FBC 8th and 9th Editions)",
       loadUses: IBC_LOAD_USES,
       occGroups: IBC_OCC_GROUPS,
       defaultOcc: "B",
