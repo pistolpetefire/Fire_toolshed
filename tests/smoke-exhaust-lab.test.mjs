@@ -81,6 +81,7 @@ test('smoke edition: default is NFPA 92-2021 and citations follow the picker', (
   const f8 = () => app.formulas.find((f) => f.id === 'F-008').source
   assert.match(f8(), /^NFPA 92 \(2021\), Eq\. 5\.6\.3b/)
   setEdition('2024'); assert.equal(app.nfpa92Label(), 'NFPA 92-2024'); assert.match(f8(), /^NFPA 92 \(2024\)/)
+  setEdition('2018'); assert.equal(app.nfpa92Label(), 'NFPA 92-2018'); assert.match(f8(), /^NFPA 92 \(2018\)/)
   setEdition('2021'); assert.match(f8(), /^NFPA 92 \(2021\)/)
   console.log('  default ' + app.nfpa92Label() + '; F-008 source: ' + f8())
 })
@@ -90,6 +91,8 @@ test('smoke edition: numeric results identical for 2021 and 2024 (3 hand-calc sc
     setEdition('2021'); const a = numericOutputs(run(o))
     setEdition('2024'); const b = numericOutputs(run(o))
     assert.deepEqual(b, a, id)
+    setEdition('2018'); const c = numericOutputs(run(o))
+    assert.deepEqual(c, a, id + ' (2018, FFPC 8th Edition)')
     console.log(`  ${id}: ${Object.keys(a).length} numeric outputs equal; Vmax ${a.vmaxCfm.toFixed(0)} cfm, required ${a.requiredCfm.toFixed(0)} cfm`)
   }
   setEdition('2021')
@@ -100,10 +103,10 @@ test('smoke edition: page shows the picker (2021 default, 2024 option), the edit
   try {
     const page = await dumpDom(`${s.base}/smoke-exhaust-lab/app/`, 8000)
     const sel = (page.match(/<select id="nfpa92Edition"[\s\S]*?<\/select>/) || [''])[0]
-    assert.match(sel, /<option value="2021" selected/); assert.match(sel, /value="2024"/)
+    assert.match(sel, /<option value="2021" selected/); assert.match(sel, /value="2024"/); assert.match(sel, /<option value="2018">2018 \(Florida 8th Ed\.\)/)
     const line = text((page.match(/<p id="codeEdition"[\s\S]*?<\/p>/) || [''])[0]).trim()
     console.log('  ' + line)
-    assert.match(line, /^Code basis: NFPA 92-2021 · Florida 9th Edition reference · Plugholing verified against NFPA 92-2021 and 2024 text/)
+    assert.match(line, /^Code basis: NFPA 92-2021 · Florida 9th Edition reference · Plugholing verified against NFPA 92-2018, 2021 and 2024 text/)
     assert.match(text(page), /NFPA 92 edition NFPA 92-2021/, 'report shows the edition')
   } finally { await s.close() }
 })
@@ -114,7 +117,7 @@ import { execFileSync as _x } from 'node:child_process'
 test('smoke E: note says "verified against 2021 and 2024 text" with the checked clauses, and no longer says "same"/inferred', () => {
   const n = app.NFPA92_SAME_NOTE
   console.log('  ' + n)
-  assert.match(n, /^Plugholing verified against NFPA 92-2021 and 2024 text: /)
+  assert.match(n, /^Plugholing verified against NFPA 92-2018, 2021 and 2024 text: /)
   for (const k of ['Eq. 5.6.3a/b (452 / 4.16)', 'location factor γ 1.0 / 0.5 / 0.5 (5.6.4–5.6.6)', 'd/Di > 2 (5.6.7)', 'Ks = 0.5 (5.5.5.2)']) assert.ok(n.includes(k), k)
   assert.doesNotMatch(n, /inferred|are the same in NFPA 92/)
 })

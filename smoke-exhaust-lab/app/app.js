@@ -17,13 +17,17 @@ const STORAGE_KEY = "smokeExhaustScenarioLab.v1";
  * plugholing, 5.6.3 Vmax, 5.6.7-5.6.9 inlets) are the same in 2021 and 2024, so the edition changes citations only.
  * Plugholing verified against the NFPA 92-2021 and 2024 text (NFPA LiNK, Fire Code Mater, 2026-10-17): Eq. 5.6.3a/b
  * (452 / 4.16), gamma 1.0 / 0.5 / 0.5 (5.6.4-5.6.6), d/Di > 2 (5.6.7), Ks = 0.5 (5.5.5.2).
+ * NFPA 92-2018 (FFPC 8th Edition reference) read on NFPA LiNK 2026-12-27: the same 5.5.1.1 plume constants
+ * (SI 0.166 / 0.071 / 0.0018 / 0.032, 5.5.1.4 convective fraction 0.7), 5.5.5 with Ks 1.0 (5.5.5.1) and 0.5 (5.5.5.2),
+ * Eq. 5.6.3a/b 452 / 4.16, gamma 1.0 / 0.5 / 0.5, d/Di > 2, Di = 2ab/(a+b) (5.6.8) and 5.6.9a/b 0.065 / 0.9.
  */
 const NFPA92_EDITIONS = {
+  "2018": { label: "NFPA 92-2018", note: "Florida 8th Edition reference" },
   "2021": { label: "NFPA 92-2021", note: "Florida 9th Edition reference" },
   "2024": { label: "NFPA 92-2024", note: "current NFPA edition" },
 };
 const NFPA92_SAME_NOTE =
-  "Plugholing verified against NFPA 92-2021 and 2024 text: Eq. 5.6.3a/b (452 / 4.16), location factor γ 1.0 / 0.5 / 0.5 (5.6.4–5.6.6), d/Di > 2 (5.6.7) and Ks = 0.5 (5.5.5.2) are identical; results do not change with the edition.";
+  "Plugholing verified against NFPA 92-2018, 2021 and 2024 text: Eq. 5.6.3a/b (452 / 4.16), location factor γ 1.0 / 0.5 / 0.5 (5.6.4–5.6.6), d/Di > 2 (5.6.7) and Ks = 0.5 (5.5.5.2) are identical; results do not change with the edition.";
 let nfpa92Edition = "2021";
 function nfpa92Label() {
   return (NFPA92_EDITIONS[nfpa92Edition] || NFPA92_EDITIONS["2021"]).label;
@@ -2572,7 +2576,7 @@ function versionLabel() {
 function applyNfpa92Edition() {
   const cite = nfpa92Cite();
   formulas.forEach((f) => {
-    if (typeof f.source === "string") f.source = f.source.replace(/NFPA 92 \((2021|2024)\)/g, cite);
+    if (typeof f.source === "string") f.source = f.source.replace(/NFPA 92 \((2018|2021|2024)\)/g, cite);
   });
   const doc = SOURCE_DOCUMENTS.find((d) => /^NFPA-92-/.test(d.id));
   if (doc) {
