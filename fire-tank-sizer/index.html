@@ -110,12 +110,12 @@
           <p class="hint">Sprinklered throughout: 25% of the table flow, not below 1,000 gpm (600 gpm with quick-response throughout), and not above 2,000 gpm. Duration is not above 2 hours. The tank uses the greater of this fire flow and the sprinkler demand, not the sum. <strong>AHJ may modify.</strong></p>
           <div class="field-grid two">
             <div class="field">
-              <label for="nfpaEdition">NFPA 1 edition (labels)</label>
+              <label for="nfpaEdition">NFPA 1 edition</label>
               <select id="nfpaEdition">
-                <option value="2021" selected>2021 — §18.4.5.3 and §18.4.5.4</option>
-                <option value="2024">2024 — §18.4.4 (renumbered)</option>
+                <option value="2021" selected>2021 (FFPC 8th Edition), §18.4.5</option>
+                <option value="2024">2024 (FFPC 9th Edition), §18.4.4</option>
               </select>
-              <span class="sub">Labels only. 2024 subsection numbers are not stated.</span>
+              <span class="sub">The FFPC applies the new edition to buildings whose building permit is issued on or after 12/31/2026 (F.S. 633.208(4)); many fire departments use the permit application date. Same rules, renumbered.</span>
             </div>
             <div class="field">
               <label for="nfpaGroup">Construction type</label>
@@ -417,7 +417,7 @@
 
           <h3>NFPA 1 required fire flow</h3>
           <ul>
-            <li><strong>Edition:</strong> 2021 cites §18.4.5.3 (reduction, floors, and the 2,000 gpm / 2 hour cap) and §18.4.5.4 (greater of fire flow and sprinkler demand). 2024 cites §18.4.4 for the same rules. The edition does not change the math, and this tool does not invent 2024 subsection numbers.</li>
+            <li><strong>Edition:</strong> 2021 cites §18.4.5.3.2 to 18.4.5.3.4 (reduction, floors, and the 2,000 gpm / 2 hour cap) and §18.4.5.4 (greater of fire flow and sprinkler demand). 2024 cites §18.4.4.3.2 to 18.4.4.3.4 and §18.4.4.4 for the same rules. The edition does not change the math.</li>
             <li><strong>Construction and area:</strong> Lookup uses the toolshed area bands (the same bands as the Hydrant Loop Sizer). Type II (000) is the IIB group. Type V (000) is VB.</li>
             <li><strong>Sprinklered throughout:</strong> Flow = the smaller of 2,000 gpm and the larger of 25% of the table flow and the floor. The floor is 1,000 gpm, or 600 gpm when quick-response sprinklers are used throughout. Duration = the smaller of the table duration and 2 hours. The result is labeled <strong>AHJ may modify</strong>.</li>
             <li><strong>Table flow and duration overrides:</strong> Type the adopted table's numbers when you do not want the lookup. Leave them blank to use the lookup. Do not type a guessed code value.</li>
@@ -494,7 +494,7 @@
 
   <script src="../shared/water-path-shell.js?v=8"></script>
   <script src="../shared/report-logo.js?v=1.4.0"></script>
-  <script src="../shared/nfpa1-fire-flow.js?v=1.2.1"></script>
+  <script src="../shared/nfpa1-fire-flow.js?v=1.3.0"></script>
   <script src="./assets/tank-options.js?v=1.4.1"></script>
   <script src="./assets/app.js?v=1.4.1"></script>
 <aside class="noprint" style="padding:12px 20px;text-align:center;font:14px system-ui"><a href="../peer-review/" target="_blank" rel="noopener">Use this result in a Peer Review Case ↗</a></aside><aside class="noprint" style="text-align:center;padding:12px"><a href="../water-supply-review/">Open the related technical review →</a></aside></body>

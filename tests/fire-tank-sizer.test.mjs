@@ -61,7 +61,7 @@ test('a shell the prefab catalog can cover still selects the same tank, and the 
   const page = readFileSync(join(ROOT, 'fire-tank-sizer/index.html'), 'utf8')
   assert.match(page, /assets\/app\.js\?v=1\.4\.1/)
   assert.match(page, /tank-options\.js\?v=1\.4\.1/)
-  assert.match(page, /nfpa1-fire-flow\.js\?v=1\.2\.1/)
+  assert.match(page, /nfpa1-fire-flow\.js\?v=1\.3\.0/)
   assert.match(page, /Code basis: NFPA 22-2023 · Not a sealed NFPA 22 design/)
   assert.doesNotMatch(page, /<option value="aip"/)
   assert.match(page, /shared\/verify-tab\.js\?v=1\.4\.0/)

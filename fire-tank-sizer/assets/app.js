@@ -922,7 +922,7 @@
       return false;
     }
 
-    // NFPA 1 §18.4.5.4 / 2024 §18.4.4: the greater of the two demands, never the sum.
+    // NFPA 1-2021 §18.4.5.4 / 2024 §18.4.4.4: the greater of the two demands, never the sum.
     const supply = window.Nfpa1FireFlow
       ? window.Nfpa1FireFlow.greaterOfSupply(ffFlow, ffDur, sprFlow, sprDur)
       : null;
