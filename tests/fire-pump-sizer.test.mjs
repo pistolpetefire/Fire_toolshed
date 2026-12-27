@@ -52,21 +52,21 @@ test('pump: suction direct single / range and hydrant curve minus losses; certif
   assert.equal(R.certifiedCheck(0, 0, 500, 170.6), null)
 })
 
-test('pump page: shows NFPA 20-2022 and the Verification tab passes 50/50 (duty check on required net, demand points, shutoff)', async () => {
+test('pump page: shows NFPA 20-2022 and the Verification tab passes 53/53 (duty check on required net, demand points, shutoff)', async () => {
   const s = await serve()
   try {
     const page = await dumpDom(`${s.base}/fire-pump-sizer/`, 8000)
     assert.match(text(page), /NFPA 20-2022/)
-    assert.match(page, /id="appVersion">v2\.8\.0</)
+    assert.match(page, /id="appVersion">v2\.9\.0</)
     // Retry kept: with the service worker no longer registered during verification (v2.7.1), headless Chrome still leaves one
     // hidden verification frame blank in about 2 of 20 runs (one case); a rerun is clean. Up to 4 attempts, each logged.
     let st = ''
     for (let i = 1; i <= 4; i++) {
       st = text(verifyStatus(await dumpDom(`${s.base}/fire-pump-sizer/?ftverifyrun=1`, 120000))).trim()
       console.log(`  attempt ${i}: ${st}`)
-      if (/^50 of 50 checks pass/.test(st)) break
+      if (/^53 of 53 checks pass/.test(st)) break
     }
-    assert.match(st, /^50 of 50 checks pass/)
+    assert.match(st, /^53 of 53 checks pass/)
   } finally { await s.close() }
 })
 
@@ -192,28 +192,29 @@ test('pump v2.7.3: verification scripts load in the head, before the app', () =>
   const html = readFileSync(join(ROOT, 'fire-pump-sizer/index.html'), 'utf8')
   const head = html.slice(0, html.indexOf('</head>'))
   assert.match(head, /shared\/verify-tab\.js\?v=2\.7\.3/)
-  assert.match(head, /assets\/verify-cases\.js\?v=2\.7\.3/)
+  assert.match(head, /assets\/verify-cases\.js\?v=2\.9\.0/)
   assert.ok(html.indexOf('verify-tab.js') < html.indexOf('assets/app.js'), 'tab script before app.js')
   assert.ok(html.indexOf('verify-cases.js') < html.indexOf('assets/app.js'), 'cases before app.js')
 })
 
-test('pump v2.8.0: version, app.js query, report script, and service-worker cache move together', () => {
+test('pump v2.9.0: version, app.js query, report script, and service-worker cache move together', () => {
   const html = readFileSync(join(ROOT, 'fire-pump-sizer/index.html'), 'utf8')
   const js = readFileSync(join(ROOT, 'fire-pump-sizer/assets/app.js'), 'utf8')
   const sw = readFileSync(join(ROOT, 'fire-pump-sizer/sw.js'), 'utf8')
   const rd = readFileSync(join(ROOT, 'fire-pump-sizer/README.md'), 'utf8')
-  assert.match(js, /APP_VERSION = '2\.8\.0'/)
-  assert.match(js, /SW_CACHE = 'fire-pump-sizer-v14'/)
-  assert.match(html, /id="appVersion">v2\.8\.0</)
-  assert.match(html, /assets\/app\.js\?v=2\.8\.0/)
-  assert.match(html, /assets\/pump-report\.js\?v=2\.8\.0/)
-  assert.match(html, /pump-rules\.js\?v=2\.7\.4/)
+  assert.match(js, /APP_VERSION = '2\.9\.0'/)
+  assert.match(js, /SW_CACHE = 'fire-pump-sizer-v15'/)
+  assert.match(html, /id="appVersion">v2\.9\.0</)
+  assert.match(html, /assets\/app\.js\?v=2\.9\.0/)
+  assert.match(html, /assets\/pump-report\.js\?v=2\.9\.0/)
+  assert.match(html, /pump-rules\.js\?v=2\.8\.0/)
   assert.match(html, /nfpa1-fire-flow\.js\?v=1\.3\.0/)
   assert.match(html, /id="btnPrintReport"/)
-  assert.match(sw, /const CACHE = 'fire-pump-sizer-v14'/)
-  assert.match(sw, /app\.js\?v=2\.8\.0/)
-  assert.match(sw, /pump-report\.js\?v=2\.8\.0/)
-  assert.match(sw, /pump-rules\.js\?v=2\.7\.4/)
+  assert.match(sw, /const CACHE = 'fire-pump-sizer-v15'/)
+  assert.match(sw, /app\.js\?v=2\.9\.0/)
+  assert.match(sw, /pump-report\.js\?v=2\.9\.0/)
+  assert.match(sw, /pump-rules\.js\?v=2\.8\.0/)
+  assert.match(rd, /\*\*2\.9\.0\.\*\*[^\n]*NFPA 20-2019/)
   assert.match(rd, /\*\*2\.8\.0\.\*\*[^\n]*Print/)
   assert.match(rd, /\*\*2\.7\.4\.\*\*/)
   assert.match(js, /pumpDischargePressure/)
@@ -297,12 +298,12 @@ test('pump v2.8.0 report: every empty input is flagged, and the curve and room a
   assert.match(html, /id="kept"/)
   assert.match(html, /Pump curve/)
   assert.match(html, /Not yet run/)
-  assert.equal(P.version, '2.8.0')
+  assert.equal(P.version, '2.9.0')
 })
 
-test('pump v2.7.3: the case file still defines 50 checks (a blank status was the missing script)', () => {
+test('pump v2.9.0: the case file defines 53 checks (a blank status was the missing script)', () => {
   const cases = readFileSync(join(ROOT, 'fire-pump-sizer/assets/verify-cases.js'), 'utf8')
-  assert.equal((cases.match(/"label":/g) || []).length, 50)
+  assert.equal((cases.match(/"label":/g) || []).length, 53)
   assert.match(cases, /window\.FT_VERIFY_CASES/)
 })
 
@@ -393,4 +394,33 @@ test('pump v2.7.4: Type IIB (000) at 205,000 ft² sprinklered is 2,000 gpm at 20
   const legacyFlag = R.compareImportedFireFlow(legacy, FF.requiredFireFlow)
   assert.equal(legacyFlag.match, false)
   assert.match(legacyFlag.message, /does not match the Fire Flow calculator/)
+})
+
+test('pump v2.9.0: NFPA 20 edition picker, 2019 fuel tank is 1 gal/hp + 10% whatever the rate, 2022 uses 12 h at the rate', () => {
+  const PR = require('../fire-pump-sizer/assets/pump-rules.js')
+  assert.equal(PR.suggestEdition('2026-12-30'), '2019')
+  assert.equal(PR.suggestEdition('2026-12-31'), '2022')
+  // 2022 11.4.1.3.1: 6 gal/h x 12 h x 1.10 = 79.2 -> 80; 11.4.1.3.1.1 (rate unknown): 280 hp x 1.10 = 308
+  assert.equal(PR.dieselFuelTankGal(280, 6, 12, '2022'), 80)
+  assert.equal(PR.dieselFuelTankGal(280, null, 12, '2022'), 308)
+  // 2019 11.4.1.3.1: 1 gal per hp + 5% + 5%, the rate does not change it
+  assert.equal(PR.dieselFuelTankGal(280, 6, 12, '2019'), 308)
+  assert.equal(PR.dieselFuelTankGal(280, null, 12, '2019'), 308)
+  // 2019 with a UFC 24 h runtime and a rate: 30 gal/h x 24 x 1.10 = 792 governs over 308
+  assert.equal(PR.dieselFuelTankGal(280, 30, 24, '2019'), 792)
+  PR.setEdition('2019')
+  assert.equal(PR.EDITION, 'NFPA 20-2019')
+  assert.match(PR.reliefGuidance('electric', 175, 50, 175), /NFPA 20-2019 4\.20\.1\.1/)
+  assert.match(PR.BEYOND_RATED_NOTE, /NFPA 20-2019 6\.2\.1/)
+  assert.match(PR.fuelTankNote(), /NFPA 20 \(2019\) 11\.4\.1\.3\.1: at least 1 gal per hp/)
+  PR.setEdition('2022')
+  assert.equal(PR.EDITION, 'NFPA 20-2022')
+  assert.match(PR.fuelTankNote(), /11\.4\.1\.3\.1\.1/)
+  const html = readFileSync(join(ROOT, 'fire-pump-sizer/index.html'), 'utf8')
+  assert.match(html, /id="nfpa20Edition"/)
+  assert.match(html, /NFPA 20-2019 \(FFPC 8th Edition\)/)
+  assert.match(html, /NFPA 20-2022 \(FFPC 9th Edition\)/)
+  const RP = require('../fire-pump-sizer/assets/pump-report.js')
+  const pts = RP.testPoints ? RP.testPoints({ ratedGPM: 1000, ratedPSI: 100, nfpa20Edition: '2019' }) : null
+  if (pts) assert.match(pts[2].note, /NFPA 20-2019 §6\.2\.1/)
 })

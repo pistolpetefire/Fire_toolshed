@@ -113,6 +113,8 @@ fire-pump-sizer/
 
 ## Version
 
+**2.9.0** — NFPA 20-2019 (FFPC 8th Edition) or NFPA 20-2022 (FFPC 9th Edition) picker.
+
 **2.8.0** — Standalone Print / Save PDF report, plus a link to the Complete Water Supply Summary.
 
 ## Print / Save PDF
@@ -127,6 +129,7 @@ The [Complete Water Supply Summary](../water-supply-summary/) reads the saved ch
 
 ## Changelog
 
+- **2.9.0.** NFPA 20 edition picker in the header: NFPA 20-2019 for the FFPC 8th Edition, NFPA 20-2022 for the FFPC 9th Edition (permits issued on or after 12/31/2026, F.S. 633.208(4)). It defaults by today's date, and a saved project keeps its edition. Both editions were read on NFPA LiNK: 6.2.1 (150% flow at 65% head), 6.2.2 (shutoff not over 140%), 4.20.1.1 and 4.20.1.2 match. The diesel fuel tank differs: 2019 11.4.1.3.1 is 1 gal per hp + 5% + 5% whatever the consumption rate; 2022 sizes 12 h at the entered rate and falls back to 1 gal per hp (11.4.1.3.1.1). The 150% point now cites 6.2.1. Labels, the copy text and the printout name the chosen edition. Service worker cache is `fire-pump-sizer-v15`.
 - **2.8.0.** Standalone Print / Save PDF report in `assets/pump-report.js`. It includes the project, shared logo, inputs, labeled sprinkler and fire-flow captures, the greater-of governing demand, the pump rating, NFPA 20-2022 §6.2 churn / 100% / 150% points, the curve, the driver estimate, the room plan, and code notes. Missing inputs are flagged before print. Discharge pressure is the sprinkler capture or the user entry, never the hydrant residual. Service worker cache is `fire-pump-sizer-v12`. The 2.7.4 import fixes stay: Import Fire Flow does not write the 20 psi hydrant residual into System Demand Pressure. Report logo options stay the shared list (AI&P + Benham, Benham, MeadHunt JV, Haskell, upload). Help describes the new report.
 - **2.7.4.** Import Fire Flow no longer writes the 20 psi hydrant residual into System Demand Pressure. That residual stays a hydrant reference. Pump discharge pressure comes from the sprinkler capture or from the value you enter. The estimating recommendation labels each flow, duration, and gallon figure with its source, and it warns when those values do not multiply. An imported fire flow is checked against the Fire Flow calculator for the saved inputs. Service worker cache was `fire-pump-sizer-v11`. Report logo options stay the shared list (AI&P + Benham, Benham, MeadHunt JV, Haskell, upload). Help remains.
 - **2.7.3.** The Verification tab is wired again. `shared/verify-tab.js` and `assets/verify-cases.js` load in the page head, before the app script, so `?ftverifyrun=1` can run the 50 checks. They were missing, which left the status blank in headless runs. Service worker cache is `fire-pump-sizer-v10`. Report logo options stay the shared list (AI&P + Benham, Benham, MeadHunt JV, Haskell, upload). Help is unchanged. No calculation change.

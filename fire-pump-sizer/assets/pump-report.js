@@ -1,5 +1,5 @@
 /**
- * Fire Pump Sizer — standalone printable report (v2.8.0).
+ * Fire Pump Sizer — standalone printable report (v2.9.0).
  * Reads the open page and saved captures. Does not size the pump and does not import demands.
  * Pump discharge pressure comes from the sprinkler capture or the System Demand Pressure entry.
  * The hydrant residual, including the fire-flow 20 psi residual, is never used as discharge pressure.
@@ -13,7 +13,12 @@
 })(typeof window !== "undefined" ? window : this, function () {
   "use strict";
 
-  var VERSION = "2.8.0";
+  var VERSION = "2.9.0";
+
+  /** NFPA 20 edition label from the snapshot (FFPC 8th = 2019, FFPC 9th = 2022). */
+  function edLabel(snap) {
+    return "NFPA 20-" + (snap && String(snap.nfpa20Edition) === "2019" ? "2019" : "2022");
+  }
 
   function num(v) {
     var n = parseFloat(v);
@@ -159,22 +164,23 @@
     };
   }
 
-  /** NFPA 20-2022 §6.2 points: churn (entered or the 140% limit), 100% rated, 150% flow at 65% pressure. */
+  /** NFPA 20 §6.2 points (same in 2019 and 2022): churn (entered or the 140% limit), 100% rated, 150% flow at 65% pressure. */
   function testPoints(snap, demand) {
     var q = num(snap && snap.ratedGPM);
     var p = num(snap && snap.ratedPSI);
     if (!(q > 0) || !(p > 0)) return [];
     var churnIn = num(snap.churnPSI);
     var churn = Number.isFinite(churnIn) && churnIn > 0 ? churnIn : p * 1.4;
+    var E = edLabel(snap);
     var rows = [
       {
         name: "Churn (shutoff)",
         flow: 0,
         psi: round1(churn),
-        note: Number.isFinite(churnIn) && churnIn > 0 ? "Entered churn. Limit is 140% of rated pressure (NFPA 20-2022 §6.2)." : "Shown at the 140% limit (NFPA 20-2022 §6.2).",
+        note: Number.isFinite(churnIn) && churnIn > 0 ? "Entered churn. Limit is 140% of rated pressure (" + E + " §6.2.2)." : "Shown at the 140% limit (" + E + " §6.2.2).",
       },
-      { name: "100% rated", flow: round0(q), psi: round1(p), note: "Rated capacity and pressure (NFPA 20-2022 §6.2)." },
-      { name: "150% flow", flow: round0(q * 1.5), psi: round1(p * 0.65), note: "150% of rated flow at not less than 65% of rated pressure (NFPA 20-2022 §6.2)." },
+      { name: "100% rated", flow: round0(q), psi: round1(p), note: "Rated capacity and pressure (" + E + " §6.2)." },
+      { name: "150% flow", flow: round0(q * 1.5), psi: round1(p * 0.65), note: "150% of rated flow at not less than 65% of rated pressure (" + E + " §6.2.1)." },
     ];
     if (demand && demand.dischargePsi > 0) {
       var dq = num(snap.systemFlow);
@@ -267,6 +273,7 @@
     add("Rated pump flow (gpm)", snap.ratedGPM, true);
     add("Rated pump pressure (psi)", snap.ratedPSI, true);
     add("Churn pressure (psi)", snap.churnPSI, false);
+    add("NFPA 20 edition", edLabel(snap), false);
     add("Driver", snap.driverType, true);
     if (snap.driverType === "diesel") {
       add("Diesel runtime (h)", snap.dieselRuntime, false);
@@ -397,14 +404,14 @@
       : "<p class=\"banner screen-only\"><strong>Not yet run.</strong> The pump room plan has not been drawn. Open the Pump Room Size tab after a rating is entered, then print again.</p>";
     var code = snap.codeNotesHtml
       ? snap.codeNotesHtml
-      : "<ul><li>Performance points follow NFPA 20-2022 §6.2: rated duty, churn not over 140% of rated pressure, and 150% flow at not less than 65% of rated pressure.</li><li>UFC 3-600-01 applies when UFC mode is on. Confirm the adopted edition.</li><li>Diesel fuel storage, when used, follows NFPA 20-2022 §11.4.</li></ul>";
+      : "<ul><li>Performance points follow " + edLabel(snap) + " §6.2: rated duty, churn not over 140% of rated pressure, and 150% flow at not less than 65% of rated pressure.</li><li>UFC 3-600-01 applies when UFC mode is on.</li><li>Diesel fuel storage, when used, follows " + edLabel(snap) + " §11.4.1.3.</li></ul>";
 
     return (
       "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Fire Pump Sizer report</title><style>" + CSS + "</style></head><body><main>" +
       logo +
       "<h1>Fire Pump Sizer: preliminary report</h1>" +
       "<p class=\"meta\">Fire Toolshed · Fire Pump Sizer v" + esc(VERSION) + (when ? " · " + esc(when) : "") +
-      " · Code basis: NFPA 20-2022 §6.2" + (snap.ufcMode ? " and UFC 3-600-01" : "") + ". Not a sealed design.</p>" +
+      " · Code basis: " + edLabel(snap) + " §6.2" + (snap.ufcMode ? " and UFC 3-600-01" : "") + ". Not a sealed design.</p>" +
       "<section class=\"card\"><h2>Project</h2><p><strong>Project</strong> " + esc(snap.projectName || "—") +
       "<br><strong>UFC mode</strong> " + (snap.ufcMode ? "On" : "Off") +
       "<br><strong>Driver</strong> " + esc(snap.driverType || "—") +
@@ -476,6 +483,7 @@
       lockedRotorA: val("lockedRotorA"),
       otherFlaA: val("otherFlaA"),
       fuelRateGph: val("fuelRateGph"),
+      nfpa20Edition: val("nfpa20Edition"),
       demand2: pair(val("dpName2"), val("dpFlow2"), val("dpPress2")),
       demand3: pair(val("dpName3"), val("dpFlow3"), val("dpPress3")),
       demand4: pair(val("dpName4"), val("dpFlow4"), val("dpPress4")),

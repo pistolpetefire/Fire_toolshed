@@ -11,9 +11,9 @@
   const FIREFLOW_HANDOFF_KEY = 'fireToolshed.fireFlowHandoff.v1';
   /** Shared handoff to Fire Tank Sizer */
   const PUMP_HANDOFF_KEY = 'fireToolshed.pumpHandoff.v1';
-  const APP_VERSION = '2.8.0';
+  const APP_VERSION = '2.9.0';
   /** Current service worker cache name; keep in step with CACHE in sw.js. */
-  const SW_CACHE = 'fire-pump-sizer-v14';
+  const SW_CACHE = 'fire-pump-sizer-v15';
   /** NFPA 291 / water-supply curve exponent (matches Flow Test + Sprinkler apps) */
   const SUPPLY_EXPONENT = 1.85;
 
@@ -40,12 +40,20 @@
     for (const r of NEC_240_6A) if (r >= amps - 1e-9) return r;
     return null;
   }
-  // NFPA 20 (2022) 11.4.1.3.1: tank for at least 12 h at the manufacturer's fuel consumption rate, plus 5% expansion
-  // and 5% sump. 11.4.1.3.1.1: when the rate is not known, at least 1 gal per hp plus 5% + 5%.
-  // A longer required runtime (for example UFC) is applied only with an entered consumption rate.
+  // Diesel fuel tank by the selected NFPA 20 edition (2019 11.4.1.3.1; 2022 11.4.1.3.1 and 11.4.1.3.1.1). See pump-rules.js.
   function dieselFuelTankGal(hp, rateGph, runtimeH) {
-    if (rateGph && rateGph > 0) return Math.ceil(rateGph * Math.max(12, runtimeH || 12) * 1.10);
-    return Math.ceil(hp * 1.0 * 1.10);
+    return window.PumpRules.dieselFuelTankGal(hp, rateGph, runtimeH);
+  }
+
+  // Reads the NFPA 20 edition picker and refreshes every label that names the edition.
+  function syncEdition() {
+    const PR = window.PumpRules;
+    if (!PR || !PR.setEdition) return;
+    const sel = $('nfpa20Edition');
+    PR.setEdition(sel ? sel.value : '2022');
+    const lab = PR.EDITION;
+    ['codeBasis', 'pumpReqBasis', 'footerBasis'].forEach((id) => setText(id, lab));
+    setText('dieselNote', PR.fuelTankNote());
   }
 
   function num(id, fallback) {
@@ -580,6 +588,7 @@
       driverType: getDriverType(),
       voltage: $('voltage')?.value,
       dieselRuntime: $('dieselRuntime')?.value,
+      nfpa20Edition: $('nfpa20Edition')?.value,
       lockedRotorA: $('lockedRotorA')?.value,
       otherFlaA: $('otherFlaA')?.value,
       fuelRateGph: $('fuelRateGph')?.value,
@@ -641,6 +650,7 @@
       assign('ratedPSI', s.ratedPSI);
       assign('voltage', s.voltage);
       assign('dieselRuntime', s.dieselRuntime);
+      if (s.nfpa20Edition) assign('nfpa20Edition', s.nfpa20Edition);
       assign('lockedRotorA', s.lockedRotorA);
       assign('otherFlaA', s.otherFlaA);
       assign('fuelRateGph', s.fuelRateGph);
@@ -694,6 +704,7 @@
   }
 
   function calculateAll() {
+    syncEdition();
     updateSimplifiedPreview();
 
     const systemFlow = num('systemFlow');
@@ -977,7 +988,7 @@
     const churnPSI = churnIn != null ? churnIn : ratedPSI * 1.4;
     const cd = window.calculatedData || {};
     const stat = Number.isFinite(cd.maxStaticPSI) ? cd.maxStaticPSI : 0;
-    const total = churnPSI + stat; // churn + max static suction (NFPA 20-2022), not churn alone
+    const total = churnPSI + stat; // churn + max static suction (NFPA 20), not churn alone
     const relief = window.PumpRules.reliefGuidance(getDriverType(), churnPSI, stat, 175);
 
     if (total >= 170) {
@@ -1052,7 +1063,7 @@
     return pts;
   }
 
-  // NFPA 20-2022: multiple demand points, minimum shutoff (straight line shutoff -> rated), certified point, max discharge.
+  // NFPA 20: multiple demand points, minimum shutoff (straight line shutoff -> rated), certified point, max discharge.
   function updatePumpRequirement() {
     const PR = window.PumpRules;
     const cd = window.calculatedData || {};
@@ -1858,7 +1869,7 @@
       text += `Min Fuel Tank: ${$('fuelTank')?.textContent || '—'}\n`;
     }
 
-    text += `\nPUMP-CURVE REQUIREMENT (NFPA 20-2022)\n`;
+    text += `\nPUMP-CURVE REQUIREMENT (${window.PumpRules.EDITION})\n`;
     text += `Required net: ${$('reqNet')?.textContent || '—'} · Min shutoff: ${$('minShutoff')?.textContent || '—'}\n`;
     text += `Max discharge: ${$('maxDischarge')?.textContent || '—'} (${$('componentFlag')?.textContent || ''})\n`;
     text += `Certified check: ${$('certResult')?.textContent || '—'} ${$('certCurveMsg')?.textContent || ''}\n`;
@@ -1866,7 +1877,7 @@
     if ($('beyondRatedNote')?.textContent) text += $('beyondRatedNote').textContent + '\n';
     (data.demandPoints || []).forEach((p) => { text += `  ${p.name}: ${Math.round(p.flow)} gpm @ ${p.discharge.toFixed(1)} psi, net ${p.netReq.toFixed(1)} -> ${p.pass ? 'PASS' : 'FAIL'}${p.governing ? ' (governs)' : ''}\n`; });
     text += `\nVerification: ${$('verificationStatus')?.innerText || '—'}\n`;
-    text += 'References: NFPA 20-2022 + UFC 3-600-01 (2026)\n';
+    text += `References: ${window.PumpRules.EDITION} + UFC 3-600-01 (2026)\n`;
     text += 'Preliminary tool only — not a substitute for stamped design.\n';
 
     try {
@@ -1902,7 +1913,7 @@
       'Fire Pump Sizer — Help / Input Guide',
       `
       <p><strong>Purpose:</strong> Preliminary fire pump duty, driver, curve check, and room plan from system demand and optional hydrant test. <strong>Path:</strong> Flow Test → Sprinkler Estimator → <b>Fire Pump Sizer</b> → Tank Sizer.</p>
-      <p><strong>Print / Save PDF</strong> opens a standalone report (project, logo, inputs, sprinkler and fire-flow captures, governing demand, pump rating, NFPA 20-2022 §6.2 test points, curve, driver, room plan, and code notes). It checks every input and flags anything missing or not yet run. Pump discharge pressure on that report is the sprinkler capture or the System Demand Pressure you entered. The hydrant residual, including the fire-flow 20 psi residual, is not the discharge demand. <strong>Save Report</strong> downloads HTML + JSON. <strong>Copy Results</strong> copies a text summary. The <a href="../water-supply-summary/">Complete Water Supply Summary</a> gathers every saved step in the chain.</p>
+      <p><strong>Print / Save PDF</strong> opens a standalone report (project, logo, inputs, sprinkler and fire-flow captures, governing demand, pump rating, NFPA 20 §6.2 test points (2019 or 2022, same numbers), curve, driver, room plan, and code notes). It checks every input and flags anything missing or not yet run. Pump discharge pressure on that report is the sprinkler capture or the System Demand Pressure you entered. The hydrant residual, including the fire-flow 20 psi residual, is not the discharge demand. <strong>Save Report</strong> downloads HTML + JSON. <strong>Copy Results</strong> copies a text summary. The <a href="../water-supply-summary/">Complete Water Supply Summary</a> gathers every saved step in the chain.</p>
 
       <h3 style="margin:1rem 0 0.35rem;font-size:0.95rem;color:#1e3a8a">Primary duty</h3>
       <ul style="margin:0;padding-left:1.15rem">
@@ -2029,7 +2040,7 @@ ${
 }
 </div>
 <div class="box">
-<b>Pump-curve requirement (NFPA 20-2022)</b><br>
+<b>Pump-curve requirement (${esc(window.PumpRules.EDITION)})</b><br>
 ${esc($('suctionSource')?.textContent || '')}<br>
 Required net: ${esc($('reqNet')?.textContent)} · Minimum shutoff: ${esc($('minShutoff')?.textContent)} ${esc($('minShutoffMax')?.textContent)}<br>
 Max discharge: ${esc($('maxDischarge')?.textContent)} — ${esc($('componentFlag')?.textContent)}<br>
@@ -2174,6 +2185,10 @@ ${(data.demandPoints || []).map((p, i) => `${esc(p.name)}: ${Math.round(p.flow)}
     chartAvailable = typeof window.Chart === 'function';
     populateHazardSelect();
 
+    // Default edition by today's date; a saved project keeps its own edition.
+    if ($('nfpa20Edition') && window.PumpRules && window.PumpRules.suggestEdition) {
+      $('nfpa20Edition').value = window.PumpRules.suggestEdition(new Date().toISOString().slice(0, 10));
+    }
     const restored = loadState();
     if (!restored) {
       const h = hazardClasses.find((x) => x.id === 'aircraft') || hazardClasses[0];

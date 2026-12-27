@@ -1,11 +1,15 @@
 /**
- * Fire Pump Sizer — suction, multi-demand and pump-curve requirement rules (basis NFPA 20-2022).
+ * Fire Pump Sizer — suction, multi-demand and pump-curve requirement rules.
+ * Editions: NFPA 20-2019 (FFPC 8th Edition) and NFPA 20-2022 (FFPC 9th Edition). Checked on NFPA LiNK: 6.2.1 (150% flow at
+ * 65% rated head), 6.2.2 (shutoff not over 140%), 4.20.1.1 and 4.20.1.2 (121% diesel relief check) have the same numbers
+ * and section numbers in both. The diesel fuel tank differs: 2019 11.4.1.3.1 is 1 gal per hp + 5% + 5%; 2022 11.4.1.3.1
+ * is 12 h at the manufacturer's consumption rate + 5% + 5%, with 1 gal per hp only when the rate is not known (11.4.1.3.1.1).
  *  - Suction at demand flow: either the hydrant curve P(Q) = Ps - (Ps - Pr)(Q/Qt)^1.85 minus entered losses
  *    (backflow preventer, suction pipe friction, elevation), or a direct suction pressure (single value or min/max range).
  *    The MIN suction is used for demand checks (conservative); the MAX suction is used for maximum discharge pressure.
  *  - Required net pressure at a demand point = required discharge - suction (min).
  *  - Pump curve, conservative straight-line model: shutoff (0 gpm) to the rated point, then rated point to the
- *    150% flow point at 65% of rated pressure (NFPA 20-2022 6.2.2 minimums). A real centrifugal curve lies on or above
+ *    150% flow point at 65% of rated pressure (NFPA 20 6.2.1 minimums). A real centrifugal curve lies on or above
  *    this chord between those points, so the chord gives the minimum shutoff that guarantees the demand point.
  *  - Minimum shutoff for a demand at Q <= rated: S = (Pnet - Pr*Q/Qr) / (1 - Q/Qr), never less than rated pressure.
  *  - Maximum discharge = shutoff (churn) + maximum suction; above 175 psi, standard components are exceeded and
@@ -17,7 +21,36 @@
   else root.PumpRules = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const EDITION = 'NFPA 20-2022';
+  // FFPC 9th Edition applies to permits issued on or after this date (F.S. 633.208(4)).
+  const SWITCH_DATE = '2026-12-31';
+  let edition = '2022';
+  function setEdition(e) { edition = String(e) === '2019' ? '2019' : '2022'; return edition; }
+  function getEdition() { return edition; }
+  function suggestEdition(iso) { return iso && String(iso) >= SWITCH_DATE ? '2022' : '2019'; }
+  function ed() { return 'NFPA 20-' + edition; }
+  /** Minimum diesel fuel tank, gallons, rounded up.
+   *  2022: 11.4.1.3.1, rate x max(12 h, runtime) x 1.10 when the rate is known; 11.4.1.3.1.1, hp x 1.10 when it is not.
+   *  2019: 11.4.1.3.1, hp x 1.10 whatever the rate. A longer project runtime (for example UFC) with an entered rate is
+   *  applied as rate x runtime x 1.10 when that is larger. */
+  // Round off floating-point noise before rounding up (30 x 24 x 1.10 is 792, not 793).
+  const up = (x) => Math.ceil(Math.round(x * 1e6) / 1e6);
+  function dieselFuelTankGal(hp, rateGph, runtimeH, e) {
+    const y = e ? (String(e) === '2019' ? '2019' : '2022') : edition;
+    const rt = runtimeH || 12;
+    if (y === '2019') {
+      const base = hp * 1.10;
+      const longer = rateGph > 0 && rt > 12 ? rateGph * rt * 1.10 : 0;
+      return up(Math.max(base, longer));
+    }
+    if (rateGph && rateGph > 0) return up(rateGph * Math.max(12, rt) * 1.10);
+    return up(hp * 1.10);
+  }
+  function fuelTankNote(e) {
+    const y = e ? (String(e) === '2019' ? '2019' : '2022') : edition;
+    return y === '2019'
+      ? 'Tank per NFPA 20 (2019) 11.4.1.3.1: at least 1 gal per hp plus 5% expansion and 5% sump. A longer project runtime (for example UFC) is applied with an entered consumption rate when it needs more fuel.'
+      : "Tank per NFPA 20 (2022) 11.4.1.3.1: at least 12 h at the manufacturer's consumption rate plus 5% expansion and 5% sump; if the rate is not known (11.4.1.3.1.1), at least 1 gal per hp plus 5% + 5%. A longer runtime is applied only with an entered rate.";
+  }
   const EXP = 1.85;
   const r1 = (x) => Math.round(x * 10) / 10;
 
@@ -175,18 +208,18 @@
     return { hp: row[0], column: col, columnLabel: colLabel, flc, note: flc == null ? `No NEC 2023 Table 430.250 value for ${row[0]} hp at ${colLabel}` : `NEC 2023 Table 430.250: ${row[0]} hp, ${colLabel} column` };
   }
 
-  /** NFPA 20-2022 relief guidance: electric constant speed -> no relief valve (4.20.1.1); diesel -> 4.20.1.2 check. */
+  /** NFPA 20 relief guidance (same in 2019 and 2022): electric constant speed -> no relief valve (4.20.1.1); diesel -> 4.20.1.2 check. */
   function reliefGuidance(driver, churn, maxStatic, componentRating) {
     if (driver === 'diesel') {
       const p = 1.21 * churn + maxStatic;
       return p > componentRating
-        ? `Diesel: 121% of net shutoff + max static suction = ${r1(p)} psi exceeds ${componentRating} psi components; a pressure relief valve is required (NFPA 20-2022 4.20.1.2).`
-        : `Diesel: 121% of net shutoff + max static suction = ${r1(p)} psi within ${componentRating} psi components (NFPA 20-2022 4.20.1.2).`;
+        ? `Diesel: 121% of net shutoff + max static suction = ${r1(p)} psi exceeds ${componentRating} psi components; a pressure relief valve is required (${ed()} 4.20.1.2).`
+        : `Diesel: 121% of net shutoff + max static suction = ${r1(p)} psi within ${componentRating} psi components (${ed()} 4.20.1.2).`;
     }
-    return 'Electric constant-speed: pressure relief valves are not permitted unless specifically required (NFPA 20-2022 4.20.1.1); select components rated for the maximum discharge.';
+    return 'Electric constant-speed: pressure relief valves are not permitted unless specifically required (' + ed() + ' 4.20.1.1); select components rated for the maximum discharge.';
   }
 
-  const BEYOND_RATED_NOTE = 'Assumption: past rated flow the pump curve is taken as a straight line from the rated point to 150% flow at 65% rated pressure (NFPA 20-2022 minimum). Use the certified curve to confirm.';
+  function beyondRatedNote() { return 'Assumption: past rated flow the pump curve is taken as a straight line from the rated point to 150% flow at 65% rated pressure (' + ed() + ' 6.2.1 minimum). Use the certified curve to confirm.'; }
 
   function fmtInt(n) {
     return Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -385,5 +418,8 @@
     return text + stamp;
   }
 
-  return { EDITION, toNetCurve, NEC_430_250, motorFlc, reliefGuidance, BEYOND_RATED_NOTE, parseCurve, interpCurve, curveCheck, dutyCheck, hydrantAt, suctionAt, pumpNetAt, minShutoff, demandPoints, certifiedCheck, maxDischarge, r1, fmtInt, pumpDischargePressure, fireFlowParts, compareImportedFireFlow, estimatingRecommendation, fireFlowBanner };
+  const api = { SWITCH_DATE, setEdition, getEdition, suggestEdition, dieselFuelTankGal, fuelTankNote, beyondRatedNote, toNetCurve, NEC_430_250, motorFlc, reliefGuidance, parseCurve, interpCurve, curveCheck, dutyCheck, hydrantAt, suctionAt, pumpNetAt, minShutoff, demandPoints, certifiedCheck, maxDischarge, r1, fmtInt, pumpDischargePressure, fireFlowParts, compareImportedFireFlow, estimatingRecommendation, fireFlowBanner };
+  Object.defineProperty(api, 'EDITION', { enumerable: true, get: ed });
+  Object.defineProperty(api, 'BEYOND_RATED_NOTE', { enumerable: true, get: beyondRatedNote });
+  return api;
 });

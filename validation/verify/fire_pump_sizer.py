@@ -4,7 +4,9 @@ Pump power: water hp = Q H / 3960; brake hp = water hp / efficiency, with the ap
 then the app's stated 1.15 (electric) or 1.2 (diesel) driver margin.
 Motor full-load current, 3-phase: I = hp x 746 / (sqrt(3) V eff pf), with the app's stated eff 0.90 and pf 0.85.
 Diesel fuel tank: NFPA 20 (2022) 11.4.1.3.1, 12 h x manufacturer consumption rate + 5% expansion + 5% sump;
-11.4.1.3.1.1, when the rate is unknown, 1 gal per hp + 5% + 5%. Rounded up to the next gallon.
+11.4.1.3.1.1, when the rate is unknown, 1 gal per hp + 5% + 5%. NFPA 20 (2019) 11.4.1.3.1 (FFPC 8th Edition): 1 gal per hp
++ 5% + 5% whatever the rate (text read on NFPA LiNK). Rounded up to the next gallon.
+Every case sets the NFPA 20 edition picker first; the cases below run on 2022 unless they say 2019.
 Breaker (OCPD): NEC (2023) 695.4(B)(2)(a)(1), locked-rotor current of the largest fire pump motor plus FLC of the other
 pump motors and accessories, next standard size per 240.6(A). LRC 363 A (50 hp, 480 V) is the EC&M worked
 example (Design Guidelines for Electric Fire Pump Power Services, Part 2); that article gives 375 A, which is not a 240.6(A)
@@ -25,8 +27,8 @@ def ocpd(a):
     return next(x for x in STD_240_6A if x >= a)
 tank_hp = math.ceil(diesel * 1.0 * 1.10)
 tank_rate = math.ceil(6.0 * 12 * 1.10)
-def dod(extra):
-    return [{'click': '#btnDoD', 'wait': 600}] + extra + [{'click': '#btnRecalc', 'wait': 400}]
+def dod(extra, edition='2022'):
+    return [{'set': '#nfpa20Edition', 'value': edition}, {'click': '#btnDoD', 'wait': 600}] + extra + [{'click': '#btnRecalc', 'wait': 400}]
 DIESEL = {'set': 'input[name="driverType"][value="diesel"]', 'value': True, 'wait': 300}
 CARD = '#checksGrid .check-card:nth-child(3)'
 cases = [
@@ -55,6 +57,13 @@ cases = [
     {'id': 'diesel-rate', 'title': 'Diesel with an entered consumption rate of 6.0 gal/h, 12 h', 'source': 'NFPA 20 (2022) 11.4.1.3.1',
      'steps': dod([DIESEL, {'set': '#fuelRateGph', 'value': '6.0'}, {'set': '#dieselRuntime', 'value': '12'}]),
      'reads': [{'sel': '#fuelTank', 'label': 'Minimum fuel tank (12 h x rate + 10%)', 'unit': 'gal', 'ref': float(tank_rate)}]},
+    {'id': 'diesel-rate-2019', 'title': 'NFPA 20-2019: diesel with a 6.0 gal/h rate entered, 12 h (tank stays 1 gal/hp)', 'source': 'NFPA 20 (2019) 11.4.1.3.1',
+     'steps': dod([DIESEL, {'set': '#fuelRateGph', 'value': '6.0'}, {'set': '#dieselRuntime', 'value': '12'}], '2019'),
+     'reads': [{'sel': '#fuelTank', 'label': 'Minimum fuel tank (1 gal/hp + 10%)', 'unit': 'gal', 'ref': float(tank_hp)},
+               {'sel': '#codeBasis', 'label': 'Header names the edition', 'refText': 'NFPA 20-2019'}]},
+    {'id': 'diesel-norate-2019', 'title': 'NFPA 20-2019: diesel, rate not known', 'source': 'NFPA 20 (2019) 11.4.1.3.1',
+     'steps': dod([DIESEL, {'set': '#fuelRateGph', 'value': ''}], '2019'),
+     'reads': [{'sel': '#fuelTank', 'label': 'Minimum fuel tank (1 gal/hp + 10%)', 'unit': 'gal', 'ref': float(tank_hp)}]},
     {'id': 'churn-pass', 'title': 'Churn 170 psi entered, rated 125 psi (limit 175)', 'source': 'NFPA 20 (2022) 6.2.2',
      'steps': dod([{'set': '#churnPSIIn', 'value': '170'}]),
      'reads': [{'sel': CARD, 'attr': 'class', 'label': 'Churn check', 'refText': 'check-card pass'}]},

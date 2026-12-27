@@ -12,6 +12,10 @@ window.FT_VERIFY_CASES = {
    "source": "See script header",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -90,6 +94,10 @@ window.FT_VERIFY_CASES = {
    "source": "NEC (2023) 695.4(B)(2)(a)(1), 240.6(A)",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -121,6 +129,10 @@ window.FT_VERIFY_CASES = {
    "source": "NEC (2023) 695.4(B)(2)(a)(1), 240.6(A)",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -151,6 +163,10 @@ window.FT_VERIFY_CASES = {
    "title": "DoD example switched to diesel, rate not known",
    "source": "NFPA 20 (2022) 11.4.1.3.1.1",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -190,6 +206,10 @@ window.FT_VERIFY_CASES = {
    "source": "NFPA 20 (2022) 11.4.1.3.1",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -221,10 +241,95 @@ window.FT_VERIFY_CASES = {
    ]
   },
   {
+   "id": "diesel-rate-2019",
+   "title": "NFPA 20-2019: diesel with a 6.0 gal/h rate entered, 12 h (tank stays 1 gal/hp)",
+   "source": "NFPA 20 (2019) 11.4.1.3.1",
+   "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2019"
+    },
+    {
+     "click": "#btnDoD",
+     "wait": 600
+    },
+    {
+     "set": "input[name=\"driverType\"][value=\"diesel\"]",
+     "value": true,
+     "wait": 300
+    },
+    {
+     "set": "#fuelRateGph",
+     "value": "6.0"
+    },
+    {
+     "set": "#dieselRuntime",
+     "value": "12"
+    },
+    {
+     "click": "#btnRecalc",
+     "wait": 400
+    }
+   ],
+   "reads": [
+    {
+     "sel": "#fuelTank",
+     "label": "Minimum fuel tank (1 gal/hp + 10%)",
+     "unit": "gal",
+     "ref": 257.0
+    },
+    {
+     "sel": "#codeBasis",
+     "label": "Header names the edition",
+     "refText": "NFPA 20-2019"
+    }
+   ]
+  },
+  {
+   "id": "diesel-norate-2019",
+   "title": "NFPA 20-2019: diesel, rate not known",
+   "source": "NFPA 20 (2019) 11.4.1.3.1",
+   "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2019"
+    },
+    {
+     "click": "#btnDoD",
+     "wait": 600
+    },
+    {
+     "set": "input[name=\"driverType\"][value=\"diesel\"]",
+     "value": true,
+     "wait": 300
+    },
+    {
+     "set": "#fuelRateGph",
+     "value": ""
+    },
+    {
+     "click": "#btnRecalc",
+     "wait": 400
+    }
+   ],
+   "reads": [
+    {
+     "sel": "#fuelTank",
+     "label": "Minimum fuel tank (1 gal/hp + 10%)",
+     "unit": "gal",
+     "ref": 257.0
+    }
+   ]
+  },
+  {
    "id": "churn-pass",
    "title": "Churn 170 psi entered, rated 125 psi (limit 175)",
    "source": "NFPA 20 (2022) 6.2.2",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -253,6 +358,10 @@ window.FT_VERIFY_CASES = {
    "source": "NFPA 20 (2022) 6.2.2",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -279,6 +388,10 @@ window.FT_VERIFY_CASES = {
    "title": "Rated 750 gpm @ 160 psi; A 500 gpm @ 225.6 psi, B 783.8 gpm @ 94.6 psi; suction 55-61 psi",
    "source": "NFPA 20-2022 6.2.2 (straight-line conservative curve); churn + max suction vs component rating",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -390,6 +503,10 @@ window.FT_VERIFY_CASES = {
    "source": "NFPA 20-2022",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -460,6 +577,10 @@ window.FT_VERIFY_CASES = {
    "source": "NFPA 291 N^1.85 less entered losses",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -490,6 +611,10 @@ window.FT_VERIFY_CASES = {
    "title": "Churn 224 psi + max static suction 68.3 psi = 292.3 psi (300 psi components, under 300)",
    "source": "NFPA 20-2022: churn + maximum static suction vs component rating",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -578,6 +703,10 @@ window.FT_VERIFY_CASES = {
    "source": "Certified curve, linear interpolation",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -662,6 +791,10 @@ window.FT_VERIFY_CASES = {
    "source": "Certified curve, linear interpolation",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -741,6 +874,10 @@ window.FT_VERIFY_CASES = {
    "source": "Input validation",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -814,6 +951,10 @@ window.FT_VERIFY_CASES = {
    "title": "Certified curve with 2 points",
    "source": "Input validation",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -889,6 +1030,10 @@ window.FT_VERIFY_CASES = {
    "source": "NEC (2023) 430.6(A)(1), Table 430.250: 100 hp, 460 V = 124 A",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -924,6 +1069,10 @@ window.FT_VERIFY_CASES = {
    "source": "NEC (2023) Table 430.250: 100 hp, 208 V = 273 A",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -958,6 +1107,10 @@ window.FT_VERIFY_CASES = {
    "title": "Warning: churn 210 + max static 68.3 = 278.3 psi, electric (no relief valve suggestion)",
    "source": "NFPA 20-2022 4.20.1.1",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -1039,6 +1192,10 @@ window.FT_VERIFY_CASES = {
    "title": "Certified curve entered as discharge (net + 55) gives the same result as net entry",
    "source": "net = discharge - min suction",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -1128,6 +1285,10 @@ window.FT_VERIFY_CASES = {
    "source": "Certified point",
    "steps": [
     {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
+    {
      "click": "#btnDoD",
      "wait": 600
     },
@@ -1201,6 +1362,10 @@ window.FT_VERIFY_CASES = {
    "title": "Certified point 500 gpm @ 230 psi discharge (net 175 with 55 psi suction)",
    "source": "net = discharge - min suction",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
@@ -1284,6 +1449,10 @@ window.FT_VERIFY_CASES = {
    "title": "Rated 750 gpm @ 160 psi -> 107.3 hp -> 125 hp at 480 V",
    "source": "NEC 2023 Table 430.250: 125 hp, 460 V = 156 A",
    "steps": [
+    {
+     "set": "#nfpa20Edition",
+     "value": "2022"
+    },
     {
      "click": "#btnDoD",
      "wait": 600
