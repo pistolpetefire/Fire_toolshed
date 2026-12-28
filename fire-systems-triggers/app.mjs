@@ -14,7 +14,7 @@ function fieldInput(key, obj, onchange) {
 }
 
 function renderInputs() {
-  const q = questions(state.fireAreas, state.edition, !!state.florida);
+  const q = questions(state.fireAreas, state.edition, !!state.florida, state.building);
   $('edition').value = state.edition; $('florida').value = state.florida ? 'y' : 'n';
   $('edition-source').textContent = 'Source: ' + SOURCES[state.edition] + (state.florida ? '; ' + FFPC_EDITION[state.edition] + ' with the Florida amendments' : '');
   $('ffpc-note').textContent = state.florida ? FFPC_NOTE : '';
@@ -26,9 +26,9 @@ function renderInputs() {
     const rm = el('button', {class: 'danger', onclick: () => { state.fireAreas.splice(i, 1); renderAll(); }}, 'Remove');
     const keys = (q.fireArea.find(x => x.index === i) || {keys: []}).keys;
     areas.append(el('div', {class: 'area'}, el('div', {class: 'area-head'}, el('label', {}, 'Name', nm), el('label', {}, 'Occupancy group', grp), rm),
-      el('div', {class: 'grid'}, keys.map(k => fieldInput(k, fa, renderResults)))));
+      el('div', {class: 'grid'}, keys.map(k => fieldInput(k, fa, FIELDS[k].drives ? renderAll : renderResults)))));
   });
-  const b = $('building'); b.replaceChildren(); q.building.forEach(k => b.append(fieldInput(k, state.building, renderResults)));
+  const b = $('building'); b.replaceChildren(); q.building.forEach(k => b.append(fieldInput(k, state.building, FIELDS[k].drives ? renderAll : renderResults)));
   if (!q.building.length) b.append(el('p', {class: 'note'}, 'Select occupancy groups to see building questions.'));
 }
 
@@ -48,14 +48,14 @@ function renderResults() {
   const out = evaluate(state), box = $('results'); box.replaceChildren();
   if (out.errors.length) box.append(el('p', {class: 'err'}, out.errors.join('; ')));
   const sum = el('div', {class: 'summary'});
-  for (const [kind, title] of [['sprinkler', state.florida ? 'Automatic sprinklers (903.2 and FFPC)' : 'Automatic sprinklers (903.2)'], ['alarm', state.florida ? 'Fire alarm and detection (907.2 and FFPC)' : 'Fire alarm and detection (907.2)'], ['standpipe', 'Standpipes (FFPC)']]) {
+  for (const [kind, title] of [['sprinkler', state.florida ? 'Automatic sprinklers (903.2 and FFPC)' : 'Automatic sprinklers (903.2)'], ['alarm', state.florida ? 'Fire alarm and detection (907.2 and FFPC)' : 'Fire alarm and detection (907.2)'], ['standpipe', 'Standpipes (FFPC)'], ['co', 'Carbon monoxide detection (NFPA 101 and F.S. 553.885)']]) {
     if (!out.summary[kind]) continue;
     const s = out.summary[kind], text = s.status === 'REQUIRED' ? 'Required' : s.status === 'UNRESOLVED' ? 'Cannot decide yet' : 'Not required by these sections';
     sum.append(el('div', {class: 'card'}, el('h3', {}, title), el('span', {class: 'badge ' + (s.status === 'REQUIRED' ? 's-trig' : s.status === 'UNRESOLVED' ? 's-unres' : 's-ok')}, text),
       s.triggered.length ? el('p', {}, 'Triggered: ' + s.triggered.join(', ')) : null, s.exempt.length ? el('p', {}, 'Exception applies: ' + s.exempt.join(', ')) : null, s.unresolved.length ? el('p', {}, 'Cannot decide yet: ' + s.unresolved.join(', ')) : null));
   }
   box.append(sum, el('p', {class: 'warn'}, out.caveat));
-  for (const [kind, title] of [['sprinkler', 'Sprinkler rules'], ['alarm', 'Alarm and detection rules'], ['standpipe', 'Standpipe rules (FFPC)']]) {
+  for (const [kind, title] of [['sprinkler', 'Sprinkler rules'], ['alarm', 'Alarm and detection rules'], ['standpipe', 'Standpipe rules (FFPC)'], ['co', 'Carbon monoxide rules (NFPA 101 and F.S. 553.885)']]) {
     const rs = out.results.filter(r => r.kind === kind);
     if (!rs.length) continue;
     box.append(el('h3', {}, title));
@@ -63,7 +63,7 @@ function renderResults() {
     const no = rs.filter(r => r.status === 'NOT_TRIGGERED');
     if (no.length) box.append(el('details', {}, el('summary', {}, `${no.length} checked and not triggered`), no.map(card)));
   }
-  box.append(el('details', {}, el('summary', {}, 'Not evaluated'), el('ul', {}, NOT_EVALUATED.map(n => el('li', {}, n)))));
+  box.append(el('details', {}, el('summary', {}, 'Not evaluated'), el('ul', {}, out.notEvaluated.map(n => el('li', {}, n)))));
   state._last = out;
 }
 function renderAll() { renderInputs(); renderResults(); }

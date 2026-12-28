@@ -1,18 +1,20 @@
 // Rule engine: no AI, no network. Reads rules.mjs, evaluates facts, reports what is triggered, not triggered, or unresolved.
 import {RULES, FIELDS as IBC_FIELDS, GROUPS, T, EDITION, EDITIONS, SOURCES, SOURCE, NOT_EVALUATED} from './rules.mjs';
 import {FFPC_RULES, FFPC_FIELDS, FFPC_EDITION, FFPC_NOTE} from './ffpc.mjs';
-const FIELDS = {...IBC_FIELDS, ...FFPC_FIELDS};
-export {RULES, FIELDS, GROUPS, EDITION, EDITIONS, SOURCES, SOURCE, NOT_EVALUATED, FFPC_RULES, FFPC_EDITION, FFPC_NOTE};
+import {CO_RULES, CO_FIELDS, CO_NOT_EVALUATED, occOf} from './co.mjs';
+const FIELDS = {...IBC_FIELDS, ...FFPC_FIELDS, ...CO_FIELDS};
+export {RULES, FIELDS, GROUPS, EDITION, EDITIONS, SOURCES, SOURCE, NOT_EVALUATED, FFPC_RULES, FFPC_EDITION, FFPC_NOTE, CO_RULES, CO_NOT_EVALUATED};
 
 // A rule or condition applies to an edition unless it was added after it.
 const inEd = (x, ed) => (!x.since || x.since <= ed) && (!x.until || ed <= x.until);
-export const rulesFor = (ed, florida = false) => [...RULES, ...(florida ? FFPC_RULES : [])].filter(r => inEd(r, ed));
+export const rulesFor = (ed, florida = false) => [...RULES, ...(florida ? [...FFPC_RULES, ...CO_RULES] : [])].filter(r => inEd(r, ed));
 const fieldInEd = (k, ed) => !!FIELDS[k] && inEd(FIELDS[k], ed);
 
 // Building-level facts that some rules read but that live on a different field key.
 const EXTRA_NEEDS = {'907.2.4': ['storiesAboveGradePlane_b'], '903.2.9.4': ['storiesAboveGradePlane_b'], '907.2.8.1': ['storiesAboveGradePlane_b'],
   '907.2.9.1': ['storiesAboveGradePlane_b'], '907.2.10.1': ['storiesAboveGradePlane_b'], '903.2.11.3': []};
-export const neededFields = (r, ed = EDITION) => [...new Set([...(r.needs || []), ...(EXTRA_NEEDS[r.id] || [])])].filter(k => fieldInEd(k, ed));
+// A rule's needs are a list, or a function of the fire area and building facts (the CO rules ask only what the chosen occupancy uses).
+export const neededFields = (r, ed = EDITION, fa = {}, b = {}) => [...new Set([...(typeof r.needs === 'function' ? r.needs(fa, b) : (r.needs || [])), ...(EXTRA_NEEDS[r.id] || [])])].filter(k => fieldInEd(k, ed));
 
 const blank = v => v === '' || v === undefined || v === null || (typeof v === 'number' && Number.isNaN(v));
 const clean = o => { const r = {}; for (const k of Object.keys(o || {})) { const v = o[k]; r[k] = blank(v) ? null : v; } return r; };
@@ -44,7 +46,7 @@ function evalRule(r, fa, b, ed) {
   let trig = r.all ? T.and(...vals) : T.or(...vals);
   if (r.when) { const w = r.when(fa, b); trig = T.and(w, trig); if (w === false) trig = false; }
   const exc = (r.exceptions || []).filter(e => inEd(e, ed)).map(e => ({n: e.n, text: e.text, effect: e.effect, state: e.t ? e.t(fa, b) : null}));
-  const missing = neededFields(r, ed).filter(k => val(fa, b, k) == null).map(k => k);
+  const missing = neededFields(r, ed, fa, b).filter(k => val(fa, b, k) == null).map(k => k);
   let status;
   if (trig === false) status = 'NOT_TRIGGERED';
   else if (trig === null) status = 'UNRESOLVED';
@@ -74,31 +76,32 @@ export function evaluate(input) {
       results.push({id: rid, kind: r.kind, code: r.id.startsWith('NFPA') ? 'FFPC' : 'IBC', title: r.title, scope: r.scope, applies: 'Building', ...e});
       continue;
     }
-    const targets = fas.filter(f => r.groups === 'any' ? !!f.group : r.groups.includes(f.group));
+    const targets = fas.filter(f => r.groups === 'any' ? !!f.group : r.groups.includes(f.group))
+      .filter(f => !r.occs || occOf(f) == null || r.occs.includes(occOf(f)));
     for (const f of targets) {
       const e = evalRule(r, f, b, ed);
       results.push({id: rid, kind: r.kind, code: r.id.startsWith('NFPA') ? 'FFPC' : 'IBC', title: r.title, scope: r.scope, applies: f.name, group: f.group, ...e});
     }
   }
   const summary = {};
-  for (const kind of florida ? ['sprinkler', 'alarm', 'standpipe'] : ['sprinkler', 'alarm']) {
+  for (const kind of florida ? ['sprinkler', 'alarm', 'standpipe', 'co'] : ['sprinkler', 'alarm']) {
     const rs = results.filter(x => x.kind === kind);
     const trig = rs.filter(x => x.status === 'TRIGGERED'), unr = rs.filter(x => x.status === 'UNRESOLVED');
     summary[kind] = {status: trig.length ? 'REQUIRED' : unr.length ? 'UNRESOLVED' : 'NOT_REQUIRED_BY_THESE_SECTIONS',
       triggered: trig.map(x => `${x.id} (${x.applies})`), unresolved: unr.map(x => `${x.id} (${x.applies})`), exempt: rs.filter(x => x.status === 'EXEMPT').map(x => `${x.id} (${x.applies})`)};
   }
-  return {edition: ed, florida, ffpcEdition: florida ? FFPC_EDITION[ed] : null, ffpcNote: florida ? FFPC_NOTE : null, source: SOURCES[ed] + (florida ? '; ' + FFPC_EDITION[ed] + ', Florida amendments included' : ''), errors, results, summary, notEvaluated: NOT_EVALUATED,
-    caveat: 'A "not required" result applies only to Sections 903.2 and 907.2' + (florida ? ' and the FFPC sections' : '') + ' as listed; other code sections, the IFC and local amendments can still require systems. Unknown inputs are never treated as zero or "no".'};
+  return {edition: ed, florida, ffpcEdition: florida ? FFPC_EDITION[ed] : null, ffpcNote: florida ? FFPC_NOTE : null, source: SOURCES[ed] + (florida ? '; ' + FFPC_EDITION[ed] + ', Florida amendments included' : ''), errors, results, summary, notEvaluated: florida ? [...NOT_EVALUATED, CO_NOT_EVALUATED] : NOT_EVALUATED,
+    caveat: 'A "not required" result applies only to Sections 903.2 and 907.2' + (florida ? ', the FFPC sections and the CO sections' : '') + ' as listed; other code sections, the IFC and local amendments can still require systems. Unknown inputs are never treated as zero or "no".'};
 }
 
 // Questions the UI should ask for a given set of fire areas.
-export function questions(fireAreas, ed = EDITION, florida = false) {
+export function questions(fireAreas, ed = EDITION, florida = false, building = {}) {
+  const b = clean(building);
   const fas = fireAreas.filter(f => f.group);
   const faKeys = new Map(), bKeys = new Set();
   for (const r of rulesFor(ed, florida)) {
-    const keys = neededFields(r, ed);
-    if (r.groups === null) { if (r.id === '903.2.1.7' && !fas.some(f => ['A-1','A-2','A-3','A-4'].includes(f.group))) continue; keys.forEach(k => FIELDS[k].scope === 'b' ? bKeys.add(k) : null); continue; }
-    fas.forEach((f, i) => { if (r.groups === 'any' || r.groups.includes(f.group)) keys.forEach(k => { if (FIELDS[k].scope === 'b') bKeys.add(k); else { if (!faKeys.has(i)) faKeys.set(i, new Set()); faKeys.get(i).add(k); } }); });
+    if (r.groups === null) { if (r.id === '903.2.1.7' && !fas.some(f => ['A-1','A-2','A-3','A-4'].includes(f.group))) continue; neededFields(r, ed, {}, b).forEach(k => FIELDS[k].scope === 'b' ? bKeys.add(k) : null); continue; }
+    fas.forEach((f, i) => { if (r.groups === 'any' || r.groups.includes(f.group)) neededFields(r, ed, clean(f), b).forEach(k => { if (FIELDS[k].scope === 'b') bKeys.add(k); else { if (!faKeys.has(i)) faKeys.set(i, new Set()); faKeys.get(i).add(k); } }); });
   }
   // keys needed by building rules that read fire-area fields are handled by derive()
   return {fireArea: [...faKeys].map(([i, s]) => ({index: i, keys: [...s].filter(k => k !== 'group')})), building: [...bKeys]};

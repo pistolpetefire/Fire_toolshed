@@ -25,6 +25,13 @@ test('9th Edition parking exemptions: private residential garage up to 1,000 sq 
   assert.equal(st(run('2024', [garage({ffpcCarport: true})], NEW), 'NFPA 101 42.8.3.5.2'), 'EXEMPT');
   assert.equal(st(run('2024', [garage({ffpcCarport: null})], NEW), 'NFPA 101 42.8.3.5.1'), 'TRIGGERED'); // pending exception, still required
 });
+test('NFPA 88A-2023 1.1.1 and 1.1.2 leave the same two structures out of its scope, so no AHJ review note remains', () => {
+  const r = run('2024', [garage({ffpcCarport: true})], NEW).results.find(x => x.id === 'NFPA 101 42.8.3.5.1');
+  assert.equal(r.status, 'EXEMPT');
+  assert.equal(r.exceptions.filter(e => e.effect === 'review').length, 0);
+  assert.match(r.exceptions.find(e => e.n === '42.8.3.5.3(1)').text, /88A-2023 1\.1\.1/);
+  assert.match(r.exceptions.find(e => e.n === '42.8.3.5.3(2)').text, /88A-2023 1\.1\.2/);
+});
 test('8th Edition: no NFPA 101 parking rule; detached open garage 3 stories exempt from NFPA 1 13.3.2.4', () => {
   const o = run('2021', [garage()], {...NEW, storiesAboveGradePlane_b: 3, ffpcDetachedOpenParking: true});
   assert.equal(st(o, 'NFPA 101 42.8.3.5.1'), 'ABSENT');
