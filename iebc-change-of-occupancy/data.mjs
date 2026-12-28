@@ -215,6 +215,17 @@ export const FIELDS = [
   {k:'highRisePriorPermit', s:'Building', label:'High-rise built under a previously issued permit?', t:'tri'},
   {k:'lotLine3ft', s:'Building', label:'Group R of 3 stories or less, at least 3 ft from the lot line?', t:'tri'},
   {k:'chemWaste', s:'Building', label:'Will the new use produce chemical wastes?', t:'tri'},
+  // Florida only (FBC Existing Building; shown when a Florida code is picked). fl9: 9th Edition only.
+  {k:'recoveryResidence', s:'Florida (FBC Existing Building)', fl:true, label:'Is a one- or two-family dwelling being converted to a certified recovery residence (F.S. 397.311)?', t:'tri'},
+  {k:'sharedExitsTenants', s:'Florida (FBC Existing Building)', fl:true, label:'Does the Level 2 work area have exits or corridors shared by more than one tenant?', t:'tri', note:'Florida 805.1 limits the Level 2 egress rules to these work areas.'},
+  {k:'roofDeckRemovedOver30', s:'Florida (FBC Existing Building)', fl:true, label:'Is the structural roof deck removed from more than 30 percent of the roof diaphragm?', t:'tri'},
+  {k:'vultOver115', s:'Florida (FBC Existing Building)', fl:true, label:'Is the ultimate design wind speed greater than 115 mph?', t:'tri'},
+  {k:'permittedUnderFbc', s:'Florida (FBC Existing Building)', fl:true, label:'Was the building permitted under the Florida Building Code?', t:'tri'},
+  {k:'oneTwoFamilyOrTownhouse', s:'Florida (FBC Existing Building)', fl:true, label:'Is the building a one- or two-family dwelling or townhouse?', t:'tri'},
+  {k:'windowDoorReplacement', s:'Florida (FBC Existing Building)', fl:true, label:'Does the work replace windows or exterior doors?', t:'tri'},
+  {k:'seawardOfCccl', s:'Florida (FBC Existing Building)', fl:true, label:'Is the building seaward of the coastal construction control line?', t:'tri'},
+  {k:'escalatorBelowGradeStation', s:'Florida (FBC Existing Building)', fl:true, fl9:true, label:'Is there an escalator under 32 in. clear width in a below-grade transportation station?', t:'tri'},
+  {k:'ambulatoryCareWork', s:'Florida (FBC Existing Building)', fl:true, fl9:true, label:'Does a Level 3 work area include an ambulatory care facility?', t:'tri'},
 ];
 export const NOT_EVALUATED = [
   'Chapter 10 Sections 1001 to 1011 are loaded.',

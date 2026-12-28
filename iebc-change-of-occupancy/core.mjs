@@ -1,6 +1,7 @@
 // IEBC 2021 classification-of-work and change-of-occupancy screener. No AI, no network. Blank = unknown, never zero or "no".
 import {EDITION, GROUPS, GROUP_LABEL, TABLES, FIELDS, NOT_EVALUATED} from './data.mjs';
-export {EDITION, GROUPS, GROUP_LABEL, TABLES, FIELDS, NOT_EVALUATED};
+import {applyFlorida, CODES, flSection} from './fl.mjs';
+export {EDITION, GROUPS, GROUP_LABEL, TABLES, FIELDS, NOT_EVALUATED, CODES, flSection};
 const tri = v => v === true || v === 'yes' ? true : v === false || v === 'no' ? false : null;
 const num = v => (v === '' || v == null || !Number.isFinite(+v)) ? null : +v;
 const any3 = a => a.includes(true) ? true : a.every(x => x === false) ? false : null;
@@ -47,7 +48,15 @@ export function changeOfOccupancy(i) {
   return {classChange: cc, anyChange: any, greater: gr, applies: all3([gr, any])};
 }
 
+// input.code picks the code: 'iebc' (2021 IEBC, default), 'fl8' or 'fl9' (FBC Existing Building 8th or 9th Edition, see fl.mjs).
 export function evaluate(input = {}) {
+  const code = input.code || 'iebc';
+  if (!CODES[code]) return {edition: input.edition, errors: [`Unknown code "${code}".`], chapters: [], provisions: [], notEvaluated: NOT_EVALUATED};
+  if (code === 'iebc') return {...evaluateModel(input), code, codeName: CODES[code]};
+  const out = evaluateModel({...input, edition: EDITION});
+  return out.errors.length ? {...out, code, codeName: CODES[code]} : applyFlorida(out, input, code);
+}
+function evaluateModel(input = {}) {
   const i = input, errors = [];
   if (i.edition && String(i.edition) !== EDITION) return {edition: i.edition, errors: [`Only the ${EDITION} IEBC is loaded.`], chapters: [], provisions: [], notEvaluated: NOT_EVALUATED};
   const w = num(i.workAreaSf), b = num(i.buildingAreaSf);
