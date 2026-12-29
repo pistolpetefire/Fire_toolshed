@@ -1,0 +1,385 @@
+WEBVTT
+
+1
+00:00:00.700 --> 00:00:02.029
+Hydrant flow testing.
+
+2
+00:00:02.409 --> 00:00:07.222
+A field procedure based on NFPA 291, 2025 edition.
+
+3
+00:00:08.922 --> 00:00:14.773
+A hydrant flow test tells us how much water the distribution system can deliver, and at what pressure.
+
+4
+00:00:15.153 --> 00:00:24.499
+NFPA 13 requires the volume and pressure of a public water supply to be determined from waterflow test data, or another approved method.
+
+5
+00:00:24.879 --> 00:00:29.274
+NFPA 291 is the recommended practice for running that test.
+
+6
+00:00:29.654 --> 00:00:35.774
+It's written as guidance, so the water purveyor and the authority having jurisdiction can set stricter rules.
+
+7
+00:00:36.154 --> 00:00:39.374
+And the test should be run by knowledgeable, trained personnel.
+
+8
+00:00:41.074 --> 00:00:42.128
+Start with planning.
+
+9
+00:00:42.508 --> 00:00:46.540
+Coordinate the test with the water purveyor before anyone touches a hydrant.
+
+10
+00:00:46.920 --> 00:00:51.448
+Many purveyors require notice, a permit, or their own operator on site.
+
+11
+00:00:51.829 --> 00:01:00.262
+NFPA 291 recommends testing during periods of peak demand, based on knowledge of the system and engineering judgment.
+
+12
+00:01:00.642 --> 00:01:08.975
+Where demand swings with the seasons or the area is growing, test whenever you can, and account for those conditions when you use the data.
+
+13
+00:01:10.674 --> 00:01:12.125
+Next, pick the hydrants.
+
+14
+00:01:12.505 --> 00:01:15.415
+One hydrant is the residual hydrant, marked R.
+
+15
+00:01:15.795 --> 00:01:20.985
+That's where you read static pressure with the others closed, and residual pressure while the others flow.
+
+16
+00:01:21.365 --> 00:01:26.017
+Choose R so it sits between the flow hydrants and the large mains that feed the area.
+
+17
+00:01:26.397 --> 00:01:29.786
+The flow hydrants, marked F, discharge the water you measure.
+
+18
+00:01:30.166 --> 00:01:34.383
+A weak system with small mains may need only one or two flow hydrants.
+
+19
+00:01:34.763 --> 00:01:37.774
+A strong system may need as many as seven or eight.
+
+20
+00:01:39.473 --> 00:01:42.875
+Before the test, inspect each hydrant and the area around it.
+
+21
+00:01:43.255 --> 00:01:56.605
+Look for visible damage, heavily corroded flange bolts, signs the hydrant could already be under pressure, leaks on the hydrant or in the ground, and hazards like standing water, ice, traffic, and changes in elevation.
+
+22
+00:01:56.984 --> 00:02:04.656
+Plan for traffic, damage to roadways, landscaping, vehicles and pedestrians, and flooding, both at the site and away from it.
+
+23
+00:02:05.036 --> 00:02:09.166
+As company practice, set up traffic control and wear high-visibility gear.
+
+24
+00:02:09.546 --> 00:02:12.594
+And make sure the discharge has a safe path to drainage.
+
+25
+00:02:14.294 --> 00:02:18.170
+Before anyone puts a wrench on a hydrant, think about where your body is.
+
+26
+00:02:18.549 --> 00:02:25.005
+Never stand or lean over the operating nut and valve stem, and never stand directly in front of an outlet cap.
+
+27
+00:02:25.385 --> 00:02:32.080
+If a worn stem, bonnet, or cap lets go under pressure, anyone above it or in front of it is in the line of fire.
+
+28
+00:02:32.460 --> 00:02:38.529
+Stand to the side, keep your body out of line with the nut and every cap, and work the wrench at arm's length.
+
+29
+00:02:38.909 --> 00:02:46.653
+Here's what that looks like in the field. The operator stands beside the hydrant, clear of the top, with the flowing outlet pointed away.
+
+30
+00:02:48.353 --> 00:02:49.244
+Here's the kit.
+
+31
+00:02:49.624 --> 00:02:54.905
+A hydrant cap tapped with a quarter-inch nipple, a tee for the gauge, and a petcock to bleed air.
+
+32
+00:02:55.284 --> 00:03:05.481
+A bourdon gauge with one psi graduations: a one hundred psi gauge, or a two hundred psi gauge if static pressure is over one hundred.
+
+33
+00:03:05.861 --> 00:03:10.017
+A pitot tube and gauge for each hydrant that will flow at the same time.
+
+34
+00:03:10.397 --> 00:03:18.824
+Enough hydrant wrenches, and playpipes or stream straighteners with known coefficients. Straighteners give smoother streams and more accurate readings.
+
+35
+00:03:19.204 --> 00:03:22.911
+When more than one hydrant flows, make sure the team can communicate.
+
+36
+00:03:24.610 --> 00:03:27.170
+Accurate readings start with accurate gauges.
+
+37
+00:03:27.550 --> 00:03:35.768
+NFPA 291 recommends calibrating all pressure gauges at least every twelve months, or more often depending on use.
+
+38
+00:03:36.148 --> 00:03:43.502
+As company practice, keep the calibration record with the kit, and list each gauge and its calibration date on the test report.
+
+39
+00:03:43.882 --> 00:03:48.108
+And before you connect a gauge, confirm it reads zero with no pressure on it.
+
+40
+00:03:49.808 --> 00:03:51.383
+Now take the static reading.
+
+41
+00:03:51.763 --> 00:03:57.145
+Attach the gauge to a two and a half inch outlet on the residual hydrant, using the special cap.
+
+42
+00:03:57.525 --> 00:04:00.596
+Open the petcock, then open the hydrant valve fully.
+
+43
+00:04:00.977 --> 00:04:03.863
+As soon as the air is out of the barrel, close the petcock.
+
+44
+00:04:04.243 --> 00:04:10.145
+When the needle comes to rest, record the static pressure. In our example, seventy-two psi.
+
+45
+00:04:11.844 --> 00:04:15.949
+On a signal, open the flow hydrants in succession, one at a time.
+
+46
+00:04:16.330 --> 00:04:24.456
+As company practice, operate every valve slowly. Fast valve operation can cause water hammer that damages mains and services.
+
+47
+00:04:24.836 --> 00:04:27.796
+Let the water run long enough to clear debris from the streams.
+
+48
+00:04:28.176 --> 00:04:38.819
+On a dry barrel hydrant, open the valve all the way to avoid problems with the underground drain valve. On a wet barrel hydrant, open the flowing outlet valve all the way.
+
+49
+00:04:40.519 --> 00:04:47.439
+With every hydrant flowing, signal the team to read the pitot pressures at the same moment the residual pressure is read.
+
+50
+00:04:47.818 --> 00:04:53.788
+Hold the pitot orifice in the center of the stream, about one half the outlet diameter downstream.
+
+51
+00:04:54.168 --> 00:04:58.406
+Keep it at right angles to the outlet face, with the air chamber elevated.
+
+52
+00:04:58.786 --> 00:05:05.346
+Avoid pitot readings below ten psi if you can. Opening more outlets helps control the reading.
+
+53
+00:05:05.726 --> 00:05:11.785
+Two and a half inch outlets are preferred over pumper outlets, because they run full across the whole opening.
+
+54
+00:05:13.485 --> 00:05:15.667
+Make sure the test moves the system enough.
+
+55
+00:05:16.048 --> 00:05:23.414
+NFPA 291 calls for enough discharge to drop the pressure at the residual hydrant by at least ten percent.
+
+56
+00:05:23.793 --> 00:05:27.548
+You control the drop with the number of hydrants and outlets you open.
+
+57
+00:05:27.929 --> 00:05:34.862
+Where municipal pumps raise flow and pressure as hydrants open, you may need to declare an artificial ten percent drop.
+
+58
+00:05:35.242 --> 00:05:41.312
+For fire protection design, the flow and pressure results should be adequate for the total demand of the system.
+
+59
+00:05:43.012 --> 00:05:48.945
+After the readings, shut the hydrants down slowly, one at a time, to prevent surges in the system.
+
+60
+00:05:49.325 --> 00:05:53.006
+Before you leave, confirm every hydrant is fully closed and capped.
+
+61
+00:05:54.705 --> 00:05:57.597
+Back at the desk, calculate the flow from each outlet.
+
+62
+00:05:57.977 --> 00:06:07.697
+Q equals twenty-nine point eight four, times the coefficient c, times the outlet diameter squared in inches, times the square root of the pitot pressure.
+
+63
+00:06:08.077 --> 00:06:20.282
+The coefficient depends on the outlet: zero point nine zero for smooth and rounded, zero point eight zero for square and sharp, and zero point seven zero for square and projecting into the barrel.
+
+64
+00:06:20.662 --> 00:06:25.572
+Use zero point nine five for a stream straightener, unless its coefficient is known.
+
+65
+00:06:25.952 --> 00:06:33.506
+For example, a two and a half inch smooth outlet reading sixteen psi gives about six hundred seventy-one gallons per minute.
+
+66
+00:06:33.885 --> 00:06:37.331
+If more than one outlet flows, add them together for the total.
+
+67
+00:06:37.711 --> 00:06:48.126
+If you have to use a pumper outlet without a straightener, keep the pitot between five and ten psi, and apply the extra coefficient from table four point ten point two.
+
+68
+00:06:49.826 --> 00:06:54.967
+Then predict the flow at the pressure you care about, usually twenty psi residual.
+
+69
+00:06:55.346 --> 00:07:04.080
+QR equals QF times the ratio of the pressure drops, raised to the zero point five four power. Use the same units throughout.
+
+70
+00:07:04.461 --> 00:07:16.039
+In our example, static is seventy-two psi and residual is fifty-eight. That's a fourteen psi drop, or about nineteen percent, so the test meets the ten percent target.
+
+71
+00:07:16.419 --> 00:07:20.912
+Dropping all the way to twenty psi is a fifty-two psi drop.
+
+72
+00:07:21.292 --> 00:07:33.628
+Six hundred seventy-one gallons per minute, times fifty-two over fourteen to the zero point five four power, gives about one thousand three hundred sixty-four gallons per minute at twenty psi.
+
+73
+00:07:35.328 --> 00:07:43.579
+Plot the results on N to the one point eight five graph paper: static pressure at zero flow, and the test point at the measured flow.
+
+74
+00:07:43.959 --> 00:07:46.972
+The straight line through them is your water supply curve.
+
+75
+00:07:47.352 --> 00:07:55.103
+Record everything on a flow test report, with a location sketch, the date and time, and the graph, and file it for future reference.
+
+76
+00:07:55.483 --> 00:08:03.819
+Remember that a test shows the system's strength at the time it was run. If it wasn't run at peak demand, it may not represent peak conditions.
+
+77
+00:08:04.198 --> 00:08:13.393
+The annex to NFPA 13 suggests adjusting test data for daily and seasonal changes, large industrial use, and future demand.
+
+78
+00:08:13.773 --> 00:08:20.262
+Flow test data shouldn't be more than five years old, and it can go stale sooner when new demand is added to the system.
+
+79
+00:08:21.962 --> 00:08:24.203
+Record every test in the flow test app.
+
+80
+00:08:24.583 --> 00:08:30.069
+Start a project with its name, number and site address, then add a flow test for each location.
+
+81
+00:08:30.450 --> 00:08:34.214
+Enter the residual hydrant, with its static and residual pressures.
+
+82
+00:08:34.593 --> 00:08:42.581
+For each flow hydrant, enter the outlet size, outlet type, coefficient and pitot reading, or a total flow measured another way.
+
+83
+00:08:42.961 --> 00:08:50.496
+The app works out the test flow, the pressure drop and the flow at twenty psi, and checks the drop against the ten percent minimum.
+
+84
+00:08:50.877 --> 00:08:56.976
+It plots the supply curve on N to the one point eight five scale, and you can add a site map and photos.
+
+85
+00:08:57.355 --> 00:09:01.403
+Then print the report on letter size paper, or save it as a PDF.
+
+86
+00:09:03.103 --> 00:09:08.524
+The same data rates hydrants for marking, based on flow at twenty psi residual.
+
+87
+00:09:08.904 --> 00:09:12.741
+Class AA, light blue, above fifteen hundred gallons per minute.
+
+88
+00:09:13.121 --> 00:09:16.282
+Class A, green, one thousand to fourteen ninety-nine.
+
+89
+00:09:16.662 --> 00:09:19.830
+Class B, orange, five hundred to nine ninety-nine.
+
+90
+00:09:20.209 --> 00:09:22.409
+Class C, red, below five hundred.
+
+91
+00:09:22.789 --> 00:09:30.028
+Public hydrant barrels are chrome yellow, and private hydrant barrels are red, unless another color has already been adopted.
+
+92
+00:09:31.729 --> 00:09:32.496
+To recap.
+
+93
+00:09:32.875 --> 00:09:39.031
+Plan and coordinate. Choose the hydrants. Inspect, set up safely, and stay out of the line of fire.
+
+94
+00:09:39.411 --> 00:09:46.707
+Read static. Open hydrants one at a time. Read pitots and residual together, with at least a ten percent drop.
+
+95
+00:09:47.087 --> 00:09:53.480
+Shut down slowly. Then calculate, predict the flow at twenty psi, graph it, and file the report.
+
+96
+00:09:53.860 --> 00:10:01.702
+Every number in this video comes from NFPA 291, 2025 edition, unless it's marked as company practice.
