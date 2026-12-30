@@ -249,137 +249,137 @@ Back at the desk, calculate the flow from each outlet.
 Q equals twenty-nine point eight four, times the coefficient c, times the outlet diameter squared in inches, times the square root of the pitot pressure.
 
 63
-00:06:08.077 --> 00:06:20.282
-The coefficient depends on the outlet: zero point nine zero for smooth and rounded, zero point eight zero for square and sharp, and zero point seven zero for square and projecting into the barrel.
+00:06:08.077 --> 00:06:15.337
+The HNNI pitot diverter in your kits has a coefficient of 0.90. Use that value for c.
 
 64
-00:06:20.662 --> 00:06:25.572
+00:06:15.717 --> 00:06:20.627
 Use zero point nine five for a stream straightener, unless its coefficient is known.
 
 65
-00:06:25.952 --> 00:06:33.506
-For example, a two and a half inch smooth outlet reading sixteen psi gives about six hundred seventy-one gallons per minute.
+00:06:21.008 --> 00:06:28.284
+For example, a two and a half inch outlet reading sixteen psi gives about six hundred seventy-one gallons per minute.
 
 66
-00:06:33.885 --> 00:06:37.331
+00:06:28.664 --> 00:06:32.110
 If more than one outlet flows, add them together for the total.
 
 67
-00:06:37.711 --> 00:06:48.126
+00:06:32.490 --> 00:06:42.905
 If you have to use a pumper outlet without a straightener, keep the pitot between five and ten psi, and apply the extra coefficient from table four point ten point two.
 
 68
-00:06:49.826 --> 00:06:54.967
+00:06:44.604 --> 00:06:49.745
 Then predict the flow at the pressure you care about, usually twenty psi residual.
 
 69
-00:06:55.346 --> 00:07:04.080
+00:06:50.125 --> 00:06:58.859
 QR equals QF times the ratio of the pressure drops, raised to the zero point five four power. Use the same units throughout.
 
 70
-00:07:04.461 --> 00:07:16.039
+00:06:59.239 --> 00:07:10.817
 In our example, static is seventy-two psi and residual is fifty-eight. That's a fourteen psi drop, or about nineteen percent, so the test meets the ten percent target.
 
 71
-00:07:16.419 --> 00:07:20.912
+00:07:11.198 --> 00:07:15.691
 Dropping all the way to twenty psi is a fifty-two psi drop.
 
 72
-00:07:21.292 --> 00:07:33.628
+00:07:16.071 --> 00:07:28.407
 Six hundred seventy-one gallons per minute, times fifty-two over fourteen to the zero point five four power, gives about one thousand three hundred sixty-four gallons per minute at twenty psi.
 
 73
-00:07:35.328 --> 00:07:43.579
+00:07:30.106 --> 00:07:38.357
 Plot the results on N to the one point eight five graph paper: static pressure at zero flow, and the test point at the measured flow.
 
 74
-00:07:43.959 --> 00:07:46.972
+00:07:38.737 --> 00:07:41.750
 The straight line through them is your water supply curve.
 
 75
-00:07:47.352 --> 00:07:55.103
+00:07:42.130 --> 00:07:49.881
 Record everything on a flow test report, with a location sketch, the date and time, and the graph, and file it for future reference.
 
 76
-00:07:55.483 --> 00:08:03.819
-Remember that a test shows the system's strength at the time it was run. If it wasn't run at peak demand, it may not represent peak conditions.
+00:07:50.261 --> 00:07:54.394
+Results show the system at the time of the test, not always at peak demand.
 
 77
-00:08:04.198 --> 00:08:13.393
+00:07:54.774 --> 00:08:03.969
 The annex to NFPA 13 suggests adjusting test data for daily and seasonal changes, large industrial use, and future demand.
 
 78
-00:08:13.773 --> 00:08:20.262
-Flow test data shouldn't be more than five years old, and it can go stale sooner when new demand is added to the system.
+00:08:04.348 --> 00:08:09.291
+Use test data from the last five years, or newer if the water system has changed since.
 
 79
-00:08:21.962 --> 00:08:24.203
+00:08:10.992 --> 00:08:13.233
 Record every test in the flow test app.
 
 80
-00:08:24.583 --> 00:08:30.069
+00:08:13.613 --> 00:08:19.099
 Start a project with its name, number and site address, then add a flow test for each location.
 
 81
-00:08:30.450 --> 00:08:34.214
+00:08:19.479 --> 00:08:23.243
 Enter the residual hydrant, with its static and residual pressures.
 
 82
-00:08:34.593 --> 00:08:42.581
+00:08:23.623 --> 00:08:31.611
 For each flow hydrant, enter the outlet size, outlet type, coefficient and pitot reading, or a total flow measured another way.
 
 83
-00:08:42.961 --> 00:08:50.496
+00:08:31.991 --> 00:08:39.526
 The app works out the test flow, the pressure drop and the flow at twenty psi, and checks the drop against the ten percent minimum.
 
 84
-00:08:50.877 --> 00:08:56.976
+00:08:39.906 --> 00:08:46.005
 It plots the supply curve on N to the one point eight five scale, and you can add a site map and photos.
 
 85
-00:08:57.355 --> 00:09:01.403
+00:08:46.385 --> 00:08:50.433
 Then print the report on letter size paper, or save it as a PDF.
 
 86
-00:09:03.103 --> 00:09:08.524
+00:08:52.133 --> 00:08:57.554
 The same data rates hydrants for marking, based on flow at twenty psi residual.
 
 87
-00:09:08.904 --> 00:09:12.741
+00:08:57.933 --> 00:09:01.770
 Class AA, light blue, above fifteen hundred gallons per minute.
 
 88
-00:09:13.121 --> 00:09:16.282
+00:09:02.150 --> 00:09:05.311
 Class A, green, one thousand to fourteen ninety-nine.
 
 89
-00:09:16.662 --> 00:09:19.830
+00:09:05.692 --> 00:09:08.860
 Class B, orange, five hundred to nine ninety-nine.
 
 90
-00:09:20.209 --> 00:09:22.409
+00:09:09.239 --> 00:09:11.439
 Class C, red, below five hundred.
 
 91
-00:09:22.789 --> 00:09:30.028
+00:09:11.819 --> 00:09:19.058
 Public hydrant barrels are chrome yellow, and private hydrant barrels are red, unless another color has already been adopted.
 
 92
-00:09:31.729 --> 00:09:32.496
+00:09:20.758 --> 00:09:21.525
 To recap.
 
 93
-00:09:32.875 --> 00:09:39.031
+00:09:21.905 --> 00:09:28.061
 Plan and coordinate. Choose the hydrants. Inspect, set up safely, and stay out of the line of fire.
 
 94
-00:09:39.411 --> 00:09:46.707
+00:09:28.440 --> 00:09:35.736
 Read static. Open hydrants one at a time. Read pitots and residual together, with at least a ten percent drop.
 
 95
-00:09:47.087 --> 00:09:53.480
+00:09:36.117 --> 00:09:42.510
 Shut down slowly. Then calculate, predict the flow at twenty psi, graph it, and file the report.
 
 96
-00:09:53.860 --> 00:10:01.702
+00:09:42.889 --> 00:09:50.731
 Every number in this video comes from NFPA 291, 2025 edition, unless it's marked as company practice.
