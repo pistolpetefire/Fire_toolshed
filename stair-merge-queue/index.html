@@ -116,7 +116,7 @@ footer{margin-top:1.5rem;font-size:.8rem;color:var(--muted);text-align:center}
   <div class="logo" aria-hidden="true">STAIR</div>
   <div>
     <h1>Multi-Floor Stair Merge and Queue Screener</h1>
-    <p class="sub"><span class="badge">Screening · v1.0.1</span>Per-story loads into shared stairs: SFPE hydraulic model, merging at landings, door queues, phased vs simultaneous notification, optional loss of one stair, and movement-time handoff to the Transparent RSET Tool. Runs offline.</p>
+    <p class="sub"><span class="badge">Screening · v1.0.2</span>Per-story loads into shared stairs: SFPE hydraulic model, merging at landings, door queues, phased vs simultaneous notification, optional loss of one stair, and movement-time handoff to the Transparent RSET Tool. Runs offline.</p>
   </div>
 </header>
 <div class="banner" role="note"><b>Screening only. Not the submittal basis.</b> A hydraulic (flow) model gives idealized movement times for able-bodied crowds. Use an AHJ-accepted egress model or analysis for the submittal. A licensed fire protection engineer must confirm the inputs, the merge assumption, and the acceptance criteria with the AHJ.</div>
@@ -161,6 +161,14 @@ footer{margin-top:1.5rem;font-size:.8rem;color:var(--muted);text-align:center}
     <h2>Scenario</h2>
     <label for="merge">Merge rule at each landing</label>
     <select id="merge"><option value="even" selected>Even share (50/50 when both are queued)</option><option value="stair">Stair flow priority (floor enters gaps only)</option></select>
+    <div class="chk"><input type="checkbox" id="mixToggle"> <label for="mixToggle" style="margin:0;font-weight:500">Use mixed-occupant average speed (exploratory)</label></div>
+    <div id="mixControls" style="display:none;margin-top:.4rem">
+      <div class="row">
+        <div><label for="mixFrac">Fraction slower occupants (0–1)</label><input id="mixFrac" type="number" min="0" max="1" step="0.05" value="0.20"></div>
+        <div><label for="mixFactor">Slower speed factor (× able-bodied)</label><input id="mixFactor" type="number" min="0.3" max="1" step="0.05" value="0.60"></div>
+      </div>
+      <p class="small">Weighted average applied to SFPE speed: S_eff = S × (1 − frac + frac × factor). Screening only — verify with AHJ. Default off.</p>
+    </div>
     <label for="loss">Loss of one stair (separate case)</label>
     <select id="loss"><option value="-1">None</option></select>
     <label for="cite">Basis / citation for occupant loads, delays and pre-movement (required)</label>
@@ -302,7 +310,7 @@ footer{margin-top:1.5rem;font-size:.8rem;color:var(--muted);text-align:center}
       <li>Movement only. Not a tenability analysis and not the submittal basis.</li>
     </ul>
   </div>
-</section>
+<p class="small"><b>Mixed-occupant average (optional toggle):</b> When enabled, a user-specified fraction of slower occupants (default 20% at 0.6× speed) reduces the effective SFPE speed by a weighted average. Exploratory screening only; not a substitute for an AHJ-accepted model that accounts for mobility differences.</p></section>
 <section id="report" aria-hidden="true"></section>
 <footer>Fire Toolshed · Stair Merge and Queue Screener v1.0.1 · For qualified engineers only. Preliminary screening tool; not a substitute for engineering judgment, sealed design documents, or AHJ approval.</footer>
 </div>
@@ -314,6 +322,16 @@ const KS={"7.5/10":1.00,"7/11":1.08,"6.5/12":1.16,"6.5/13":1.23}, CONV={"7.5/10"
 const EDGE={wall:0.15,handrail:0.09};
 const fsm=k=>k/(4*A_SFPE);
 const sfpeSpeed=(k,D)=>D<0.54?0.85*k:k*(1-A_SFPE*D);
+function effectiveSpeed(k,D){
+  let s = effectiveSpeed(k,D);
+  const mixOn = document.getElementById("mixToggle") && document.getElementById("mixToggle").checked;
+  if(mixOn){
+    const frac = Math.max(0, Math.min(1, +document.getElementById("mixFrac").value || 0));
+    const factor = Math.max(0.3, Math.min(1, +document.getElementById("mixFactor").value || 0.6));
+    s *= (1 - frac + frac * factor);
+  }
+  return s;
+}
 let units="IP", LAST=null;
 const $=id=>document.getElementById(id);
 const U={len:{IP:{f:v=>v/0.3048,b:v=>v*0.3048,u:"ft"},SI:{u:"m"}},wid:{IP:{f:v=>v/0.0254,b:v=>v*0.0254,u:"in"},SI:{u:"m"}}};
@@ -533,7 +551,7 @@ function runVerify(){
   const st=[{w:1.1176,edge:"wall",door:2.0,dis:2.0}], base={klass:"7/11",H:3.6576,land:4.0,loss:-1};
   const z=P=>({name:"x",P,delay:0,pre:0,walk:0});
   const C=[];
-  C.push(["V1","SFPE speed, 7/11 stair, D = 1.0 p/m² [m/s]",sfpeSpeed(KS["7/11"],1.0),REF.V1_S]);
+  C.push(["V1","SFPE speed, 7/11 stair, D = 1.0 p/m² [m/s]",effectiveSpeed(KS["7/11"],1.0),REF.V1_S]);
   C.push(["V2","SFPE maximum specific flow, 7/11 stair (table 1.01) [p/s/m]",fsm(KS["7/11"]),REF.V2_Fsm]);
   C.push(["V3","Capacity of a 44 in stair, walls both sides [p/s]",fsm(KS["7/11"])*(1.1176-0.30),REF.V3_C]);
   const r4=runCase({...base,merge:"stair",stairs:st,floors:[z(200),z(0),z(0)]},"phased");
@@ -574,6 +592,10 @@ if(location.hash==="#selftest"){const out=[];try{
 // Shared project file (fireToolshed.project.v1, see Project File Hub): take this app's section, else the file as is.
 function unwrapShared(o){if(o&&o.schema==="fireToolshed.project.v1"&&o.apps&&typeof o.apps==="object"){for(const k of ["stairMerge"]){const sec=o.apps[k];if(sec&&sec.data&&typeof sec.data==="object")return sec.data;}throw new Error("This shared project file has no section for this app.");}return o;}
 if(location.hash==="#sharedtest"){const r=[];try{r.push("unwrap="+(unwrapShared({schema:"fireToolshed.project.v1",apps:{stairMerge:{data:{x:1}}}}).x===1));r.push("passthrough="+(unwrapShared({y:2}).y===2));try{unwrapShared({schema:"fireToolshed.project.v1",apps:{}});r.push("missing=false")}catch(e){r.push("missing=true")}}catch(e){r.push("ERR "+e.message)}document.title="SHAREDTEST "+r.join(" | ");}
+
+document.getElementById("mixToggle").addEventListener("change", function(){
+  document.getElementById("mixControls").style.display = this.checked ? "block" : "none";
+});
 </script>
 </body>
 </html>
