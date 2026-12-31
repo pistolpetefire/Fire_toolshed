@@ -323,7 +323,7 @@ const EDGE={wall:0.15,handrail:0.09};
 const fsm=k=>k/(4*A_SFPE);
 const sfpeSpeed=(k,D)=>D<0.54?0.85*k:k*(1-A_SFPE*D);
 function effectiveSpeed(k,D){
-  let s = effectiveSpeed(k,D);
+  let s = (D<0.54?0.85*k:k*(1-A_SFPE*D));
   const mixOn = document.getElementById("mixToggle") && document.getElementById("mixToggle").checked;
   if(mixOn){
     const frac = Math.max(0, Math.min(1, +document.getElementById("mixFrac").value || 0));
