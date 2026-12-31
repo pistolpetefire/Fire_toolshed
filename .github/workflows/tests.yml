@@ -28,7 +28,7 @@ jobs:
         working-directory: tests/browser
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
       - name: Browser checks
         working-directory: tests/browser
         run: npx playwright test

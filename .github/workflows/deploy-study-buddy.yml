@@ -114,6 +114,8 @@ jobs:
           cp -a rset-tool/dist/. site/rset-tool/
 
           test -f site/404.html
+          # Build stamp so the live check can tell when GitHub Pages serves this commit.
+          echo "${GITHUB_SHA}" > site/build.txt
           echo "Site tree (top level):"
           ls -la site
           echo "Study Buddy:"
@@ -136,3 +138,48 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # After publishing, tap through the live home page on an emulated iPhone (WebKit) and on desktop.
+  live-check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LIVE_URL: https://pistolpetefire.github.io/Fire_toolshed/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Wait until GitHub Pages serves this commit
+        run: |
+          set -u
+          want_index=$(sha256sum index.html | cut -d' ' -f1)
+          want_search=$(sha256sum directory/search.mjs | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            stamp=$(curl -fsS "${LIVE_URL}build.txt" || true)
+            index=$(curl -fsS "${LIVE_URL}" | sha256sum | cut -d' ' -f1)
+            search=$(curl -fsS "${LIVE_URL}directory/search.mjs" | sha256sum | cut -d' ' -f1)
+            if [ "$stamp" = "$GITHUB_SHA" ] && [ "$index" = "$want_index" ] && [ "$search" = "$want_search" ]; then
+              echo "::notice title=Live site::GitHub Pages is serving ${GITHUB_SHA} (home page and search script match this commit)"
+              exit 0
+            fi
+            echo "try $i: build=${stamp:-none} index match=$([ "$index" = "$want_index" ] && echo yes || echo no) search match=$([ "$search" = "$want_search" ] && echo yes || echo no)"
+            sleep 20
+          done
+          echo "::error::GitHub Pages did not serve ${GITHUB_SHA} within 20 minutes"
+          exit 1
+
+      - name: Install Playwright
+        working-directory: tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+
+      - name: Tap every home page button and link on the live site
+        working-directory: tests/browser
+        run: npx playwright test home-categories.spec.mjs
