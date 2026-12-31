@@ -1,1 +1,17 @@
-$(cat /tmp/catalog_updated.json)
+{
+  "schema": "fireToolshed.catalog.v1",
+  "version": "1.0.0",
+  "tools": [
+    {
+      "id": "hanger-helper",
+      "name": "Hanger & Stocklist Helper",
+      "description": "Hanger count, rod size, 5W+250 lb check, cut lengths, plus searchable product reference (Viking, Tyco/JCI, Reliable, Victaulic, pumps, FA). NFPA 13-2022 Ch. 17. Reference only.",
+      "url": "./hanger-helper/",
+      "task": "Calculate",
+      "disciplines": ["Sprinklers, standpipes & hydraulics"],
+      "keywords": ["hanger", "stocklist", "product", "Viking", "Tyco", "sprinkler"],
+      "status": "Available",
+      "automation": {"mode": "browser", "instructions": null}
+    }
+  ]
+}
