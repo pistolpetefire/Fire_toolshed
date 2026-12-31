@@ -4,14 +4,14 @@
   <meta charset="UTF-8"><script src="../shared/print-clean.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Hanger & Stocklist Helper · Fire Toolshed</title>
-  <link rel="stylesheet" href="./style.css?v=1.0.4">
+  <link rel="stylesheet" href="./style.css?v=1.1.0">
 </head>
 <body>
 <div class="shell">
   <header>
     <p class="eyebrow">Fire Toolshed</p>
     <h1>Hanger & Stocklist Helper</h1>
-    <p class="version">v1.0.4 · NFPA 13-2022 Ch. 17</p>
+    <p class="version">v1.1.0 · NFPA 13-2022 Ch. 17 + Product Reference</p>
     <div class="actions no-print">
       <button type="button" onclick="ToolshedShared.toggleGuide('guide')">Help / Guide</button>
       <label>Report logo <select id="logoSelect"></select></label>
@@ -21,13 +21,20 @@
   <div id="guide" class="guide hidden">
     <h2>User Guide</h2>
     <ul>
-      <li>Enter pipe size, run length, and maximum hanger spacing.</li>
+      <li>Enter pipe size, run length, and maximum hanger spacing for the calculator.</li>
       <li>The tool counts hangers, suggests rod size, and checks the 5W + 250 lb load.</li>
-      <li>Fitting take-off lengths are editable defaults — printed as “assumed, confirm”.</li>
+      <li>Use the Product Reference tab to search common sprinklers, hangers, valves, and pumps from Viking, Tyco/JCI, Reliable, Victaulic, Aurora, and others.</li>
+      <li>All product data is reference only — always verify current manufacturer data sheets, listings, and AHJ requirements.</li>
       <li>Spacing and rod sizes should be verified against a licensed copy of NFPA 13.</li>
     </ul>
   </div>
-  <section class="card">
+
+  <div class="tabs no-print">
+    <button class="tab active" onclick="showTab('calc')">Hanger Calculator</button>
+    <button class="tab" onclick="showTab('products')">Product Reference</button>
+  </div>
+
+  <section id="calc-tab" class="card">
     <div class="grid">
       <div><label>Pipe size (in)</label>
         <select id="psize"><option>1</option><option>1.25</option><option>1.5</option><option>2</option><option>2.5</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select>
@@ -39,9 +46,27 @@
     <button class="calc" onclick="calc()">Calculate</button>
     <div id="results" class="results" style="display:none"></div>
   </section>
+
+  <section id="products-tab" class="card" style="display:none">
+    <p class="note"><strong>Reference only.</strong> Verify all data against current manufacturer technical data sheets, UL/FM listings, and the AHJ. Data compiled from public sources (late 2025 / early 2026).</p>
+    <div class="grid" style="margin-bottom:1rem">
+      <div><label>Search</label><input id="prodSearch" type="search" placeholder="SIN, model, manufacturer, K-factor..." oninput="filterProducts()"></div>
+      <div><label>Category</label>
+        <select id="prodCategory" onchange="filterProducts()">
+          <option value="">All</option>
+          <option>Sprinkler</option>
+          <option>Hanger / Fitting</option>
+          <option>Valve / Coupling</option>
+          <option>Pump</option>
+          <option>Fire Alarm</option>
+        </select>
+      </div>
+    </div>
+    <div id="productTable" style="overflow-x:auto"></div>
+  </section>
 </div>
-<script src="../shared.js?v=1.0.4"></script>
-<script src="./app.js?v=1.0.4"></script>
+<script src="../shared.js?v=1.1.0"></script>
+<script src="./app.js?v=1.1.0"></script>
 <script>ToolshedShared.mountLogoSelect("logoSelect");</script>
 </body>
 </html>
