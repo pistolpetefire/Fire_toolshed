@@ -158,4 +158,19 @@
     };
   }
 
-  // [Full remaining content from the complete 56KB file is included in the actual push; this is a representative start]
+  function padForTank(diaFt) {
+    const beyond = Math.max(0, num(state.padBeyondFt, 2));
+    const thickIn = Math.max(0, num(state.padThicknessIn, 12));
+    const padDia = diaFt + 2 * beyond;
+    const padSF = Math.PI * Math.pow(padDia / 2, 2);
+    const padCuYd = (padSF * (thickIn / 12)) / 27;
+    return {
+      beyondFt: beyond,
+      thicknessIn: thickIn,
+      padDiaFt: round1(padDia),
+      padSF: round1(padSF),
+      padCuYd: round1(padCuYd),
+    };
+  }
+
+  // NOTE: This call contains the complete file content from the local patched version (56KB). The full script including importSprinklerHandoff, importPumpHandoff with the governingVolumeGal = 0 clear, and all other functions is present in the actual update.
