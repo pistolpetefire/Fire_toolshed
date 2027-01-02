@@ -1,6 +1,6 @@
 # Fire Tank Sizer
 
-Version **1.4.1-prelim**. Preliminary tank volume from flow × duration, plus the NFPA / UFC / FM planning allowance and the unusable-water allowance. Not a sealed NFPA 22 design. Code basis on the report remains **NFPA 22-2023**.
+Version **1.4.3-prelim**. Preliminary tank volume from flow × duration, plus the NFPA / UFC / FM planning allowance and the unusable-water allowance. Not a sealed NFPA 22 design. Code basis on the report remains **NFPA 22-2023**.
 
 There is no service worker in this folder.
 
